@@ -24,7 +24,7 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 <header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><nav id="nav"></nav></div></header>
 <main id="app"></main><div class="toast" id="toast"></div>
 <script>
-const KEY='dba-test-v2';
+const KEY='dba-test-v3';
 const ACCOUNTS={
  club:{login:'club',pass:'club123',role:'club',name:'GEE GYM'},
  trainer:{login:'trainer',pass:'trainer123',role:'trainer',name:'тренер Данил'},
@@ -48,27 +48,31 @@ workouts:[{id:'w1',clientId:'u1',title:'День 1 · Ноги и спина',da
  exercises:[{name:'Приседания',plan:'4×10 · 60 кг',fact:''},{name:'Тяга верхнего блока',plan:'4×12 · 50 кг',fact:''},{name:'Жим ногами',plan:'3×12 · 120 кг',fact:''}]}],
 kbju:{plan:{k:2200,p:170,f:70,c:220},fact:{k:0,p:0,f:0,c:0}},
 history:[{date:'Неделя 1',done:3,kbju:80},{date:'Неделя 2',done:4,kbju:90}],
+trainerProfile:{photo:'',name:'Данил',info:'Персональный тренер, подготовка к соревнованиям',social:'Instagram: @danil.coach · Telegram: @danilcoach',phone:'+1 305 555-0101',contact:'danil@gee.gym',work:'GEE GYM, Hallandale Beach',credentials:'КМС по бодибилдингу, 10 лет тренерского опыта',about:'Веду клиентов к форме без крайностей: тренировки, КБЖУ и контроль прогресса каждую неделю.'},
+trainerWorkouts:[
+ {id:'tw1',title:'Тренировка ног',exercises:[['Приседания','4×10 · 60 кг'],['Жим ногами','3×12 · 120 кг'],['Сгибание ног лёжа','3×12']]},
+ {id:'tw2',title:'Грудь и руки',exercises:[['Жим лёжа','4×10 · 70 кг'],['Тяга гантели','3×12 · 24 кг'],['Трицепс на блоке','3×15 · 30 кг']]},
+ {id:'tw3',title:'Спина',exercises:[['Тяга верхнего блока','4×12 · 50 кг'],['Тяга штанги в наклоне','4×10'],['Гиперэкстензия','3×15']]}],
+packageTemplates:[{id:'pt1',name:'Пакет две недели · тренировка ног',workoutIds:['tw1','tw1','tw3']}],
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
-let user=null, view='home', selClient='u1', trainerPage='clients';
-if(!S.programs)S.programs=structuredClone(LIBRARY);
+let user=null, view='home', selClient='u1', trainerPage='profile';
+if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
 function go(v){view=v;render()}
 function goTrainer(pg){trainerPage=pg;view='app';render()}
-function trainerNav(){return `<div class="row" style="margin:10px 0">
- <button class="${trainerPage==='clients'?'on':''}" onclick="goTrainer('clients')">👥 Мои подопечные</button>
- <button class="${trainerPage==='programs'?'on':''}" onclick="goTrainer('programs')">📋 Мои программы тренировок</button>
- <button class="${trainerPage==='packages'?'on':''}" onclick="goTrainer('packages')">🎟️ Мои пакеты</button></div>`}
+function trainerNav(){const t=[['profile','👤 Мой профиль'],['clients','👥 Мои подопечные'],['workouts','🏋️ Мои тренировки'],['packages','🎟️ Мои пакеты']];
+ return `<div class="grid" style="margin:10px 0">${t.map(([k,n])=>`<button class="${trainerPage===k?'on':''}" style="padding:16px;font-weight:700" onclick="goTrainer('${k}')">${n}</button>`).join('')}</div>`}
 function nav(){$('nav').innerHTML=user
- ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?`<button class="${view==='app'&&trainerPage==='clients'?'on':''}" onclick="goTrainer('clients')">Мои подопечные</button><button class="${view==='app'&&trainerPage==='programs'?'on':''}" onclick="goTrainer('programs')">Мои программы тренировок</button><button class="${view==='app'&&trainerPage==='packages'?'on':''}" onclick="goTrainer('packages')">Мои пакеты</button>`:''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
+ ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?[['profile','Мой профиль'],['clients','Мои подопечные'],['workouts','Мои тренировки'],['packages','Мои пакеты']].map(([k,n])=>`<button class="${view==='app'&&trainerPage===k?'on':''}" onclick="goTrainer('${k}')">${n}</button>`).join(''):''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
  :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="go('login')">Войти</button>`}
 function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
  <p>DBA — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
  <div class="row"><button class="pri" onclick="go('login')">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
  <div class="grid">
- <div class="card"><h2>🏋️ Тренерам</h2><p>Приглашайте клиентов, смотрите их анкету и статистику, прикрепляйте готовые тренировки из библиотеки или собирайте кастомные, ведите пакеты занятий и план КБЖУ. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
+ <div class="card"><h2>🏋️ Тренерам</h2><p>Заполните свой профиль, создавайте свои тренировки и пакеты из них, приглашайте клиентов, смотрите их анкету и статистику и присоединяйте им готовый пакет или кастомную тренировку. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
  <div class="card"><h2>💪 Клиентам</h2><p>Ваши тренировки, пакет занятий и план КБЖУ — в одном месте. Отмечайте факт выполнения, отвечайте на короткую анкету после тренировки и следите за прогрессом по неделям.</p></div>
  <div class="card"><h2>🏢 Клубам</h2><p>Карточка клуба с локацией и контактами, приглашение тренеров с их подтверждением, витрина тренеров и предложений. Клиенты находят клуб по названию, городу, району, региону и стране.</p></div></div>
  ${loginCard()}`}
@@ -80,7 +84,7 @@ function loginCard(){return `<div class="card"><h2>Вход по логину и
 function login(){const l=$('liLogin').value.trim().toLowerCase(),p=$('liPass').value;
  const a=Object.values(ACCOUNTS).find(a=>a.login===l&&a.pass===p);
  if(!a)return toast('Неверный логин или пароль');
- user=a;view='app';trainerPage='clients';render();toast('Добро пожаловать, '+a.name)}
+ user=a;view='app';trainerPage='profile';render();toast('Добро пожаловать, '+a.name)}
 function logout(){user=null;view='home';render()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
@@ -141,65 +145,100 @@ function trainerClients(u,pend){return `
  ${['k','p','f','c'].map(x=>`<label>${{k:'Ккал',p:'Белки',f:'Жиры',c:'Углеводы'}[x]}<input id="plan_${x}" type="number" value="${S.kbju.plan[x]}"></label>`).join('')}</div>
  <button class="pri" onclick="savePlan()">Сохранить план</button>
  <div class="mut">Факт клиента сегодня: ${S.kbju.fact.k} ккал · Б ${S.kbju.fact.p} · Ж ${S.kbju.fact.f} · У ${S.kbju.fact.c}</div></div>
- <div class="card"><h2>Быстрые действия</h2>
- <button class="pri" onclick="goTrainer('programs')">Назначить программу тренировки</button>
- <button onclick="goTrainer('packages')">Пакеты этого клиента</button></div></div>
+ <div class="card"><h2>Присоединить пакет</h2>
+ <label>Мой готовый пакет</label><select id="pkTpl">${S.packageTemplates.map(t=>`<option value="${t.id}">${esc(t.name)} — тренировок: ${t.workoutIds.length}</option>`).join('')}</select>
+ <button class="pri" onclick="attachPackage()">Присоединить пакет клиенту</button>
+ <div class="mut">Пакеты клиента: ${S.packages.filter(p=>p.clientId===u.id).map(p=>esc(p.name)+' — осталось '+p.left+' из '+p.total).join('; ')||'нет'}</div></div></div>
+ <div class="card"><h2>Добавить кастомную тренировку</h2>
+ <label>Название</label><input id="cwTitle" value="Кастомная тренировка">
+ <label>Дата</label><input id="cwDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+ <label>Упражнения, по одному в строке: название | план</label>
+ <textarea id="cwEx" rows="4">Приседания | 4×10
+Жим ногами | 3×12</textarea>
+ <button class="pri" onclick="addCustomWorkout()">Добавить клиенту</button></div>
  ${results(u)}`:''}`}
-function trainerPrograms(u){const assigned=u?S.workouts.filter(w=>w.clientId===u.id):[];
- return `<div class="card"><h2>Мои программы тренировок</h2>
- <div class="mut">Готовые программы тренера: прикрепляйте подопечному в один клик или создавайте новые.</div>
- ${S.programs.map(l=>`<div class="row"><span><b>${esc(l.title)}</b><div class="mut">${l.exercises.map(e=>esc(e[0])+' · '+esc(e[1])).join(' · ')}</div></span></div>`).join('')}</div>
- ${u?`<div class="grid"><div class="card"><h2>Прикрепить готовую тренировку</h2>${clientSelect()}
- <label>Программа</label><select id="libSel">${S.programs.map(l=>`<option value="${l.id}">${esc(l.title)} — ${l.exercises.length} упр.</option>`).join('')}</select>
- <label>Дата</label><input id="libDate" type="date" value="${new Date().toISOString().slice(0,10)}">
- <button class="pri" onclick="attachLibrary()">Прикрепить клиенту</button></div>
- <div class="card"><h2>Кастомная тренировка</h2>${clientSelect()}<label>Название</label><input id="wTitle" value="День 2 · Грудь и руки">
- <label>Дата</label><input id="wDate" type="date" value="${new Date().toISOString().slice(0,10)}">
- <label>Упражнения, по одному в строке: название | план</label>
- <textarea id="wEx" rows="4">Жим лёжа | 4×10 · 70 кг
-Тяга гантели | 3×12 · 24 кг
-Трицепс на блоке | 3×15 · 30 кг</textarea>
- <button class="pri" onclick="addWorkout()">Назначить клиенту</button></div></div>
- <div class="card"><h2>Создать свою программу</h2><label>Название программы</label><input id="prTitle" placeholder="Например, Спина и бицепс">
- <label>Упражнения, по одному в строке: название | план</label>
- <textarea id="prEx" rows="4" placeholder="Подтягивания | 4×8"></textarea>
- <button class="pri" onclick="addProgram()">Сохранить в мои программы</button></div>
- <div class="card"><h2>Назначено · ${esc(u.name)}</h2>
- ${assigned.length?assigned.map(w=>`<div><b>${esc(w.title)}</b> · ${esc(w.date)} · ${w.status==='done'?'выполнена':'назначена'}<div class="mut">${w.exercises.map(e=>esc(e.name)+' · '+esc(e.plan)).join(' · ')}</div></div>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>`:''}`}
-function trainerPackages(u){return `<div class="card"><h2>Мои пакеты</h2>
- ${S.packages.length?`<table><tr><th>Пакет</th><th>Подопечный</th><th>Осталось</th><th>Всего</th></tr>
- ${S.packages.map(p=>{const c=S.clients.find(x=>x.id===p.clientId);return `<tr><td><b>${esc(p.name)}</b></td><td>${esc(c?c.name:'—')}</td><td><b>${p.left}</b></td><td>${p.total}</td></tr>`}).join('')}</table>`
- :'<div class="mut">Пакетов пока нет</div>'}</div>
- ${u?`<div class="card"><h2>Создать и назначить пакет</h2>${clientSelect()}
- <label>Название пакета</label><input id="pkName" value="Пакет 12 тренировок"><label>Количество занятий</label><input id="pkN" type="number" value="12">
- <button class="pri" onclick="addPackage()">Создать и назначить пакет</button>
- <div class="mut">Пакеты выбранного клиента: ${S.packages.filter(p=>p.clientId===u.id).map(p=>esc(p.name)+' — осталось '+p.left+' из '+p.total).join('; ')||'нет'}</div></div>`:''}`}
+function trainerProfile(){const pr=S.trainerProfile;
+ return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
+ ${pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}
+ <h3>${esc(pr.name)}</h3><div>${esc(pr.info)}</div>
+ <div class="mut">Соцсети: ${esc(pr.social)}</div><div class="mut">Телефон: ${esc(pr.phone)} · ${esc(pr.contact)}</div>
+ <div class="mut">Где работаю: ${esc(pr.work)}</div><div>Регалии: ${esc(pr.credentials)}</div><p>${esc(pr.about)}</p></div>
+ <div class="card"><h2>Редактировать профиль</h2>
+ <label>Фото (ссылка)</label><input id="prPhoto" value="${esc(pr.photo)}" placeholder="https://...">
+ <label>Или загрузить фото</label><input id="prPhotoFile" type="file" accept="image/*" onchange="loadPhoto(this)">
+ <label>Имя</label><input id="prName" value="${esc(pr.name)}">
+ <label>Информация / специализация</label><input id="prInfo" value="${esc(pr.info)}">
+ <label>Соцсети</label><input id="prSocial" value="${esc(pr.social)}">
+ <div class="row"><label>Телефон<input id="prPhone" value="${esc(pr.phone)}"></label>
+ <label>Контакт / email<input id="prContact" value="${esc(pr.contact)}"></label></div>
+ <label>Где работаю</label><input id="prWork" value="${esc(pr.work)}">
+ <label>Регалии</label><input id="prCred" value="${esc(pr.credentials)}">
+ <label>Описание</label><textarea id="prAbout" rows="3">${esc(pr.about)}</textarea>
+ <button class="pri" onclick="saveProfile()">Сохранить профиль</button></div></div>`}
+function loadPhoto(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{$('prPhoto').value=r.result;toast('Фото загружено, нажмите «Сохранить профиль»')};r.readAsDataURL(f)}
+function saveProfile(){S.trainerProfile={photo:$('prPhoto').value.trim(),name:$('prName').value.trim()||'Тренер',
+ info:$('prInfo').value,social:$('prSocial').value,phone:$('prPhone').value,contact:$('prContact').value,
+ work:$('prWork').value,credentials:$('prCred').value,about:$('prAbout').value};
+ save();render();toast('Профиль сохранён')}
+const EXERCISES=['Приседания','Жим ногами','Сгибание ног лёжа','Разгибание ног','Жим лёжа','Тяга верхнего блока','Тяга штанги в наклоне','Становая тяга','Подтягивания','Жим гантелей сидя','Трицепс на блоке','Подъём на бицепс','Планка','Гиперэкстензия'];
+function trainerWorkouts(){return `<div class="card"><h2>Мои тренировки</h2>
+ <div class="mut">Тренировки, которые вы создали и сохранили под своим названием.</div>
+ ${S.trainerWorkouts.length?S.trainerWorkouts.map(w=>`<div style="margin:8px 0"><b>${esc(w.title)}</b>
+ <div class="mut">${w.exercises.map(e=>esc(e[0])+(e[1]?' · '+esc(e[1]):'')).join(' · ')}</div></div>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>
+ <div class="card"><h2>Создать тренировку</h2>
+ <label>Название тренировки</label><input id="twTitle" placeholder="Например, Тренировка ног">
+ <label>Выберите упражнения</label>
+ <div class="grid">${EXERCISES.map((e,i)=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex_${i}" style="width:auto"> ${e}</label>`).join('')}</div>
+ <label>План для выбранных упражнений</label><input id="twPlan" value="4×10">
+ <label>Свои упражнения, по одному в строке: название | план</label>
+ <textarea id="twEx" rows="3" placeholder="Выпады | 3×12"></textarea>
+ <button class="pri" onclick="addTrainerWorkout()">Сохранить тренировку</button></div>`}
+function addTrainerWorkout(){const t=$('twTitle').value.trim();if(!t)return toast('Введите название тренировки');
+ const ex=EXERCISES.filter((e,i)=>$('ex_'+i).checked).map(e=>[e,$('twPlan').value.trim()]);
+ $('twEx').value.split('\n').filter(Boolean).forEach(l=>{const[a,b]=l.split('|');ex.push([(a||'').trim(),(b||'').trim()])});
+ if(!ex.length)return toast('Выберите хотя бы одно упражнение');
+ S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();render();
+ toast('Тренировка «'+t+'» сохранена в «Мои тренировки»')}
+function trainerPackages(){return `<div class="card"><h2>Мои пакеты</h2>
+ <div class="mut">Пакеты, которые вы создали: название ваше, внутри — ваши тренировки из упражнений.</div>
+ ${S.packageTemplates.length?S.packageTemplates.map(t=>`<div style="margin:10px 0"><b>${esc(t.name)}</b>
+ ${t.workoutIds.map(id=>{const w=S.trainerWorkouts.find(x=>x.id===id);return w?`<div class="mut">• ${esc(w.title)}: ${w.exercises.map(e=>esc(e[0])).join(', ')}</div>`:''}).join('')}</div>`).join(''):'<div class="mut">Пакетов пока нет</div>'}</div>
+ <div class="card"><h2>Создать пакет</h2>
+ <label>Название пакета</label><input id="ptName" placeholder="Например, Пакет две недели тренировка ног">
+ <label>Добавьте тренировки в пакет</label>
+ ${S.trainerWorkouts.map(w=>`<div class="row"><span><b>${esc(w.title)}</b><div class="mut">${w.exercises.map(e=>esc(e[0])).join(', ')}</div></span>
+ <label style="flex:0 0 130px">Сколько раз<input id="pt_${w.id}" type="number" min="0" value="0"></label></div>`).join('')}
+ <button class="pri" onclick="addPackageTemplate()">Сохранить пакет</button>
+ <div class="mut">Сначала создайте тренировки в разделе «Мои тренировки», потом соберите из них пакет. Готовый пакет присоединяется клиенту в «Моих подопечных».</div></div>`}
+function addPackageTemplate(){const n=$('ptName').value.trim();if(!n)return toast('Введите название пакета');
+ const ids=[];S.trainerWorkouts.forEach(w=>{const c=Math.max(0,+$('pt_'+w.id).value||0);for(let i=0;i<c;i++)ids.push(w.id)});
+ if(!ids.length)return toast('Добавьте в пакет хотя бы одну тренировку');
+ S.packageTemplates.unshift({id:'pt'+Date.now(),name:n,workoutIds:ids});save();render();
+ toast('Пакет «'+n+'» сохранён в «Мои пакеты»')}
+function attachPackage(){const t=S.packageTemplates.find(x=>x.id===$('pkTpl').value);if(!t)return;
+ S.packages.push({id:'p'+Date.now(),clientId:selClient,name:t.name,total:t.workoutIds.length,left:t.workoutIds.length});
+ t.workoutIds.forEach((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
+  S.workouts.unshift({id:'w'+Date.now()+'_'+i,clientId:selClient,title:w.title,date:new Date().toISOString().slice(0,10),
+   status:'assigned',exercises:w.exercises.map(([name,plan])=>({name,plan,fact:''}))})});
+ save();render();toast('Пакет присоединён клиенту, тренировки назначены')}
+function addCustomWorkout(){const ex=$('cwEx').value.split('\n').filter(Boolean).map(l=>{const[a,b]=l.split('|');return{name:(a||'').trim(),plan:(b||'').trim(),fact:''}});
+ if(!ex.length)return toast('Добавьте упражнения');
+ S.workouts.unshift({id:'w'+Date.now(),clientId:selClient,title:$('cwTitle').value||'Кастомная тренировка',
+  date:$('cwDate').value,status:'assigned',exercises:ex});save();render();toast('Кастомная тренировка добавлена клиенту')}
 function trainer(){const pend=S.trainers.filter(t=>t.status==='invited');
  const u=S.clients.find(x=>x.id===selClient)||S.clients[0];
  if(u)selClient=u.id;
- const page=trainerPage==='programs'?trainerPrograms(u):trainerPage==='packages'?trainerPackages(u):trainerClients(u,pend);
- return `<h1>Тренер · Данил</h1>${trainerNav()}${page}`}
-function addProgram(){const t=$('prTitle').value.trim();if(!t)return toast('Введите название программы');
- const ex=$('prEx').value.split('\n').filter(Boolean).map(l=>{const[a,b]=l.split('|');return[(a||'').trim(),(b||'').trim()]});
- if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
- S.programs.unshift({id:'pr'+Date.now(),title:t,exercises:ex});save();render();toast('Программа сохранена в «Мои программы тренировок»')}
+ const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(u,pend);
+ return `<h1>Тренер · ${esc(S.trainerProfile.name)}</h1>${trainerNav()}${page}`}
 function inviteClient(){const n=$('ciName').value.trim(),c=$('ciContact').value.trim();
  if(!n||!c)return toast('Нужны имя и контакт клиента');
  S.clientInvites.push({name:n,contact:c,goal:$('ciGoal').value,status:'приглашение отправлено'});
  const u={id:'u'+Date.now(),name:n,goal:$('ciGoal').value||'Цель уточняется',trainerId:'t1',
   quiz:{age:'—',height:'—',weight:'—',target:'—',activity:'анкета после регистрации',food:'—',injuries:'—',exp:'—'}};
  S.clients.push(u);selClient=u.id;save();render();toast('Клиент приглашён и добавлен в список')}
-function attachLibrary(){const l=S.programs.find(x=>x.id===$('libSel').value);
- S.workouts.unshift({id:'w'+Date.now(),clientId:selClient,title:l.title,date:$('libDate').value,status:'assigned',
-  exercises:l.exercises.map(([name,plan])=>({name,plan,fact:''}))});
- save();render();toast('Готовая тренировка прикреплена клиенту')}
 function accept(id){const t=S.trainers.find(x=>x.id===id);t.status='active';
  const i=S.invites.find(x=>x.name===t.name);if(i)i.status='подтверждено тренером';save();render();toast('Тренер добавлен в клуб')}
-function addPackage(){const n=Math.max(1,+$('pkN').value||1);
- S.packages.push({id:'p'+Date.now(),clientId:selClient,name:$('pkName').value||'Пакет',total:n,left:n});save();render();toast('Пакет назначен клиенту')}
-function addWorkout(){const ex=$('wEx').value.split('\n').filter(Boolean).map(l=>{const[a,b]=l.split('|');return{name:(a||'').trim(),plan:(b||'').trim(),fact:''}});
- S.workouts.unshift({id:'w'+Date.now(),clientId:selClient,title:$('wTitle').value,date:$('wDate').value,status:'assigned',exercises:ex});
- save();render();toast('Кастомная тренировка назначена клиенту')}
 function savePlan(){['k','p','f','c'].forEach(x=>S.kbju.plan[x]=+$('plan_'+x).value||0);save();toast('План КБЖУ сохранён')}
 function results(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status==='done');
  return `<div class="card"><h2>Результаты клиента</h2>${done.length?done.map(w=>`<div><b>${esc(w.title)}</b> · ${esc(w.date)}
