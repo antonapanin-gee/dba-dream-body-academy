@@ -22,6 +22,12 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .createPlaque{display:block;width:100%;text-align:center;background:#b7e33c;border:2px solid #9fc92e;border-radius:14px;padding:18px;margin:10px 0;font-size:18px;font-weight:800}
 .workoutItem{display:block;width:100%;text-align:left;border:1px solid #e2e6dc;border-radius:12px;padding:12px;margin:8px 0;background:#fbfcfa}
 .workoutItem:hover{border-color:#9fc92e;background:#f4fae4}.workoutItem b{font-size:16px}
+.exBlock{border:1px solid #dfe6d2;border-left:5px solid #9fc92e;border-radius:12px;padding:12px;margin:10px 0;background:#fbfcfa}
+.exBlock h3{display:flex;align-items:center;gap:8px}.exNum{background:#172012;color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto}
+.exGrid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px}.exGrid label{margin:0}.exGrid input{margin-bottom:2px}
+.exTools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.exTools button{padding:6px 10px;font-size:13px}
+.addEx{display:block;width:100%;text-align:center;border:2px dashed #9fc92e;background:#f4fae4;border-radius:12px;padding:14px;margin:10px 0;font-weight:800}
+@media(max-width:600px){.exGrid{grid-template-columns:1fr 1fr}.exGrid .exName{grid-column:1/-1}}
 @media(max-width:600px){main{padding:10px}h1{font-size:21px}.hero h1{font-size:24px}}
 </style></head><body>
 <header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><nav id="nav"></nav></div></header>
@@ -59,8 +65,21 @@ trainerWorkouts:[
 packageTemplates:[{id:'pt1',name:'Пакет две недели · тренировка ног',workoutIds:['tw1','tw1','tw3']}],
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
-let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null;
+let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null;
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
+// DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
+// Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
+function parseExercise(e){
+ if(e&&!Array.isArray(e)&&typeof e==='object')return{name:e.name||'',sets:e.sets??'',reps:e.reps??'',weight:e.weight??'',note:e.note??e.rest??''};
+ const name=Array.isArray(e)?(e[0]||''):'', plan=Array.isArray(e)?String(e[1]||''):'';
+ const m=plan.match(/^\s*(\d+)\s*[×xх]\s*([^\s·]+(?:\s*сек)?)\s*(?:·\s*(.+))?$/i);
+ if(!m)return{name,sets:'',reps:'',weight:'',note:plan};
+ const rest=(m[3]||'').trim(), isWeight=/кг|kg|lb/i.test(rest);
+ return{name,sets:m[1],reps:m[2].trim(),weight:isWeight?rest:'',note:isWeight?'':rest};}
+function exPlan(e){e=parseExercise(e);
+ const main=(e.sets&&e.reps)?e.sets+'×'+e.reps:(e.sets||e.reps||'');
+ return[main,e.weight,e.note].filter(Boolean).join(' · ')}
+S.trainerWorkouts.forEach(w=>w.exercises=(w.exercises||[]).map(parseExercise));
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
@@ -184,56 +203,78 @@ function saveProfile(){S.trainerProfile={photo:$('prPhoto').value.trim(),name:$(
  info:$('prInfo').value,social:$('prSocial').value,phone:$('prPhone').value,contact:$('prContact').value,
  work:$('prWork').value,credentials:$('prCred').value,about:$('prAbout').value};
  save();render();toast('Профиль сохранён')}
-const EXERCISES=['Приседания','Жим ногами','Сгибание ног лёжа','Разгибание ног','Жим лёжа','Тяга верхнего блока','Тяга штанги в наклоне','Становая тяга','Подтягивания','Жим гантелей сидя','Трицепс на блоке','Подъём на бицепс','Планка','Гиперэкстензия'];
-function openCreateWorkout(){workoutMode='create';editWorkoutId=null;render();window.scrollTo(0,0)}
-function openWorkout(id){workoutMode='edit';editWorkoutId=id;render();window.scrollTo(0,0)}
-function backToWorkouts(){workoutMode='list';editWorkoutId=null;render()}
+// DBA-M05: конструктор тренировки — тренировка собирается из блоков-упражнений.
+function blankExercise(){return{name:'',sets:'',reps:'',weight:'',note:''}}
+function openCreateWorkout(){workoutMode='create';editWorkoutId=null;
+ workoutDraft={title:'',exercises:[blankExercise()]};render();window.scrollTo(0,0)}
+function openWorkout(id){const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
+ workoutMode='edit';editWorkoutId=id;
+ workoutDraft={title:w.title,exercises:(w.exercises||[]).map(e=>({...parseExercise(e)}))};
+ if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];
+ render();window.scrollTo(0,0)}
+function backToWorkouts(){workoutMode='list';editWorkoutId=null;workoutDraft=null;render()}
+function updDraftTitle(v){if(workoutDraft)workoutDraft.title=v}
+function updEx(i,field,v){if(workoutDraft&&workoutDraft.exercises[i])workoutDraft.exercises[i][field]=v}
+function addExerciseBlock(){workoutDraft.exercises.push(blankExercise());render()}
+function removeExerciseBlock(i){workoutDraft.exercises.splice(i,1);
+ if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render()}
+function moveExerciseBlock(i,dir){const j=i+dir,ex=workoutDraft.exercises;
+ if(j<0||j>=ex.length)return;[ex[i],ex[j]]=[ex[j],ex[i]];render()}
+function exerciseBlock(e,i,total){return `<div class="exBlock">
+ <h3><span class="exNum">${i+1}</span> Упражнение ${i+1}</h3>
+ <div class="exGrid">
+ <label class="exName">Название упражнения<input value="${esc(e.name)}" placeholder="Например, Приседания" oninput="updEx(${i},'name',this.value)"></label>
+ <label>Подходы<input value="${esc(e.sets)}" placeholder="4" inputmode="numeric" oninput="updEx(${i},'sets',this.value)"></label>
+ <label>Повторения<input value="${esc(e.reps)}" placeholder="10" oninput="updEx(${i},'reps',this.value)"></label>
+ <label>Вес<input value="${esc(e.weight)}" placeholder="60 кг" oninput="updEx(${i},'weight',this.value)"></label>
+ </div>
+ <label>Отдых / заметка<input value="${esc(e.note)}" placeholder="Например, отдых 90 сек" oninput="updEx(${i},'note',this.value)"></label>
+ <div class="exTools">
+ <button onclick="moveExerciseBlock(${i},-1)" ${i===0?'disabled':''}>↑ Вверх</button>
+ <button onclick="moveExerciseBlock(${i},1)" ${i===total-1?'disabled':''}>↓ Вниз</button>
+ <button onclick="removeExerciseBlock(${i})">✕ Убрать упражнение</button>
+ </div></div>`}
+function workoutConstructor(heading,saveLabel,saveFn){const d=workoutDraft;
+ return `<div class="card"><button onclick="backToWorkouts()">← Мои тренировки</button>
+ <h2 style="margin-top:12px">${heading}</h2>
+ <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес и отдых/заметка.</div>
+ <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">
+ ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
+ <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
+ <button class="pri" onclick="${saveFn}()" style="padding:14px 20px;font-size:16px">${saveLabel}</button></div>`}
+function draftExercises(){return workoutDraft.exercises
+ .map(e=>({name:String(e.name||'').trim(),sets:String(e.sets||'').trim(),reps:String(e.reps||'').trim(),
+  weight:String(e.weight||'').trim(),note:String(e.note||'').trim()}))
+ .filter(e=>e.name)}
 function trainerWorkouts(){
- if(workoutMode==='create')return `<div class="card"><button onclick="backToWorkouts()">← Мои тренировки</button>
- <h2 style="margin-top:12px">Создать тренировку</h2>
- <label>Название тренировки</label><input id="twTitle" placeholder="Например, Тренировка ног">
- <label>Выберите упражнения</label>
- <div class="grid">${EXERCISES.map((e,i)=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex_${i}" style="width:auto"> ${e}</label>`).join('')}</div>
- <label>План для выбранных упражнений</label><input id="twPlan" value="4×10">
- <label>Свои упражнения, по одному в строке: название | план</label>
- <textarea id="twEx" rows="3" placeholder="Выпады | 3×12"></textarea>
- <button class="pri" onclick="addTrainerWorkout()">Сохранить тренировку</button></div>`;
- if(workoutMode==='edit'){
-  const w=S.trainerWorkouts.find(x=>x.id===editWorkoutId);
-  if(!w){workoutMode='list';editWorkoutId=null}
-  else return `<div class="card"><button onclick="backToWorkouts()">← Мои тренировки</button>
-  <h2 style="margin-top:12px">Редактировать тренировку</h2>
-  <label>Название тренировки</label><input id="ewTitle" value="${esc(w.title)}">
-  <label>Упражнения, по одному в строке: название | план</label>
-  <textarea id="ewEx" rows="8">${esc(w.exercises.map(e=>e[0]+(e[1]?' | '+e[1]:'')).join('\n'))}</textarea>
-  <div class="mut">Можно изменить название, упражнения и план, добавить или убрать строки.</div>
-  <button class="pri" onclick="saveEditedWorkout()" style="margin-top:10px">Сохранить изменения</button></div>`;
- }
+ if(workoutMode==='create'&&workoutDraft)
+  return workoutConstructor('Создать тренировку','Сохранить тренировку','addTrainerWorkout');
+ if(workoutMode==='edit'&&workoutDraft)
+  return workoutConstructor('Редактировать тренировку','Сохранить изменения','saveEditedWorkout');
+ workoutMode='list';
  return `<button class="createPlaque" onclick="openCreateWorkout()">＋ Создать тренировку</button>
  <div class="card"><h2>Мои тренировки</h2>
- <div class="mut">Нажмите на тренировку, чтобы открыть и отредактировать её.</div>
+ <div class="mut">Нажмите на тренировку, чтобы открыть её в конструкторе и отредактировать.</div>
  ${S.trainerWorkouts.length?S.trainerWorkouts.map(w=>`<button class="workoutItem" onclick="openWorkout('${w.id}')" aria-label="Открыть тренировку ${esc(w.title)}"><b>${esc(w.title)}</b>
- <div class="mut">${w.exercises.map(e=>esc(e[0])+(e[1]?' · '+esc(e[1]):'')).join(' · ')}</div></button>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>`}
+ <div class="mut">${w.exercises.map(e=>{e=parseExercise(e);return esc(e.name)+(exPlan(e)?' · '+esc(exPlan(e)):'')}).join(' · ')}</div></button>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>`}
 function saveEditedWorkout(){const w=S.trainerWorkouts.find(x=>x.id===editWorkoutId);if(!w)return backToWorkouts();
- const t=$('ewTitle').value.trim();if(!t)return toast('Введите название тренировки');
- const ex=$('ewEx').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[a,b]=l.split('|');return[(a||'').trim(),(b||'').trim()]}).filter(e=>e[0]);
- if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
- w.title=t;w.exercises=ex;save();workoutMode='list';editWorkoutId=null;render();
+ const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
+ const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
+ w.title=t;w.exercises=ex;save();workoutMode='list';editWorkoutId=null;workoutDraft=null;render();
  toast('Тренировка «'+t+'» обновлена')}
-function addTrainerWorkout(){const t=$('twTitle').value.trim();if(!t)return toast('Введите название тренировки');
- const ex=EXERCISES.filter((e,i)=>$('ex_'+i).checked).map(e=>[e,$('twPlan').value.trim()]);
- $('twEx').value.split('\n').filter(Boolean).forEach(l=>{const[a,b]=l.split('|');ex.push([(a||'').trim(),(b||'').trim()])});
- if(!ex.length)return toast('Выберите хотя бы одно упражнение');
- S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();workoutMode='list';render();
+function addTrainerWorkout(){const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
+ const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
+ S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();
+ workoutMode='list';workoutDraft=null;render();
  toast('Тренировка «'+t+'» сохранена в «Мои тренировки»')}
 function trainerPackages(){return `<div class="card"><h2>Мои пакеты</h2>
  <div class="mut">Пакеты, которые вы создали: название ваше, внутри — ваши тренировки из упражнений.</div>
  ${S.packageTemplates.length?S.packageTemplates.map(t=>`<div style="margin:10px 0"><b>${esc(t.name)}</b>
- ${t.workoutIds.map(id=>{const w=S.trainerWorkouts.find(x=>x.id===id);return w?`<div class="mut">• ${esc(w.title)}: ${w.exercises.map(e=>esc(e[0])).join(', ')}</div>`:''}).join('')}</div>`).join(''):'<div class="mut">Пакетов пока нет</div>'}</div>
+ ${t.workoutIds.map(id=>{const w=S.trainerWorkouts.find(x=>x.id===id);return w?`<div class="mut">• ${esc(w.title)}: ${w.exercises.map(e=>esc(parseExercise(e).name)).join(', ')}</div>`:''}).join('')}</div>`).join(''):'<div class="mut">Пакетов пока нет</div>'}</div>
  <div class="card"><h2>Создать пакет</h2>
  <label>Название пакета</label><input id="ptName" placeholder="Например, Пакет две недели тренировка ног">
  <label>Добавьте тренировки в пакет</label>
- ${S.trainerWorkouts.map(w=>`<div class="row"><span><b>${esc(w.title)}</b><div class="mut">${w.exercises.map(e=>esc(e[0])).join(', ')}</div></span>
+ ${S.trainerWorkouts.map(w=>`<div class="row"><span><b>${esc(w.title)}</b><div class="mut">${w.exercises.map(e=>esc(parseExercise(e).name)).join(', ')}</div></span>
  <label style="flex:0 0 130px">Сколько раз<input id="pt_${w.id}" type="number" min="0" value="0"></label></div>`).join('')}
  <button class="pri" onclick="addPackageTemplate()">Сохранить пакет</button>
  <div class="mut">Сначала создайте тренировки в разделе «Мои тренировки», потом соберите из них пакет. Готовый пакет присоединяется клиенту в «Моих подопечных».</div></div>`}
@@ -246,7 +287,7 @@ function attachPackage(){const t=S.packageTemplates.find(x=>x.id===$('pkTpl').va
  S.packages.push({id:'p'+Date.now(),clientId:selClient,name:t.name,total:t.workoutIds.length,left:t.workoutIds.length});
  t.workoutIds.forEach((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
   S.workouts.unshift({id:'w'+Date.now()+'_'+i,clientId:selClient,title:w.title,date:new Date().toISOString().slice(0,10),
-   status:'assigned',exercises:w.exercises.map(([name,plan])=>({name,plan,fact:''}))})});
+   status:'assigned',exercises:w.exercises.map(e=>{e=parseExercise(e);return{name:e.name,plan:exPlan(e),fact:''}})})});
  save();render();toast('Пакет присоединён клиенту, тренировки назначены')}
 function addCustomWorkout(){const ex=$('cwEx').value.split('\n').filter(Boolean).map(l=>{const[a,b]=l.split('|');return{name:(a||'').trim(),plan:(b||'').trim(),fact:''}});
  if(!ex.length)return toast('Добавьте упражнения');
