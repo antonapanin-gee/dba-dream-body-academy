@@ -1,0 +1,77 @@
+// @ts-check
+// DBA-M03 clubs/memberships and DBA-M04 trainer-client relationships.
+import { unwrap } from './client.js';
+
+/** @param {any} sb */
+async function me(sb) {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw new Error('Not signed in');
+  return user.id;
+}
+
+/** Club directory. @param {any} sb @param {{ city?: string, country?: string }} [f] */
+export async function listClubs(sb, f = {}) {
+  let q = sb.from('clubs').select('*').eq('is_active', true).order('name');
+  if (f.city) q = q.eq('city', f.city);
+  if (f.country) q = q.eq('country', f.country);
+  return unwrap(await q);
+}
+
+/** Club account creates a club (becomes owner via trigger). @param {any} sb @param {Record<string, unknown>} club */
+export async function createClub(sb, club) {
+  return unwrap(await sb.from('clubs').insert(club).select().single());
+}
+
+/** @param {any} sb @param {{ clubId: string, userId: string, role: 'trainer'|'client'|'admin' }} p */
+export async function inviteToClub(sb, { clubId, userId, role }) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('club_memberships')
+    .insert({ club_id: clubId, user_id: userId, role, status: 'invited', invited_by: uid }).select().single());
+}
+
+/** @param {any} sb @param {{ clubId: string, role: 'trainer'|'client' }} p */
+export async function requestToJoinClub(sb, { clubId, role }) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('club_memberships')
+    .insert({ club_id: clubId, user_id: uid, role, status: 'requested' }).select().single());
+}
+
+/** @param {any} sb @param {string} membershipId @param {boolean} accept */
+export async function respondClubMembership(sb, membershipId, accept) {
+  return unwrap(await sb.rpc('respond_club_membership', { p_membership_id: membershipId, p_accept: accept }));
+}
+
+/** @param {any} sb @param {string} membershipId */
+export async function endClubMembership(sb, membershipId) {
+  return unwrap(await sb.rpc('end_club_membership', { p_membership_id: membershipId }));
+}
+
+/**
+ * Trainer invites a client, client requests a trainer, or a club admin pairs them.
+ * @param {any} sb
+ * @param {{ trainerId: string, clientId: string, clubId?: string | null }} p
+ */
+export async function requestTrainerClient(sb, { trainerId, clientId, clubId = null }) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('trainer_clients')
+    .insert({ trainer_id: trainerId, client_id: clientId, club_id: clubId, status: 'pending', requested_by: uid })
+    .select().single());
+}
+
+/** @param {any} sb @param {string} linkId @param {boolean} accept */
+export async function respondTrainerClient(sb, linkId, accept) {
+  return unwrap(await sb.rpc('respond_trainer_client', { p_link_id: linkId, p_accept: accept }));
+}
+
+/** @param {any} sb @param {string} linkId */
+export async function endTrainerClient(sb, linkId) {
+  return unwrap(await sb.rpc('end_trainer_client', { p_link_id: linkId }));
+}
+
+/** Trainer's active clients with profiles. @param {any} sb */
+export async function listMyClients(sb) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('trainer_clients')
+    .select('id, status, started_at, client:profiles!trainer_clients_client_id_fkey(id, full_name, avatar_url)')
+    .eq('trainer_id', uid).eq('status', 'active'));
+}

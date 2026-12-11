@@ -1,0 +1,154 @@
+// @ts-check
+// DBA-M09 chat + DBA-M10 voice messages. All functions take the supabase
+// client first. Access control is enforced by RLS + storage policies; nothing
+// here relies on a privileged key.
+import { unwrap } from './client.js';
+import { VOICE_BUCKET } from './config.js';
+import { buildVoicePath, validateVoiceRecording } from './voice-utils.js';
+
+const MESSAGE_COLUMNS =
+  'id, conversation_id, sender_id, kind, body, reply_to_id, voice_storage_path, voice_duration_ms, ' +
+  'voice_mime_type, voice_size_bytes, voice_waveform, transcript, transcript_status, created_at, deleted_at';
+
+/** @param {any} sb */
+async function currentUserId(sb) {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw new Error('Not signed in');
+  return user.id;
+}
+
+/** Open (or reuse) the 1:1 thread with another user. @param {any} sb @param {string} otherUserId */
+export async function startDirectConversation(sb, otherUserId) {
+  return unwrap(await sb.rpc('start_direct_conversation', { p_other_user_id: otherUserId }));
+}
+
+/** @param {any} sb @param {{ title: string, memberIds: string[], clubId?: string | null }} p */
+export async function createGroupConversation(sb, { title, memberIds, clubId = null }) {
+  return unwrap(await sb.rpc('create_group_conversation', { p_title: title, p_member_ids: memberIds, p_club_id: clubId }));
+}
+
+/** Conversations with participants and unread counters, newest first. @param {any} sb */
+export async function listConversations(sb) {
+  const [convs, unread] = await Promise.all([
+    sb.from('conversations')
+      .select('id, kind, title, club_id, last_message_at, conversation_participants(user_id, last_read_at, profiles(id, full_name, avatar_url))')
+      .order('last_message_at', { ascending: false, nullsFirst: false }),
+    sb.rpc('get_unread_counts'),
+  ]);
+  const counts = new Map((unwrap(unread) || []).map((/** @type {any} */ r) => [r.conversation_id, r]));
+  return (unwrap(convs) || []).map((/** @type {any} */ c) => ({
+    ...c,
+    unread_count: Number(counts.get(c.id)?.unread_count ?? 0),
+    unread_voice_count: Number(counts.get(c.id)?.unread_voice_count ?? 0),
+  }));
+}
+
+/**
+ * Page through messages (newest first). Pass `before` (ISO timestamp) for older pages.
+ * @param {any} sb @param {string} conversationId @param {{ limit?: number, before?: string }} [opts]
+ */
+export async function listMessages(sb, conversationId, { limit = 50, before } = {}) {
+  let q = sb.from('messages').select(MESSAGE_COLUMNS)
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: false })
+    .limit(Math.min(Math.max(1, limit), 200));
+  if (before) q = q.lt('created_at', before);
+  return unwrap(await q);
+}
+
+/** @param {any} sb @param {{ conversationId: string, body: string, replyToId?: string }} p */
+export async function sendTextMessage(sb, { conversationId, body, replyToId }) {
+  const text = String(body ?? '').trim();
+  if (!text) throw new Error('Message is empty');
+  return unwrap(await sb.from('messages')
+    .insert({ conversation_id: conversationId, kind: 'text', body: text, reply_to_id: replyToId ?? null })
+    .select(MESSAGE_COLUMNS).single());
+}
+
+/**
+ * Upload a recording to the private bucket, then create the voice message.
+ * If the row insert fails the uploaded object is removed again.
+ * @param {any} sb
+ * @param {{ conversationId: string, blob: Blob | { size: number, type?: string }, durationMs: number, mimeType?: string,
+ *           waveform?: number[], requestTranscript?: boolean, caption?: string, replyToId?: string }} p
+ */
+export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, mimeType, waveform, requestTranscript = false, caption, replyToId }) {
+  const meta = validateVoiceRecording(blob, { durationMs, mimeType });
+  const senderId = await currentUserId(sb);
+  const path = buildVoicePath({ conversationId, senderId, mimeType: meta.mimeType });
+
+  const storage = sb.storage.from(VOICE_BUCKET);
+  const { error: upErr } = await storage.upload(path, blob, {
+    contentType: meta.mimeType,
+    cacheControl: '3600',
+    upsert: false,
+  });
+  if (upErr) throw new Error(`Voice upload failed: ${upErr.message}`);
+
+  const res = await sb.from('messages').insert({
+    conversation_id: conversationId,
+    kind: 'voice',
+    body: caption?.trim() || null,
+    reply_to_id: replyToId ?? null,
+    voice_storage_path: path,
+    voice_duration_ms: meta.durationMs,
+    voice_mime_type: meta.mimeType,
+    voice_size_bytes: meta.sizeBytes,
+    voice_waveform: Array.isArray(waveform) && waveform.length ? waveform.slice(0, 256).map((v) => Math.round(v)) : null,
+    transcript_status: requestTranscript ? 'pending' : 'none',
+  }).select(MESSAGE_COLUMNS).single();
+
+  if (res.error) {
+    await storage.remove([path]).catch(() => {});
+    throw new Error(`Voice message failed: ${res.error.message}`);
+  }
+  return res.data;
+}
+
+/**
+ * Short-lived signed URL to play a voice message (bucket is private).
+ * @param {any} sb @param {{ voice_storage_path: string | null }} message @param {number} [expiresInSeconds]
+ */
+export async function getVoicePlaybackUrl(sb, message, expiresInSeconds = 300) {
+  if (!message?.voice_storage_path) throw new Error('Not a voice message');
+  const data = unwrap(await sb.storage.from(VOICE_BUCKET).createSignedUrl(message.voice_storage_path, expiresInSeconds));
+  return data.signedUrl;
+}
+
+/** Download the audio as a Blob (alternative to signed URLs). @param {any} sb @param {{ voice_storage_path: string | null }} message */
+export async function downloadVoice(sb, message) {
+  if (!message?.voice_storage_path) throw new Error('Not a voice message');
+  return unwrap(await sb.storage.from(VOICE_BUCKET).download(message.voice_storage_path));
+}
+
+/** @param {any} sb @param {string} conversationId @param {string} [upTo] ISO timestamp */
+export async function markConversationRead(sb, conversationId, upTo) {
+  return unwrap(await sb.rpc('mark_conversation_read', { p_conversation_id: conversationId, p_up_to: upTo ?? null }));
+}
+
+/** @param {any} sb */
+export async function getUnreadCounts(sb) {
+  return unwrap(await sb.rpc('get_unread_counts'));
+}
+
+/** Soft-delete own message and remove its audio object. @param {any} sb @param {{ id: string, voice_storage_path?: string | null }} message */
+export async function deleteMessage(sb, message) {
+  unwrap(await sb.rpc('delete_message', { p_message_id: message.id }));
+  if (message.voice_storage_path) {
+    await sb.storage.from(VOICE_BUCKET).remove([message.voice_storage_path]);
+  }
+}
+
+/**
+ * Realtime: new messages in a conversation (RLS-filtered by Supabase Realtime).
+ * @param {any} sb @param {string} conversationId @param {(msg: any) => void} onMessage
+ * @returns {() => void} unsubscribe
+ */
+export function subscribeToConversation(sb, conversationId, onMessage) {
+  const channel = sb.channel(`messages:${conversationId}`)
+    .on('postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` },
+      (/** @type {any} */ payload) => onMessage(payload.new))
+    .subscribe();
+  return () => { sb.removeChannel(channel); };
+}

@@ -1,0 +1,111 @@
+// @ts-check
+// DBA-M05 workout templates/programs and DBA-M06 workout logs.
+import { unwrap } from './client.js';
+
+/** @param {any} sb @param {string} [query] */
+export async function listExercises(sb, query = '') {
+  let q = sb.from('exercises').select('*').eq('is_archived', false).order('name').limit(100);
+  if (query.trim()) q = q.ilike('name', `%${query.trim()}%`);
+  return unwrap(await q);
+}
+
+/**
+ * Trainer saves a workout from constructor blocks.
+ * @param {any} sb
+ * @param {{ title: string, description?: string,
+ *           exercises: Array<{ exercise_id: string, target_sets?: number, target_reps?: number | null,
+ *                              target_weight_kg?: number | null, rest_seconds?: number | null, notes?: string | null }> }} p
+ */
+export async function createWorkoutTemplate(sb, { title, description, exercises }) {
+  if (!exercises?.length) throw new Error('A workout needs at least one exercise');
+  const tpl = unwrap(await sb.from('workout_templates').insert({ title, description: description ?? null }).select().single());
+  const rows = exercises.map((e, i) => ({ ...e, template_id: tpl.id, position: i + 1, target_sets: e.target_sets ?? 3 }));
+  unwrap(await sb.from('workout_template_exercises').insert(rows));
+  return tpl;
+}
+
+/** @param {any} sb */
+export async function listMyTemplates(sb) {
+  return unwrap(await sb.from('workout_templates')
+    .select('*, workout_template_exercises(*, exercises(name))')
+    .eq('is_archived', false)
+    .order('updated_at', { ascending: false }));
+}
+
+/**
+ * Trainer assigns a planned session to a client from a template.
+ * @param {any} sb @param {{ templateId: string, clientId: string, scheduledOn?: string, planId?: string | null }} p
+ * @returns {Promise<string>} session id
+ */
+export async function assignWorkout(sb, { templateId, clientId, scheduledOn, planId = null }) {
+  return unwrap(await sb.rpc('create_session_from_template', {
+    p_template_id: templateId,
+    p_client_id: clientId,
+    p_scheduled_on: scheduledOn ?? new Date().toISOString().slice(0, 10),
+    p_plan_id: planId,
+  }));
+}
+
+/** Sessions of a client (client or active trainer), newest first. @param {any} sb @param {string} clientId @param {{ from?: string, to?: string }} [range] */
+export async function listSessions(sb, clientId, range = {}) {
+  let q = sb.from('workout_sessions')
+    .select('*, session_exercises(*, session_sets(*))')
+    .eq('client_id', clientId)
+    .order('scheduled_on', { ascending: false, nullsFirst: false });
+  if (range.from) q = q.gte('scheduled_on', range.from);
+  if (range.to) q = q.lte('scheduled_on', range.to);
+  return unwrap(await q);
+}
+
+/** @param {any} sb @param {string} sessionId */
+export async function startSession(sb, sessionId) {
+  return unwrap(await sb.from('workout_sessions').update({ status: 'in_progress' }).eq('id', sessionId).select().single());
+}
+
+/**
+ * Validate a logged set (mirrors DB checks so the UI can show errors early).
+ * @param {{ reps?: number | null, weight_kg?: number | null, rpe?: number | null }} s
+ */
+export function validateSet(s) {
+  if (s.reps != null && (!Number.isInteger(s.reps) || s.reps < 0 || s.reps > 1000)) throw new Error('reps must be 0..1000');
+  if (s.weight_kg != null && (s.weight_kg < 0 || s.weight_kg > 1000)) throw new Error('weight must be 0..1000 kg');
+  if (s.rpe != null && (s.rpe < 1 || s.rpe > 10 || Math.round(s.rpe * 2) !== s.rpe * 2)) throw new Error('RPE must be 1..10 in 0.5 steps');
+}
+
+/**
+ * Log or update a set (completed by default).
+ * @param {any} sb
+ * @param {{ id?: string, session_exercise_id: string, set_number: number, reps?: number | null, weight_kg?: number | null,
+ *           rpe?: number | null, duration_seconds?: number | null, notes?: string | null, is_completed?: boolean }} set
+ */
+export async function logSet(sb, set) {
+  validateSet(set);
+  const row = { is_completed: true, ...set };
+  if (set.id) {
+    const { id, ...patch } = row;
+    return unwrap(await sb.from('session_sets').update(patch).eq('id', id).select().single());
+  }
+  return unwrap(await sb.from('session_sets').insert(row).select().single());
+}
+
+/** @param {any} sb @param {{ session_id: string, name: string, position: number, exercise_id?: string | null, notes?: string | null }} ex */
+export async function addSessionExercise(sb, ex) {
+  return unwrap(await sb.from('session_exercises').insert(ex).select().single());
+}
+
+/**
+ * @param {any} sb @param {string} sessionId
+ * @param {{ perceivedEffort?: number, clientNotes?: string }} [p]
+ */
+export async function completeSession(sb, sessionId, { perceivedEffort, clientNotes } = {}) {
+  /** @type {Record<string, unknown>} */
+  const patch = { status: 'completed' };
+  if (perceivedEffort != null) patch.perceived_effort = perceivedEffort;
+  if (clientNotes != null) patch.client_notes = clientNotes;
+  return unwrap(await sb.from('workout_sessions').update(patch).eq('id', sessionId).select().single());
+}
+
+/** Trainer comment on a client's session. @param {any} sb @param {string} sessionId @param {string} notes */
+export async function addTrainerNotes(sb, sessionId, notes) {
+  return unwrap(await sb.from('workout_sessions').update({ trainer_notes: notes }).eq('id', sessionId).select().single());
+}

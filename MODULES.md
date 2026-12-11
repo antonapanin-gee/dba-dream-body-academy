@@ -1,0 +1,155 @@
+# DBA — Dream Body Academy: module map (DBA-M01 … DBA-M14)
+
+Backend: Supabase project **dba-dream-body-academy** (ref `swqysklvvyglrnfpmtsg`).
+Frontend: static `index.html` (GitHub Pages) + ES modules in `js/supabase/`.
+
+Status legend: **Schema+API** = tables, RLS, RPCs and JS service module exist and are
+tested locally; **Prototype UI** = exists only in the localStorage test UI
+(`index.html`), not yet wired to Supabase; **Planned** = defined here only.
+
+> Numbering note: commits before this increment already used `DBA-M05` for the
+> trainer workout constructor, so M05 stays "Workout programs/templates" and the
+> rest of the list is ordered around it.
+
+> **Assumption markers.** Items tagged **[ASSUMPTION]** were not specified by the
+> product owner and were chosen to make the schema coherent. Confirm or change them.
+
+---
+
+## DBA-M01 — Auth & accounts
+- **Purpose:** Sign-up/sign-in via Supabase Auth; every user has exactly one account role.
+- **Key entities:** `auth.users`, `public.profiles.account_role` (`trainer` / `client` / `club`), trigger `private.handle_new_user`.
+- **Dependencies:** none.
+- **Status:** Schema+API (`js/supabase/auth.js`); Prototype UI (test logins in `index.html`).
+- **Acceptance criteria:**
+  - Sign-up with `options.data.account_role` creates a `profiles` row automatically; an invalid/missing role falls back to `client`.
+  - Anonymous (`anon`) role has no access to any table or RPC.
+  - No service-role/secret key can be loaded by client code (`js/supabase/config.js` rejects it).
+  - Account role cannot be changed after onboarding is completed.
+- **[ASSUMPTION]** Email + password and magic link are the initial providers; email confirmation enabled. Account role is self-declared at sign-up (it grants no privileges by itself — club powers come from club ownership).
+
+## DBA-M02 — Profiles & onboarding
+- **Purpose:** Personal data and the client onboarding questionnaire.
+- **Key entities:** `profiles` (name, avatar, bio, phone, locale, timezone, `onboarding_completed_at`), `client_intakes` (height, weight, goal, injuries, activity, diet notes).
+- **Dependencies:** M01.
+- **Status:** Schema+API; Prototype UI (client quiz).
+- **Acceptance criteria:**
+  - Users edit only their own profile; only whitelisted columns are updatable.
+  - Profiles of trainers are visible to all signed-in users (directory); client profiles only to themselves, their (pending/active) trainers and admins of their clubs.
+  - Intake is readable by the client and their **active** trainers only.
+- **[ASSUMPTION]** Trainer phone/bio are public to signed-in users.
+
+## DBA-M03 — Clubs & memberships
+- **Purpose:** Clubs (gyms), their owners/admins, trainers and clients.
+- **Key entities:** `clubs`, `club_memberships` (role `owner/admin/trainer/client`, status `invited/requested/active/declined/removed/left`), RPCs `respond_club_membership`, `end_club_membership`.
+- **Dependencies:** M01, M02.
+- **Status:** Schema+API (`js/supabase/accounts.js`); Prototype UI (catalogue, club card, trainer invite).
+- **Acceptance criteria:**
+  - Only `club` accounts can create clubs; the creator becomes `owner` automatically.
+  - Admins invite trainers/clients; only the owner invites admins; users may request to join.
+  - Invites are accepted by the invitee, join requests by a club admin; no direct UPDATE/DELETE of memberships.
+  - Membership role must match the user's account role.
+  - Owner cannot leave or be removed.
+
+## DBA-M04 — Trainer–client relationships
+- **Purpose:** Who trains whom; the basis of every trainer permission.
+- **Key entities:** `trainer_clients` (status `pending/active/declined/ended`, optional `club_id`), RPCs `respond_trainer_client`, `end_trainer_client`, helper `private.is_trainer_of()`.
+- **Dependencies:** M01–M03.
+- **Status:** Schema+API.
+- **Acceptance criteria:**
+  - Trainer, client or a club admin may create a *pending* link; only the counterparty can accept.
+  - Only **active** links grant access to client data (intake, plans, diary, workout logs, chat start).
+  - Ending a link immediately revokes the trainer's access.
+  - At most one open (pending/active) link per trainer–client pair.
+- **[ASSUMPTION]** When a club admin pairs a trainer with a client, the client confirms (the trainer is assumed to agree as club staff).
+
+## DBA-M05 — Workout programs & templates
+- **Purpose:** Exercise catalogue, trainer's reusable workouts ("constructor" blocks), multi-week programs.
+- **Key entities:** `exercises` (global + custom), `workout_templates`, `workout_template_exercises`, `workout_plans`; RPC `create_session_from_template`.
+- **Dependencies:** M04.
+- **Status:** Schema+API (`js/supabase/workouts.js`); Prototype UI (workout constructor).
+- **Acceptance criteria:**
+  - Templates are private to the trainer who owns them.
+  - A template can be assigned only to an active client; assignment creates a planned session with exercises and target sets.
+  - Programs (`workout_plans`) in `draft` are invisible to the client.
+
+## DBA-M06 — Workout logs
+- **Purpose:** What the client actually did.
+- **Key entities:** `workout_sessions` (status `planned/in_progress/completed/skipped/cancelled`, session RPE, notes), `session_exercises`, `session_sets` (reps, weight, duration, RPE 1–10 in 0.5 steps, notes, completion).
+- **Dependencies:** M05.
+- **Status:** Schema+API; Prototype UI (execution + post-workout questionnaire).
+- **Acceptance criteria:**
+  - Client sees and logs own sessions; active trainers see and edit all sessions of their clients.
+  - Club admins and former trainers have no access to logs.
+  - `started_at` / `completed_at` and set `completed_at` are maintained automatically.
+
+## DBA-M07 — KBJU nutrition plans
+- **Purpose:** Calories / protein / fat / carbs targets and a food diary.
+- **Key entities:** `nutrition_plans` (effective dates, status), `nutrition_daily_targets` (default + weekday overrides), `foods` (per-100 g catalogue), `meal_entries`; RPC `get_daily_nutrition`.
+- **Dependencies:** M04.
+- **Status:** Schema+API (`js/supabase/nutrition.js`); Prototype UI (KBJU card).
+- **Acceptance criteria:**
+  - Only the client's active trainer creates/edits plans; the client reads non-draft plans.
+  - No two **active** plans of one client overlap in dates (DB exclusion constraint).
+  - Client owns the diary; active trainer can read it but not edit.
+  - Daily summary returns weekday-specific targets when present, otherwise the default.
+- **[ASSUMPTION]** Macros are stored per diary entry (snapshot), not recomputed from the catalogue.
+
+## DBA-M08 — Progress tracking
+- **Purpose:** Body metrics, photos and adherence over time.
+- **Key entities (planned):** `body_measurements` (weight, waist, body-fat %), `progress_photos` (private bucket), weekly adherence view over M06/M07.
+- **Dependencies:** M02, M06, M07.
+- **Status:** Planned; Prototype UI (weekly history bars).
+- **Acceptance criteria:** client-owned data, readable by active trainers; photos in a private bucket with signed URLs; weekly chart of workouts done vs planned and KBJU adherence.
+
+## DBA-M09 — Chat
+- **Purpose:** Trainer ↔ client and club ↔ member messaging.
+- **Key entities:** `conversations` (direct with unique pair key, group), `conversation_participants` (read pointer `last_read_at`, mute), `messages`; RPCs `start_direct_conversation`, `create_group_conversation`, `mark_conversation_read`, `get_unread_counts`, `delete_message`; Realtime on `messages`.
+- **Dependencies:** M03, M04.
+- **Status:** Schema+API (`js/supabase/voice-chat.js`).
+- **Acceptance criteria:**
+  - A conversation can be started only with an active trainer/client or between a club admin and an active member.
+  - Only participants read messages; sender identity is forced to `auth.uid()`.
+  - Unread counters per conversation (total and voice) and read state per participant.
+  - Messages are soft-deleted by their sender only.
+
+## DBA-M10 — Voice messages (mandatory, first-class)
+- **Purpose:** Record, send, list and play voice notes in chat.
+- **Key entities:** `messages.kind = 'voice'` with `voice_storage_path`, `voice_duration_ms`, `voice_mime_type`, `voice_size_bytes`, `voice_waveform`, `transcript`, `transcript_status`; private Storage bucket `voice-messages` with RLS policies.
+- **Dependencies:** M09.
+- **Status:** Schema+API (`voice-chat.js`, `voice-recorder.js`, `voice-utils.js`); contract in `docs/VOICE_MESSAGES.md`.
+- **Acceptance criteria:**
+  - Upload only to `<conversation_id>/<own user id>/…` of a conversation the user participates in; files readable only by participants; bucket is private (signed URLs).
+  - A voice message row is rejected unless the audio object exists and the path matches the conversation and sender.
+  - Allowed formats webm/ogg/mp4/m4a/mp3/aac/wav, ≤ 20 MB, ≤ 10 min.
+  - Transcripts can only be written by a backend using the service role; clients may only request one (`pending`).
+- **[ASSUMPTION]** Transcription provider not chosen; the worker contract is defined but no worker is deployed.
+
+## DBA-M11 — Scheduling
+- **Purpose:** Booking personal training slots.
+- **Key entities (planned):** `trainer_availability`, `bookings` (links to `workout_sessions`), package balance consumption.
+- **Dependencies:** M04, M06, M13.
+- **Status:** Planned; Prototype UI (session dates in packages).
+- **Acceptance criteria:** no double booking of a trainer slot; client cancels within policy window; booked session appears in both calendars.
+
+## DBA-M12 — Notifications
+- **Purpose:** Push / e-mail / in-app notifications (new message, voice note, invite, assigned workout).
+- **Key entities (planned):** `notifications`, `push_subscriptions`; Edge Function triggered by DB webhooks.
+- **Dependencies:** M09, M10, M04, M06.
+- **Status:** Planned. In-app unread counters already come from M09.
+- **Acceptance criteria:** user receives a notification for a new message within 1 minute; per-user mute respected (`conversation_participants.muted`).
+
+## DBA-M13 — Billing & subscriptions
+- **Purpose:** Training packages, club/trainer subscriptions, payments.
+- **Key entities (planned):** `packages`, `package_purchases`, `subscriptions`, payment-provider webhooks (Edge Function, service role only).
+- **Dependencies:** M03, M04, M11.
+- **Status:** Planned; Prototype UI (packages without payment).
+- **Acceptance criteria:** payment state only written by the webhook (service role); client sees own purchases; trainer sees remaining sessions of own clients.
+- **[ASSUMPTION]** Payment provider not chosen.
+
+## DBA-M14 — Admin & analytics
+- **Purpose:** Platform operations and club/trainer dashboards.
+- **Key entities (planned):** `platform_admins` (service-role managed), aggregated views/materialised views for club dashboards (active clients, sessions per trainer, retention).
+- **Dependencies:** all.
+- **Status:** Planned.
+- **Acceptance criteria:** club dashboards show only aggregates for their own club (no access to chats, diaries or workout logs); platform admin actions are audited.
