@@ -1,7 +1,7 @@
 # Supabase backend — setup, auth/RLS and deployment
 
-Project: **dba-dream-body-academy**, ref **`swqysklvvyglrnfpmtsg`**,
-URL `https://swqysklvvyglrnfpmtsg.supabase.co`.
+Project: **dba-dream-body-academy**, ref **`yhojzgomqmqvudcmnnob`**,
+URL `https://yhojzgomqmqvudcmnnob.supabase.co`.
 
 ## Layout
 
@@ -28,7 +28,7 @@ js/supabase/                  browser modules (auth, accounts, voice chat, nutri
 |---|---|---|
 | `SUPABASE_URL` | browser config / `.env` | no |
 | `SUPABASE_ANON_KEY` | browser config (`config.js`, git-ignored) / `.env` | no (public by design, protected by RLS) |
-| `SUPABASE_PROJECT_REF` | CI / `.env` | no (`swqysklvvyglrnfpmtsg`) |
+| `SUPABASE_PROJECT_REF` | CI / `.env` | no (`yhojzgomqmqvudcmnnob`) |
 | `SUPABASE_ACCESS_TOKEN` | GitHub Actions secret / local shell | **yes** |
 | `SUPABASE_DB_PASSWORD` | GitHub Actions secret / local shell | **yes** |
 | `SUPABASE_SERVICE_ROLE_KEY` | backend workers only (Edge Function secrets) | **yes — never in the browser or repo** |
@@ -36,7 +36,7 @@ js/supabase/                  browser modules (auth, accounts, voice chat, nutri
 `.env.example` lists the names with placeholders. `npm run check:secrets` fails if a key, token
 or password-bearing DB URL appears in tracked files.
 
-## Apply migrations to `swqysklvvyglrnfpmtsg`
+## Apply migrations to `yhojzgomqmqvudcmnnob`
 
 ### Option A — GitHub Actions (recommended, secrets stay in GitHub)
 1. Repository → Settings → Secrets and variables → Actions → add
@@ -49,8 +49,8 @@ or password-bearing DB URL appears in tracked files.
 ### Option B — local CLI
 ```bash
 export SUPABASE_ACCESS_TOKEN=...   # from your password manager, not from chat
-npx supabase@3.6.0 db push --remote=swqysklvvyglrnfpmtsg --password "$SUPABASE_DB_PASSWORD" --dry-run
-npx supabase@3.6.0 db push --remote=swqysklvvyglrnfpmtsg --password "$SUPABASE_DB_PASSWORD" --yes
+npx supabase@3.6.0 db push --remote=yhojzgomqmqvudcmnnob --password "$SUPABASE_DB_PASSWORD" --dry-run
+npx supabase@3.6.0 db push --remote=yhojzgomqmqvudcmnnob --password "$SUPABASE_DB_PASSWORD" --yes
 ```
 
 ### Option C — SQL editor

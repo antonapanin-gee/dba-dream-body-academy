@@ -1,6 +1,6 @@
 # DBA — тестовое веб-приложение
 
-> Backend (Supabase, project ref `swqysklvvyglrnfpmtsg`) is being added — see **Supabase backend** below, `MODULES.md` and `docs/`.
+> Backend (Supabase, project ref `yhojzgomqmqvudcmnnob`) is being added — see **Supabase backend** below, `MODULES.md` and `docs/`.
 
 Отдельное статическое приложение для реального теста юзабилити: роли клуб / тренер / клиент, каталог и поиск клубов, карточка клуба, приглашение тренера с подтверждением, пакеты, назначение и выполнение тренировок, анкета после тренировки, КБЖУ, прогресс.
 
@@ -26,7 +26,7 @@ GitHub Pages: репозиторий `antonapanin-gee/dba-dream-body-academy`, �
 
 ## Supabase backend (DBA-M01…M10 foundation)
 
-Отдельный Supabase-проект **dba-dream-body-academy** (ref `swqysklvvyglrnfpmtsg`). Текущий
+Отдельный Supabase-проект **dba-dream-body-academy** (ref `yhojzgomqmqvudcmnnob`). Текущий
 интерфейс `index.html` пока работает на localStorage; серверная часть готова к подключению.
 
 - `MODULES.md` — модули DBA-M01…DBA-M14: назначение, сущности, зависимости, статус, критерии приёмки, допущения.
@@ -55,7 +55,7 @@ Service-role ключ в клиентском коде запрещён (код 
 секреты — `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (GitHub Actions secrets),
 `SUPABASE_SERVICE_ROLE_KEY` (только серверные воркеры). См. `.env.example`.
 
-### Применение миграций к проекту swqysklvvyglrnfpmtsg
+### Применение миграций к проекту yhojzgomqmqvudcmnnob
 
 Рекомендуется workflow **Supabase deploy** (Actions → Run workflow, сначала `dry_run`), после
 добавления секретов `SUPABASE_ACCESS_TOKEN` и `SUPABASE_DB_PASSWORD` в

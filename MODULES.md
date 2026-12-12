@@ -1,6 +1,6 @@
 # DBA — Dream Body Academy: module map (DBA-M01 … DBA-M14)
 
-Backend: Supabase project **dba-dream-body-academy** (ref `swqysklvvyglrnfpmtsg`).
+Backend: Supabase project **dba-dream-body-academy** (ref `yhojzgomqmqvudcmnnob`).
 Frontend: static `index.html` (GitHub Pages) + ES modules in `js/supabase/`.
 
 Status legend: **Schema+API** = tables, RLS, RPCs and JS service module exist and are

@@ -1,5 +1,5 @@
 # Supabase CLI configuration for dba-dream-body-academy.
-# Remote project ref: swqysklvvyglrnfpmtsg  (link with: supabase link --project-ref swqysklvvyglrnfpmtsg)
+# Remote project ref: yhojzgomqmqvudcmnnob  (link with: supabase link --project-ref yhojzgomqmqvudcmnnob)
 # No secrets in this file. Auth provider secrets use env(...) substitution.
 project_id = "dba-dream-body-academy"
 

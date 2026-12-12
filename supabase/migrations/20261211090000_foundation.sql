@@ -1,5 +1,5 @@
 -- DBA-M01 foundation: extensions, private helper schema, shared enums and triggers.
--- Project: dba-dream-body-academy (ref swqysklvvyglrnfpmtsg).
+-- Project: dba-dream-body-academy (ref yhojzgomqmqvudcmnnob).
 
 create extension if not exists btree_gist with schema extensions;
 

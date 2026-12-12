@@ -5,8 +5,8 @@ import { resolveConfig, assertPublicKey } from '../js/supabase/config.js';
 const jwt = (payload) => ['e30', Buffer.from(JSON.stringify(payload)).toString('base64url'), 'sig'].join('.');
 
 test('accepts project url + anon key', () => {
-  const cfg = resolveConfig({ url: 'https://swqysklvvyglrnfpmtsg.supabase.co/', anonKey: jwt({ role: 'anon' }) });
-  assert.equal(cfg.url, 'https://swqysklvvyglrnfpmtsg.supabase.co');
+  const cfg = resolveConfig({ url: 'https://yhojzgomqmqvudcmnnob.supabase.co/', anonKey: jwt({ role: 'anon' }) });
+  assert.equal(cfg.url, 'https://yhojzgomqmqvudcmnnob.supabase.co');
 });
 
 test('accepts publishable keys', () => {

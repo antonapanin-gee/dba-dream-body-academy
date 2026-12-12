@@ -2,7 +2,7 @@
   "name": "dba-dream-body-academy",
   "private": true,
   "version": "0.1.0",
-  "description": "DBA — Dream Body Academy: static web app + Supabase backend (project ref swqysklvvyglrnfpmtsg)",
+  "description": "DBA — Dream Body Academy: static web app + Supabase backend (project ref yhojzgomqmqvudcmnnob)",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

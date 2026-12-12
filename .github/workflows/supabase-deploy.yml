@@ -1,5 +1,5 @@
 # Manually applies supabase/migrations to the hosted project
-# dba-dream-body-academy (ref swqysklvvyglrnfpmtsg).
+# dba-dream-body-academy (ref yhojzgomqmqvudcmnnob).
 #
 # Required GitHub Actions secrets (Settings -> Secrets and variables -> Actions):
 #   SUPABASE_ACCESS_TOKEN  personal access token (supabase.com -> Account -> Access Tokens)
@@ -32,7 +32,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_REF: swqysklvvyglrnfpmtsg
+      PROJECT_REF: yhojzgomqmqvudcmnnob
       DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v4

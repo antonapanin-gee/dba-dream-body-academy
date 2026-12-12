@@ -6,7 +6,7 @@
  * @typedef {{ url: string, anonKey: string }} DbaSupabaseConfig
  */
 
-export const PROJECT_REF = 'swqysklvvyglrnfpmtsg';
+export const PROJECT_REF = 'yhojzgomqmqvudcmnnob';
 export const VOICE_BUCKET = 'voice-messages';
 
 /**
