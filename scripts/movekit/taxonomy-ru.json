@@ -1,0 +1,25 @@
+{
+  "muscles": {
+    "Adductors": "приводящие", "Back": "спина", "Biceps": "бицепс", "Calves": "икры", "Chest": "грудь",
+    "Core": "кор", "Forearms": "предплечья", "Glutes": "ягодицы", "Hamstrings": "бицепс бедра",
+    "Lower Back": "поясница", "Neck": "шея", "Quadriceps": "квадрицепсы", "Shoulders": "плечи",
+    "Tibialis": "передняя большеберцовая", "Trapezius": "трапеции", "Triceps": "трицепс"
+  },
+  "equipment": {
+    "Backpack": "рюкзак", "Band": "резинка", "Barbell": "штанга", "Battle Ropes": "канаты", "Bench": "скамья",
+    "Bicycle": "велосипед", "Bodyweight": "собственный вес", "Box": "ящик", "Cable Machine": "блок",
+    "Chair": "стул", "Dip Bars": "брусья", "Dowel": "гимнастическая палка", "Dumbbell": "гантели",
+    "Foam Roller": "ролик", "Kettlebell": "гиря", "Landmine": "лэндмайн", "Machine": "тренажёр",
+    "Medicine Ball": "медбол", "Pole": "шест", "Pull-up Bar": "турник", "Sled": "салазки",
+    "Slider": "слайдеры", "Squat Rack": "силовая рама", "Stability Ball": "фитбол",
+    "Suspension Straps": "петли", "Towel": "полотенце", "Wall": "стена", "Weight Plate": "блин",
+    "Wrist Roller": "ролик для запястий"
+  },
+  "patterns": {
+    "Cardio": "кардио", "Carry": "переноска", "Core": "кор", "Hinge": "наклон (шарнир)",
+    "Hip Abduction": "отведение бедра", "Isolation": "изоляция", "Lunge": "выпад", "Mobility": "мобильность",
+    "Plyometric": "плиометрика", "Pull": "тяга", "Push": "жим", "Rotation": "ротация", "Squat": "присед",
+    "Stretch": "растяжка"
+  },
+  "difficulties": { "beginner": "начальный", "intermediate": "средний", "advanced": "продвинутый" }
+}

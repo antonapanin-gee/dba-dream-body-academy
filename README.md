@@ -57,6 +57,26 @@ npm run check
 `account.html` и главной — общая сессия, карточки, вход/выход; в PR — на локально поднятой ветке,
 при запуске с `deployed_url` — на опубликованном сайте).
 
+### Каталог упражнений MoveKit (CC BY 4.0)
+
+Глобальный каталог упражнений дополнен базой [MoveKit](https://huggingface.co/datasets/movekit/exercise-database)
+(697 упражнений, ревизия `842c9e8`): импортировано 679, ещё 18 совпадают с упражнениями из `seed.sql` и
+пропущены. Названия, мышцы и оборудование переведены на русский (`scripts/movekit/names-ru.txt`,
+`taxonomy-ru.json`), английское название хранится в `exercises.name_en`, ссылка на источник — в `source_url`,
+ключ — `(source, external_id)`. Импорт — миграция `supabase/migrations/20261212090100_movekit_exercises.sql`,
+она генерируется детерминированно и идемпотентна (upsert только строк `source = 'movekit'`; сиды и данные
+пользователей не трогает). Пересборка:
+
+```bash
+curl -fsSL https://huggingface.co/datasets/movekit/exercise-database/resolve/842c9e8cb8445b68bd8e67eb5ed54f7f1d04bbc7/data/exercises.json -o /tmp/movekit.json
+node scripts/movekit/build-migration.mjs /tmp/movekit.json   # проверяет SHA-256 и лицензию
+```
+
+Лицензия: структурированные данные — CC BY 4.0, атрибуция обязательна:
+*Exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+Атрибуция показывается на главной под каталогом и записана в описании каждого упражнения. Видео/постеры
+MoveKit (previews.movekit.com) и тренерские инструкции под CC BY 4.0 не входят и не импортируются.
+
 ### Переменные окружения (только имена)
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` (публичные); `SUPABASE_PROJECT_REF`;

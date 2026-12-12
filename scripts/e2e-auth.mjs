@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn, getSession, getMyProfile, signOut } from '../js/supabase/auth.js';
-import { listExercises } from '../js/supabase/workouts.js';
+import { listExercises, countExercises } from '../js/supabase/workouts.js';
 import { searchFoods } from '../js/supabase/nutrition.js';
 
 const url = process.env.SUPABASE_URL;
@@ -37,6 +37,25 @@ const runId = process.env.GITHUB_RUN_ID || String(Date.now());
 const email = `dba-e2e-test+${runId}@example.com`;
 const password = `E2e${randomBytes(18).toString('hex')}`; // random, never printed
 const adminHeaders = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' };
+
+// Ground truth from the database (admin key, bypasses RLS): global exercise count,
+// how many came from MoveKit (0 before the import migration exists), global foods.
+async function dbCount(table, filter) {
+  const res = await fetch(`${url}/rest/v1/${table}?select=id&${filter}`, {
+    headers: { ...adminHeaders, Prefer: 'count=exact', Range: '0-0' },
+  });
+  if (!res.ok) return null;
+  return Number((res.headers.get('content-range') || '').split('/')[1]);
+}
+const truth = {
+  exercises: await dbCount('exercises', 'owner_id=is.null'),
+  movekit: (await dbCount('exercises', 'owner_id=is.null&source=eq.movekit')) ?? 0,
+  foods: await dbCount('foods', 'owner_id=is.null'),
+};
+console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods`);
+if (process.env.EXPECT_EXERCISES) {
+  check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
+}
 
 let userId = null;
 try {
@@ -78,10 +97,18 @@ try {
   check('profile name from metadata', profile?.full_name === 'DBA E2E TEST (safe to delete)');
 
   // 4. Seeded catalogues readable under RLS by an authenticated user.
-  const exercises = await listExercises(sb);
-  check('global exercises readable', exercises.length === 18, `${exercises.length} rows`);
+  const exCount = await countExercises(sb);
+  check('all global exercises readable', exCount === truth.exercises, `${exCount} rows`);
+  const page2 = await listExercises(sb, '', { limit: 10, offset: 10 });
+  check('exercise paging returns a page', page2.length === Math.min(10, Math.max(0, exCount - 10)), `${page2.length} rows`);
+  const found = await countExercises(sb, 'присед');
+  check('exercise search by Russian name', found > 0 && found < exCount, `${found} rows`);
+  if (truth.movekit > 0) {
+    const en = await listExercises(sb, 'Pendlay', { limit: 5 });
+    check('exercise search by original English name', en.some((e) => e.name_en === 'Pendlay Row'), en.map((e) => e.name).join(', '));
+  }
   const foods = await searchFoods(sb);
-  check('global foods readable', foods.length === 14, `${foods.length} rows`);
+  check('global foods readable', foods.length === truth.foods && foods.length === 14, `${foods.length} rows`);
 
   // 5. RLS: the user cannot see other clients' data / profiles beyond trainers.
   const { data: others } = await sb.from('profiles').select('id').neq('id', userId).eq('account_role', 'client');

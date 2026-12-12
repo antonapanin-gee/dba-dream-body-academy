@@ -77,8 +77,8 @@ async function render() {
   $('me-name').textContent = me?.full_name || '—';
   $('me-role').textContent = roles[me?.account_role] || me?.account_role || '—';
   $('me-email').textContent = session.user.email;
-  const [ex, foods] = await Promise.all([dba.workouts.listExercises(), dba.nutrition.searchFoods()]);
-  $('count-exercises').textContent = String(ex.length);
+  const [exCount, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods()]);
+  $('count-exercises').textContent = String(exCount);
   $('count-foods').textContent = String(foods.length);
   setStatus('Вы вошли.', 'signed-in');
 }

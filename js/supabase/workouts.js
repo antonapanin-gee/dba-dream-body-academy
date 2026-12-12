@@ -2,11 +2,36 @@
 // DBA-M05 workout templates/programs and DBA-M06 workout logs.
 import { unwrap } from './client.js';
 
-/** @param {any} sb @param {string} [query] */
-export async function listExercises(sb, query = '') {
-  let q = sb.from('exercises').select('*').eq('is_archived', false).order('name').limit(100);
-  if (query.trim()) q = q.ilike('name', `%${query.trim()}%`);
+/**
+ * PostgREST `or()` filter matching the Russian or original (English) name.
+ * Characters with a meaning in the filter syntax are dropped from the query.
+ * @param {string} query
+ */
+export function exerciseSearchFilter(query) {
+  const term = query.replace(/[,()*%\\:."]/g, ' ').replace(/\s+/g, ' ').trim();
+  return term ? `name.ilike.*${term}*,name_en.ilike.*${term}*` : '';
+}
+
+/**
+ * Global + own (+ trainer's, for clients) exercises visible under RLS, by name.
+ * @param {any} sb @param {string} [query]
+ * @param {{ limit?: number, offset?: number }} [page]
+ */
+export async function listExercises(sb, query = '', { limit = 100, offset = 0 } = {}) {
+  let q = sb.from('exercises').select('*').eq('is_archived', false).order('name').range(offset, offset + limit - 1);
+  const f = exerciseSearchFilter(query);
+  if (f) q = q.or(f);
   return unwrap(await q);
+}
+
+/** Number of exercises listExercises would page through. @param {any} sb @param {string} [query] */
+export async function countExercises(sb, query = '') {
+  let q = sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false);
+  const f = exerciseSearchFilter(query);
+  if (f) q = q.or(f);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count ?? 0;
 }
 
 /**

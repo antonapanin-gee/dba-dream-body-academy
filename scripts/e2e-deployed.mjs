@@ -14,9 +14,29 @@ const base = process.env.DEPLOYED_URL;
 const url = process.env.SUPABASE_URL;
 const adminKey = process.env.SUPABASE_ADMIN_KEY;
 const headers = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' };
+const adminHeaders = headers;
 
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); };
+
+// Ground truth from the database (admin key, bypasses RLS): global exercise count,
+// how many came from MoveKit (0 before the import migration exists), global foods.
+async function dbCount(table, filter) {
+  const res = await fetch(`${url}/rest/v1/${table}?select=id&${filter}`, {
+    headers: { ...adminHeaders, Prefer: 'count=exact', Range: '0-0' },
+  });
+  if (!res.ok) return null;
+  return Number((res.headers.get('content-range') || '').split('/')[1]);
+}
+const truth = {
+  exercises: await dbCount('exercises', 'owner_id=is.null'),
+  movekit: (await dbCount('exercises', 'owner_id=is.null&source=eq.movekit')) ?? 0,
+  foods: await dbCount('foods', 'owner_id=is.null'),
+};
+console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods`);
+if (process.env.EXPECT_EXERCISES) {
+  check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
+}
 
 const email = `dba-e2e-test+web${process.env.GITHUB_RUN_ID || Date.now()}@example.com`;
 const password = `E2e${randomBytes(18).toString('hex')}`;
@@ -49,7 +69,7 @@ try {
   await page.waitForFunction(() => document.getElementById('count-foods')?.textContent !== '…', null, { timeout: 20000 });
   check('profile name shown (signup trigger)', (await page.textContent('#me-name')) === name);
   check('profile role shown', (await page.textContent('#me-role')) === 'тренер');
-  check('exercise catalogue count = 18', (await page.textContent('#count-exercises')) === '18', await page.textContent('#count-exercises'));
+  check(`exercise catalogue count = ${truth.exercises}`, (await page.textContent('#count-exercises')) === String(truth.exercises), await page.textContent('#count-exercises'));
   check('food catalogue count = 14', (await page.textContent('#count-foods')) === '14', await page.textContent('#count-foods'));
 
   // --- Home page: shared session + catalogue cards ---------------------------
@@ -66,13 +86,35 @@ try {
   const authText = (await page.textContent('#dba-auth')) || '';
   check('home header shows name and email', authText.includes(name) && authText.includes(email));
   let c = await countCards();
-  check('home shows 18 exercise cards', c.ex === 18, String(c.ex));
+  const PAGE = Math.min(24, truth.exercises);
+  check(`home shows first page of exercise cards (${PAGE})`, c.ex === PAGE, String(c.ex));
   check('home shows 14 food cards', c.food === 14, String(c.food));
-  check('card counters show 18 / 14', (await page.textContent('#dba-exercise-count')) === '18' && (await page.textContent('#dba-food-count')) === '14');
+  check(`card counters show ${truth.exercises} / 14`, (await page.textContent('#dba-exercise-count')) === String(truth.exercises) && (await page.textContent('#dba-food-count')) === '14',
+    `${await page.textContent('#dba-exercise-count')} / ${await page.textContent('#dba-food-count')}`);
+  if (truth.exercises > 24) {
+    await page.click('#dba-exercise-more');
+    await page.waitForFunction((n) => document.querySelectorAll('#dba-exercise-cards .dba-card').length > n, 24, { timeout: 15000 });
+    c = await countCards();
+    check('"Показать ещё" loads the next page', c.ex === Math.min(48, truth.exercises), String(c.ex));
+    check('page reports shown / total', ((await page.textContent('#dba-exercise-shown')) || '').includes(`из ${truth.exercises}`), await page.textContent('#dba-exercise-shown'));
+  }
+  await page.fill('#dba-exercise-search', 'присед');
+  await page.waitForFunction(() => /Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+  const names = await page.locator('#dba-exercise-cards .dba-card b').allTextContents();
+  check('search by Russian name filters the cards', names.length > 0 && names.every((n) => /присед/i.test(n)), `${names.length} cards: ${names.slice(0, 3).join('; ')}`);
+  if (truth.movekit > 0) {
+    await page.fill('#dba-exercise-search', 'Pendlay');
+    await page.waitForFunction(() => /Тяга Пендлея/.test(document.getElementById('dba-exercise-cards')?.textContent || ''), null, { timeout: 15000 });
+    check('search by English name finds the MoveKit exercise', true, 'Pendlay -> Тяга Пендлея');
+    check('MoveKit attribution shown', /MoveKit/.test((await page.textContent('.dba-credit')) || '') && /CC BY 4\.0/.test((await page.textContent('.dba-credit')) || ''));
+  }
+  await page.fill('#dba-exercise-search', '');
+  await page.waitForFunction(() => /Показано/.test(document.getElementById('dba-exercise-shown')?.textContent || '') && !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
   const firstFood = (await page.textContent('#dba-food-cards .dba-card')) || '';
   check('food card has KBJU per 100 g', /ккал/.test(firstFood) && /Б /.test(firstFood) && /на 100 г/.test(firstFood), firstFood.slice(0, 80));
   const firstEx = (await page.textContent('#dba-exercise-cards .dba-card b')) || '';
   check('exercise card has a name', firstEx.trim().length > 0, firstEx);
+  check('no exercise card links MoveKit media', (await page.locator('#dba-exercise-cards [src*="previews.movekit.com"], #dba-exercise-cards [href*="previews.movekit.com"]').count()) === 0);
   check('prototype app still renders', ((await page.innerHTML('#app')) || '').length > 100);
 
   await page.click('#dba-signout-btn');
@@ -91,7 +133,7 @@ try {
   await page.click('#dba-signin-btn');
   await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 30000 });
   c = await countCards();
-  check('sign-in from home page form -> cards 18 / 14', c.ex === 18 && c.food === 14, `${c.ex} / ${c.food}`);
+  check(`sign-in from home page form -> cards ${PAGE} / 14`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
   await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#status[data-state="signed-in"], #status[data-state="signed-out"], #status[data-state="error"]', { timeout: 30000 });
   check('home sign-in also signs in account.html', (await page.getAttribute('#status', 'data-state')) === 'signed-in');
