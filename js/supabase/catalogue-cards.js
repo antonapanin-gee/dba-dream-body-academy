@@ -14,17 +14,34 @@ function num(n) {
   return Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '—';
 }
 
+const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/**
+ * Round «+» button that adds an exercise to the draft workout; once added it
+ * shows a check mark (aria-pressed="true").
+ * @param {{ id: string, name: string }} ex @param {boolean} added
+ */
+export function addButton(ex, added) {
+  const label = added ? 'Добавлено в тренировку' : 'Добавить в тренировку';
+  return `<button type="button" class="dba-add" data-add-exercise="${esc(ex.id)}" data-name="${esc(ex.name)}"`
+    + ` aria-pressed="${added}" aria-label="${label}: ${esc(ex.name)}" title="${label}">${added ? ICON_CHECK : ICON_PLUS}</button>`;
+}
+
 /**
  * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null,
  *           description?: string | null, source?: string | null }} ex
+ * @param {{ addable?: boolean, added?: boolean }} [opts]  addable: show the «+» button
  */
-export function exerciseCard(ex) {
+export function exerciseCard(ex, opts = {}) {
+  const addable = typeof opts === 'object' && !!opts.addable;
   const tags = [ex.muscle_group, ex.equipment].flatMap((t) => String(t || '').split(', ')).filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
-  return `<article class="dba-card" data-kind="exercise" data-id="${esc(ex.id)}"${ex.source ? ` data-source="${esc(ex.source)}"` : ''}>`
+  return `<article class="dba-card${addable ? ' dba-card--add' : ''}" data-kind="exercise" data-id="${esc(ex.id)}"${ex.source ? ` data-source="${esc(ex.source)}"` : ''}>`
     + `<b>${esc(ex.name)}</b>`
     + (ex.name_en && ex.name_en !== ex.name ? `<span class="mut" lang="en">${esc(ex.name_en)}</span>` : '')
     + (tags ? `<div>${tags}</div>` : '')
     + (ex.description ? `<div class="mut dba-desc">${esc(ex.description)}</div>` : '')
+    + (addable ? addButton(ex, !!opts.added) : '')
     + '</article>';
 }
 

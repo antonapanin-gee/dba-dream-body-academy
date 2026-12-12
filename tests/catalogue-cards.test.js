@@ -46,3 +46,19 @@ test('exerciseCard shows the original English name and source when present', () 
   assert.match(html, /<span class="mut" lang="en">Pendlay Row<\/span>/);
   assert.doesNotMatch(exerciseCard({ id: 'e4', name: 'Arc Trainer', name_en: 'Arc Trainer' }), /lang="en"/);
 });
+
+test('exerciseCard shows the «+» button only when addable, with Russian label', async () => {
+  const { addButton } = await import('../js/supabase/catalogue-cards.js');
+  const ex = { id: 'e9', name: 'Тяга <Пендлея>' };
+  assert.doesNotMatch(exerciseCard(ex), /dba-add/);
+  assert.doesNotMatch(exerciseCard(ex, /** @type {any} */ (3)), /dba-add/); // Array.map index is not an option bag
+  const plus = exerciseCard(ex, { addable: true });
+  assert.match(plus, /class="dba-card dba-card--add"/);
+  assert.match(plus, /<button type="button" class="dba-add" data-add-exercise="e9"/);
+  assert.match(plus, /aria-pressed="false" aria-label="Добавить в тренировку: Тяга &lt;Пендлея&gt;" title="Добавить в тренировку"/);
+  assert.match(plus, /<path d="M12 5v14M5 12h14"\/>/);
+  const added = addButton(ex, true);
+  assert.match(added, /aria-pressed="true" aria-label="Добавлено в тренировку: Тяга &lt;Пендлея&gt;"/);
+  assert.match(added, /<path d="M5 12.5l4.5 4.5L19 7.5"\/>/);
+  assert.doesNotMatch(foodCard({ id: 'f', name: 'X', calories_per_100g: 1, protein_per_100g: 1, fat_per_100g: 1, carbs_per_100g: 1 }), /dba-add/);
+});

@@ -37,6 +37,20 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-card .mut{font-size:12px}#dba-exercise-more{display:block;margin:0 auto 12px}#dba-exercise-more[hidden]{display:none}
 #dba-exercise-cards[data-state="loading"]{opacity:.6}.dba-credit{margin:0 0 16px}
 .dba-desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.dba-card{position:relative}.dba-card--add>b,.dba-card--add>.mut[lang]{padding-right:46px}
+.dba-add{position:absolute;top:10px;right:10px;width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:#b7e33c;border:1px solid #9fc92e;color:#172012;box-shadow:0 2px 6px rgba(23,32,18,.18);transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease}
+.dba-add svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.dba-add:hover{background:#a8d72d;transform:scale(1.08);box-shadow:0 4px 12px rgba(23,32,18,.24)}
+.dba-add:active{transform:scale(.92)}.dba-add:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.dba-add[aria-pressed="true"]{background:#172012;border-color:#172012;color:#b7e33c}.dba-add[aria-pressed="true"]:hover{background:#2a3722}
+.dba-add[aria-busy="true"]{opacity:.55;cursor:progress;transform:none}
+.dba-add--pop{animation:dba-pop .32s ease}@keyframes dba-pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@media(pointer:coarse){.dba-add{width:44px;height:44px;top:8px;right:8px}.dba-draft-remove{width:40px;height:40px}.dba-card--add>b,.dba-card--add>.mut[lang]{padding-right:52px}}
+.dba-draft h3{display:flex;align-items:center;gap:6px;margin:0}.dba-draft ol{margin:8px 0 0;padding:0;list-style:none}
+.dba-draft li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #edf0e8}
+.dba-draft li:last-child{border-bottom:0}.dba-draft-num{color:#68705f;min-width:1.6em;text-align:right}.dba-draft-name{flex:1}.dba-draft p{margin:6px 0 0}
+.dba-draft-remove{width:30px;height:30px;padding:0;border-radius:50%;line-height:1;font-size:18px;color:#68705f;flex:0 0 auto}
+.dba-draft-remove:hover{background:#fde8e4;border-color:#e9b8ad;color:#9b2c16}
 </style></head><body>
 <header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><div id="dba-auth" data-state="loading" class="mut">Аккаунт…</div><nav id="nav"></nav></div></header>
 <main id="app"></main>
