@@ -103,6 +103,10 @@ jobs:
             select 'auth signup trigger',
                    case when exists (select 1 from pg_trigger where tgname = 'on_auth_user_created') then 'present' else 'missing' end
             union all
+            select 'global exercises (catalogue)', count(*)::text from public.exercises where owner_id is null
+            union all
+            select 'global foods (catalogue)', count(*)::text from public.foods where owner_id is null
+            union all
             select 'messages in realtime publication',
                    case when exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages') then 'yes' else 'no' end
             ;"
