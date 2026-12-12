@@ -1,0 +1,110 @@
+// End-to-end auth smoke test against the hosted Supabase project.
+//
+// Uses the app's own modules (js/supabase/*) with the PUBLIC key, plus an
+// admin key ONLY to create a pre-confirmed test user (so no confirmation
+// e-mail is sent to a non-existent address) and to delete it afterwards.
+//
+// Env:
+//   SUPABASE_URL           https://<ref>.supabase.co
+//   SUPABASE_ANON_KEY      publishable/anon key (public)
+//   SUPABASE_ADMIN_KEY     service-role/secret key (CI only, masked; never logged)
+//   E2E_USER_ID_FILE       where to record the created user id (for cleanup)
+//
+// Prints only pass/fail lines and non-secret facts. Exit code 1 on failure.
+import { createClient } from '@supabase/supabase-js';
+import { writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { createDbaClient } from '../js/supabase/client.js';
+import { signIn, getSession, getMyProfile, signOut } from '../js/supabase/auth.js';
+import { listExercises } from '../js/supabase/workouts.js';
+import { searchFoods } from '../js/supabase/nutrition.js';
+
+const url = process.env.SUPABASE_URL;
+const anonKey = process.env.SUPABASE_ANON_KEY;
+const adminKey = process.env.SUPABASE_ADMIN_KEY;
+if (!url || !anonKey || !adminKey) {
+  console.error('SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_ADMIN_KEY are required');
+  process.exit(2);
+}
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
+};
+
+const runId = process.env.GITHUB_RUN_ID || String(Date.now());
+const email = `dba-e2e-test+${runId}@example.com`;
+const password = `E2e${randomBytes(18).toString('hex')}`; // random, never printed
+const adminHeaders = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' };
+
+let userId = null;
+try {
+  // 1. "Registration": create a confirmed user with the same metadata the
+  //    app's signUp() sends (account_role, full_name, locale).
+  const res = await fetch(`${url}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { account_role: 'client', full_name: 'DBA E2E TEST (safe to delete)', locale: 'ru' },
+    }),
+  });
+  const created = await res.json();
+  userId = created?.id ?? null;
+  if (userId && process.env.E2E_USER_ID_FILE) writeFileSync(process.env.E2E_USER_ID_FILE, userId);
+  check('test user created (pre-confirmed, no e-mail sent)', res.ok && !!userId, `${email}`);
+
+  // 2. Sign in through the app's client and auth module (public key only).
+  const sb = createDbaClient({
+    createClient: (u, k) => createClient(u, k, { auth: { persistSession: false, autoRefreshToken: false } }),
+    config: { url, anonKey },
+  });
+  const signed = await signIn(sb, { email, password });
+  check('sign-in with email + password', !!signed?.session?.access_token);
+
+  const session = await getSession(sb);
+  check('session available', session?.user?.id === userId);
+
+  const { data: me, error: meErr } = await sb.auth.getUser();
+  check('session token accepted by Auth (getUser)', !meErr && me?.user?.email === email);
+
+  // 3. Signup trigger provisioned the profile; RLS lets the user read it.
+  const profile = await getMyProfile(sb);
+  check('profile row created by signup trigger', profile?.id === userId);
+  check('profile role from metadata = client', profile?.account_role === 'client');
+  check('profile name from metadata', profile?.full_name === 'DBA E2E TEST (safe to delete)');
+
+  // 4. Seeded catalogues readable under RLS by an authenticated user.
+  const exercises = await listExercises(sb);
+  check('global exercises readable', exercises.length === 18, `${exercises.length} rows`);
+  const foods = await searchFoods(sb);
+  check('global foods readable', foods.length === 14, `${foods.length} rows`);
+
+  // 5. RLS: the user cannot see other clients' data / profiles beyond trainers.
+  const { data: others } = await sb.from('profiles').select('id').neq('id', userId).eq('account_role', 'client');
+  check('cannot list other client profiles', (others ?? []).length === 0);
+
+  await signOut(sb);
+
+  // 6. Anonymous (no session) access is refused.
+  const anon = createClient(url, anonKey, { auth: { persistSession: false } });
+  const { error: anonErr } = await anon.from('exercises').select('id').limit(1);
+  check('anonymous read of exercises refused', !!anonErr, anonErr ? anonErr.code || 'error' : 'no error');
+} catch (err) {
+  check('unexpected error', false, err instanceof Error ? err.message : String(err));
+} finally {
+  if (userId) {
+    const del = await fetch(`${url}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: adminHeaders });
+    check('test user deleted', del.ok);
+    const { data: left } = await createClient(url, adminKey, { auth: { persistSession: false } })
+      .from('profiles').select('id').eq('id', userId);
+    check('profile removed with user (cascade)', (left ?? []).length === 0);
+  }
+}
+
+const failed = results.filter((r) => !r).length;
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll e2e auth checks passed');
+process.exit(failed ? 1 : 0);

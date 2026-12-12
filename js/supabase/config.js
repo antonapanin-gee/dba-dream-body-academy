@@ -52,7 +52,7 @@ export function assertPublicKey(key) {
  */
 export function resolveConfig(raw) {
   if (!raw || !raw.url || !raw.anonKey) {
-    throw new Error('Supabase is not configured: set window.DBA_SUPABASE_CONFIG = { url, anonKey } (see config.example.js)');
+    throw new Error('Supabase is not configured: set window.DBA_SUPABASE_CONFIG = { url, anonKey } (see supabase-config.js)');
   }
   let url;
   try {

@@ -1,0 +1,145 @@
+# App <-> Supabase checks for project dba-dream-body-academy (ref yhojzgomqmqvudcmnnob).
+#
+#   inspect        print the PUBLIC (publishable/anon) key and non-secret Auth settings
+#   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
+#   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
+#                  + optional check that the deployed site serves the new project config
+#
+# Uses the SUPABASE_ACCESS_TOKEN repository secret (Management API). Secret keys
+# fetched for the e2e job are masked immediately and never printed.
+name: Supabase app check
+
+on:
+  pull_request:
+    paths:
+      - "supabase-config.js"
+      - "account.html"
+      - "js/supabase/**"
+      - "scripts/e2e-auth.mjs"
+      - ".github/workflows/supabase-app-check.yml"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What to run"
+        type: choice
+        options: [inspect, set-auth-urls, e2e]
+        default: inspect
+      site_url:
+        description: "set-auth-urls: Auth site URL (the deployed app)"
+        type: string
+        default: "https://antonapanin-gee.github.io/dba-dream-body-academy/"
+      deployed_url:
+        description: "e2e: deployed app URL to verify (empty = skip)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-app-check
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: yhojzgomqmqvudcmnnob
+  SUPABASE_URL: https://yhojzgomqmqvudcmnnob.supabase.co
+  MGMT: https://api.supabase.com/v1
+
+jobs:
+  inspect:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'inspect'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Public API key (publishable / anon only)
+        run: |
+          # reveal=false: secret keys are not returned in full by the API.
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=false")"
+          echo "key types present: $(jq -r '[.[] | (.type // "legacy") + ":" + .name] | join(", ")' <<<"$keys")"
+          echo "publishable: $(jq -r '[.[] | select(.type == "publishable") | .api_key][0] // "none"' <<<"$keys")"
+          echo "anon (legacy): $(jq -r '[.[] | select(.name == "anon") | .api_key][0] // "none"' <<<"$keys")"
+      - name: Auth settings (non-secret fields only)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
+            site_url, uri_allow_list, disable_signup, external_email_enabled,
+            email_confirmation_required: (.mailer_autoconfirm | not),
+            mailer_secure_email_change_enabled, password_min_length, password_required_characters,
+            external_anonymous_users_enabled, security_captcha_enabled,
+            custom_smtp_configured: ((.smtp_host // "") != ""),
+            rate_limit_email_sent, jwt_exp, refresh_token_rotation_enabled }'
+      - name: Deployed site reachability
+        run: |
+          for u in https://dba.geepix.art/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
+            echo "$u -> $(curl -s -o /dev/null -w '%{http_code} (final: %{url_effective})' -L --max-time 15 "$u")"
+          done
+
+  set-auth-urls:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-auth-urls'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SITE_URL: ${{ inputs.site_url }}
+    steps:
+      - name: Update site URL and redirect allow-list only
+        run: |
+          allow="https://antonapanin-gee.github.io/dba-dream-body-academy/**,https://dba.geepix.art/**,http://127.0.0.1:3000/**,http://localhost:3000/**"
+          body="$(jq -n --arg s "$SITE_URL" --arg a "$allow" '{site_url: $s, uri_allow_list: $a}')"
+          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{site_url, uri_allow_list}'
+
+  e2e:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'e2e')
+      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Public config present?
+        id: cfg
+        run: |
+          if [ -f supabase-config.js ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::supabase-config.js not committed yet - skipping e2e"; echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.cfg.outputs.present == 'true'
+        run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        if: steps.cfg.outputs.present == 'true'
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          url="$(node scripts/read-public-config.cjs url)"
+          test "$url" = "$SUPABASE_URL" || { echo "::error::supabase-config.js points at $url, expected $SUPABASE_URL"; exit 1; }
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          echo "repo public key matches a project key: $(jq -r --arg p "$pub" '[.[] | select(.api_key == $p and (.type == "publishable" or .name == "anon"))] | length > 0' <<<"$keys")"
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Registration / sign-in / profile trigger / catalogue reads (API)
+        if: steps.cfg.outputs.present == 'true'
+        run: node scripts/e2e-auth.mjs
+      - name: Deployed app - config + sign-in through the real page
+        if: steps.cfg.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.deployed_url != ''
+        env:
+          DEPLOYED_URL: ${{ inputs.deployed_url }}
+        run: |
+          base="${DEPLOYED_URL%/}"
+          cfg="$(curl -fsSL --max-time 20 "$base/supabase-config.js")"
+          grep -q "https://$PROJECT_REF.supabase.co" <<<"$cfg" && echo "PASS  deployed supabase-config.js points at $PROJECT_REF" \
+            || { echo "::error::deployed supabase-config.js does not point at $PROJECT_REF"; exit 1; }
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          DEPLOYED_URL="$base" node scripts/e2e-deployed.mjs
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always() && steps.cfg.outputs.present == 'true'
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'

@@ -1,0 +1,107 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBA — аккаунт</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
+header{background:#fff;border-bottom:1px solid #e2e6dc}.bar{max-width:720px;margin:auto;padding:10px 14px;display:flex;gap:10px;align-items:center}
+.logo{font-weight:900;font-size:22px}.logo span{color:#7aa600}header a{margin-left:auto;color:#172012}
+main{max-width:720px;margin:auto;padding:14px}.card{background:#fff;border:1px solid #e2e6dc;border-radius:14px;padding:14px;margin:10px 0}
+h2{font-size:18px;margin:6px 0 10px}.mut{color:#68705f;font-size:13px}
+input,select{width:100%;padding:9px;border:1px solid #ccd4bf;border-radius:10px;margin:4px 0 10px;font:inherit;background:#fff}
+label{font-size:13px;color:#4c5544}button{border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit}
+button.pri{background:#b7e33c;border-color:#9fc92e;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+#status{padding:8px 12px;border-radius:10px;background:#eef6d8}#status.err{background:#fde8e4}[hidden]{display:none!important}
+table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #edf0e8}
+</style></head><body>
+<header><div class="bar"><div class="logo">DBA <span>· аккаунт</span></div><a href="./">← к тестовому приложению</a></div></header>
+<main>
+  <p id="status" data-state="loading">Подключение к Supabase…</p>
+
+  <section id="signed-out" hidden>
+    <div class="grid">
+      <form class="card" id="signin-form">
+        <h2>Вход</h2>
+        <label for="signin-email">E-mail</label><input id="signin-email" type="email" autocomplete="email" required>
+        <label for="signin-password">Пароль</label><input id="signin-password" type="password" autocomplete="current-password" required>
+        <button class="pri" id="signin-btn" type="submit">Войти</button>
+      </form>
+      <form class="card" id="signup-form">
+        <h2>Регистрация</h2>
+        <label for="signup-name">Имя</label><input id="signup-name" autocomplete="name">
+        <label for="signup-role">Я —</label>
+        <select id="signup-role"><option value="client">клиент</option><option value="trainer">тренер</option><option value="club">клуб</option></select>
+        <label for="signup-email">E-mail</label><input id="signup-email" type="email" autocomplete="email" required>
+        <label for="signup-password">Пароль (не меньше 8 символов, буквы и цифры)</label><input id="signup-password" type="password" minlength="8" autocomplete="new-password" required>
+        <button class="pri" id="signup-btn" type="submit">Зарегистрироваться</button>
+        <p class="mut">После регистрации придёт письмо для подтверждения e-mail.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="signed-in" class="card" hidden>
+    <h2>Профиль</h2>
+    <table>
+      <tr><td>Имя</td><td id="me-name"></td></tr>
+      <tr><td>Роль</td><td id="me-role"></td></tr>
+      <tr><td>E-mail</td><td id="me-email"></td></tr>
+    </table>
+    <h2 style="margin-top:14px">Каталоги</h2>
+    <table>
+      <tr><td>Упражнения</td><td id="count-exercises">…</td></tr>
+      <tr><td>Продукты (КБЖУ)</td><td id="count-foods">…</td></tr>
+    </table>
+    <p><button id="signout-btn" type="button">Выйти</button></p>
+  </section>
+  <p class="mut" id="project"></p>
+</main>
+<script src="supabase-config.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const roles = { client: 'клиент', trainer: 'тренер', club: 'клуб' };
+function setStatus(text, state) { const s = $('status'); s.textContent = text; s.dataset.state = state; s.classList.toggle('err', state === 'error'); }
+
+let dba;
+try {
+  ({ dba } = await import('./js/supabase/browser.js'));
+} catch (e) {
+  setStatus('Не удалось подключиться к Supabase: ' + (e?.message || e), 'error');
+  throw e;
+}
+$('project').textContent = 'Проект: ' + new URL(window.DBA_SUPABASE_CONFIG.url).hostname.split('.')[0];
+
+async function render() {
+  const session = await dba.auth.getSession();
+  $('signed-out').hidden = !!session;
+  $('signed-in').hidden = !session;
+  if (!session) { setStatus('Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
+  const me = await dba.auth.getMyProfile();
+  $('me-name').textContent = me?.full_name || '—';
+  $('me-role').textContent = roles[me?.account_role] || me?.account_role || '—';
+  $('me-email').textContent = session.user.email;
+  const [ex, foods] = await Promise.all([dba.workouts.listExercises(), dba.nutrition.searchFoods()]);
+  $('count-exercises').textContent = String(ex.length);
+  $('count-foods').textContent = String(foods.length);
+  setStatus('Вы вошли.', 'signed-in');
+}
+
+$('signin-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await dba.auth.signIn({ email: $('signin-email').value.trim(), password: $('signin-password').value }); await render(); }
+  catch (err) { setStatus('Ошибка входа: ' + err.message, 'error'); }
+});
+$('signup-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const res = await dba.auth.signUp({
+      email: $('signup-email').value.trim(), password: $('signup-password').value,
+      fullName: $('signup-name').value.trim(), accountRole: $('signup-role').value,
+      redirectTo: location.href.split('#')[0],
+    });
+    if (res.session) await render();
+    else setStatus('Почти готово: подтвердите e-mail по ссылке из письма, затем войдите.', 'confirm-email');
+  } catch (err) { setStatus('Ошибка регистрации: ' + err.message, 'error'); }
+});
+$('signout-btn').addEventListener('click', async () => { await dba.auth.signOut(); await render(); });
+
+render().catch((err) => setStatus('Ошибка: ' + err.message, 'error'));
+</script>
+</body></html>
