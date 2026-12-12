@@ -1,0 +1,35 @@
+// Browser entry point: loads supabase-js from a CDN (the site has no bundler)
+// and exposes the DBA service modules. Usage in a page:
+//   <script src="config.js"></script>            <!-- not committed, see config.example.js -->
+//   <script type="module">
+//     import { dba } from './js/supabase/browser.js';
+//     const session = await dba.auth.getSession();
+//   </script>
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createDbaClient } from './client.js';
+import * as auth from './auth.js';
+import * as accounts from './accounts.js';
+import * as chat from './voice-chat.js';
+import * as nutrition from './nutrition.js';
+import * as workouts from './workouts.js';
+import * as voiceUtils from './voice-utils.js';
+import { VoiceRecorder } from './voice-recorder.js';
+
+const supabase = createDbaClient({ createClient });
+
+// Pure helpers that do NOT take the client as first argument.
+const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet']);
+
+/** @param {Record<string, any>} mod */
+const bind = (mod) => Object.fromEntries(
+  Object.entries(mod).map(([k, v]) => [k, typeof v === 'function' && !PURE.has(k) ? (...a) => v(supabase, ...a) : v]),
+);
+
+export const dba = {
+  supabase,
+  auth: bind(auth),
+  accounts: bind(accounts),
+  chat: { ...bind(chat), VoiceRecorder, ...voiceUtils },
+  nutrition: bind(nutrition),
+  workouts: bind(workouts),
+};
