@@ -28,6 +28,22 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .exTools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.exTools button{padding:6px 10px;font-size:13px}
 .addEx{display:block;width:100%;text-align:center;border:2px dashed #9fc92e;background:#f4fae4;border-radius:12px;padding:14px;margin:10px 0;font-weight:800}
 @media(max-width:600px){.exGrid{grid-template-columns:1fr 1fr}.exGrid .exName{grid-column:1/-1}}
+.exName{position:relative}
+.dba-ac{position:absolute;left:0;right:0;top:100%;z-index:40;margin:2px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid #e2e6dc;border-radius:14px;box-shadow:0 12px 28px rgba(23,32,18,.16);max-height:min(50vh,420px);overflow:auto;overscroll-behavior:contain;font-weight:400;text-align:left}
+.dba-ac-opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 10px;border-radius:10px;cursor:pointer;color:#172012}
+.dba-ac-opt[aria-selected=true]{background:#f1f8e0}@media(hover:hover){.dba-ac-opt:hover{background:#f1f8e0}}
+.dba-ac-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.dba-ac-name{font-weight:600;overflow-wrap:anywhere}
+.dba-ac-meta{font-size:12px;color:#68705f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dba-ac mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:#9fc92e;text-decoration-thickness:2px;text-underline-offset:2px}
+.dba-ac-badge{flex:none;width:32px;height:32px;border-radius:50%;background:#b7e33c;color:#172012;display:grid;place-items:center;font-size:20px;font-weight:700;line-height:1}
+.dba-ac-opt.is-added{cursor:default}.dba-ac-opt.is-added .dba-ac-badge{background:#172012;color:#b7e33c;font-size:15px}
+.dba-ac-opt.is-added .dba-ac-name{color:#68705f}
+.dba-ac-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dba-ac-note{padding:10px;font-size:13px;color:#68705f}.dba-ac-note a{color:#172012;font-weight:600}
+.dba-ac-more{border-top:1px solid #e2e6dc;margin-top:4px;text-align:center}
+.dba-ac-error{color:#a33}
+@media(pointer:coarse){.dba-ac-opt{min-height:52px}.dba-ac-badge{width:36px;height:36px}}
 @media(max-width:600px){main{padding:10px}h1{font-size:21px}.hero h1{font-size:24px}}
 #dba-auth{display:flex;gap:8px;align-items:center;font-size:13px}#dba-auth button{padding:5px 10px;font-size:13px}
 #dba-catalogue{max-width:980px;margin:auto;padding:0 14px 24px;border-top:1px solid #e2e6dc}
@@ -93,7 +109,7 @@ if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
 // Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
 function parseExercise(e){
- if(e&&!Array.isArray(e)&&typeof e==='object')return{name:e.name||'',sets:e.sets??'',reps:e.reps??'',weight:e.weight??'',note:e.note??e.rest??''};
+ if(e&&!Array.isArray(e)&&typeof e==='object')return{name:e.name||'',sets:e.sets??'',reps:e.reps??'',weight:e.weight??'',note:e.note??e.rest??'',...(e.exerciseId?{exerciseId:e.exerciseId}:{})};
  const name=Array.isArray(e)?(e[0]||''):'', plan=Array.isArray(e)?String(e[1]||''):'';
  const m=plan.match(/^\s*(\d+)\s*[×xх]\s*([^\s·]+(?:\s*сек)?)\s*(?:·\s*(.+))?$/i);
  if(!m)return{name,sets:'',reps:'',weight:'',note:plan};
@@ -235,7 +251,22 @@ function openWorkout(id){const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)retu
  render();window.scrollTo(0,0)}
 function backToWorkouts(){workoutMode='list';editWorkoutId=null;workoutDraft=null;render()}
 function updDraftTitle(v){if(workoutDraft)workoutDraft.title=v}
-function updEx(i,field,v){if(workoutDraft&&workoutDraft.exercises[i])workoutDraft.exercises[i][field]=v}
+function updEx(i,field,v){if(!workoutDraft||!workoutDraft.exercises[i])return;workoutDraft.exercises[i][field]=v;
+ if(field==='name')delete workoutDraft.exercises[i].exerciseId}
+// Hooks for js/exercise-autocomplete.js (catalogue search on the exercise name field).
+// Returns the 1-based number of another block that already has this exercise, or 0.
+function workoutHasExercise(i,ex){if(!workoutDraft)return 0;const n=String(ex.name||'').trim().toLowerCase();
+ const j=workoutDraft.exercises.findIndex((e,k)=>k!==i&&((ex.id&&e.exerciseId===ex.id)||(n&&String(e.name||'').trim().toLowerCase()===n)));
+ return j<0?0:j+1}
+// Puts a catalogue exercise into block i (keeps its sets/reps/weight/note); refuses duplicates.
+function pickCatalogExercise(i,ex){if(!workoutDraft||!workoutDraft.exercises[i])return false;
+ const dup=workoutHasExercise(i,ex);
+ if(dup){toast('«'+ex.name+'» уже есть в тренировке (упражнение '+dup+')');return false}
+ Object.assign(workoutDraft.exercises[i],{name:ex.name,exerciseId:ex.id});render();
+ const next=document.querySelector('[data-ex-index="'+i+'"]')?.closest('.exBlock')?.querySelector('[data-ex-field="sets"]');
+ if(next)next.focus();
+ toast('Добавлено в тренировку: '+ex.name);return true}
+Object.assign(window,{workoutHasExercise,pickCatalogExercise});
 function addExerciseBlock(){workoutDraft.exercises.push(blankExercise());render()}
 function removeExerciseBlock(i){workoutDraft.exercises.splice(i,1);
  if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render()}
@@ -244,8 +275,8 @@ function moveExerciseBlock(i,dir){const j=i+dir,ex=workoutDraft.exercises;
 function exerciseBlock(e,i,total){return `<div class="exBlock">
  <h3><span class="exNum">${i+1}</span> Упражнение ${i+1}</h3>
  <div class="exGrid">
- <label class="exName">Название упражнения<input value="${esc(e.name)}" placeholder="Например, Приседания" oninput="updEx(${i},'name',this.value)"></label>
- <label>Подходы<input value="${esc(e.sets)}" placeholder="4" inputmode="numeric" oninput="updEx(${i},'sets',this.value)"></label>
+ <label class="exName">Название упражнения<input value="${esc(e.name)}" placeholder="Начните вводить: присед, тяга…" autocomplete="off" data-exercise-autocomplete data-ex-index="${i}" oninput="updEx(${i},'name',this.value)"></label>
+ <label>Подходы<input value="${esc(e.sets)}" placeholder="4" inputmode="numeric" data-ex-field="sets" oninput="updEx(${i},'sets',this.value)"></label>
  <label>Повторения<input value="${esc(e.reps)}" placeholder="10" oninput="updEx(${i},'reps',this.value)"></label>
  <label>Вес<input value="${esc(e.weight)}" placeholder="60 кг" oninput="updEx(${i},'weight',this.value)"></label>
  </div>
@@ -265,7 +296,7 @@ function workoutConstructor(heading,saveLabel,saveFn){const d=workoutDraft;
  <button class="pri" onclick="${saveFn}()" style="padding:14px 20px;font-size:16px">${saveLabel}</button></div>`}
 function draftExercises(){return workoutDraft.exercises
  .map(e=>({name:String(e.name||'').trim(),sets:String(e.sets||'').trim(),reps:String(e.reps||'').trim(),
-  weight:String(e.weight||'').trim(),note:String(e.note||'').trim()}))
+  weight:String(e.weight||'').trim(),note:String(e.note||'').trim(),...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))
  .filter(e=>e.name)}
 function trainerWorkouts(){
  if(workoutMode==='create'&&workoutDraft)
@@ -365,4 +396,5 @@ render();
 </script>
 <script src="supabase-config.js"></script>
 <script type="module" src="js/home-supabase.js"></script>
+<script type="module" src="js/exercise-autocomplete.js"></script>
 </body></html>

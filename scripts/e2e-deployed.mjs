@@ -209,6 +209,74 @@ try {
     const on = ok ? ((await btn.getAttribute('class')) || '').includes('on') : false;
     check(`sticky menu «${label}» opens its section`, ok && on && h2.some((t) => t.includes(heading)), h2.slice(0, 2).join(' | '));
   }
+  {
+  // --- Exercise-name autocomplete in the workout constructor -------------
+  // Supabase is signed out here (account.html sign-out above): hint, no errors.
+  await page.locator('#nav button', { hasText: 'Мои тренировки' }).click();
+  await page.locator('.createPlaque').click();
+  const acInput = (i) => page.locator('[data-exercise-autocomplete]').nth(i);
+  const acType = async (i, text) => { await acInput(i).click(); await acInput(i).fill(''); await page.keyboard.type(text, { delay: 40 }); };
+  const acState = () => page.waitForSelector('.dba-ac[data-state="results"], .dba-ac[data-state="empty"], .dba-ac[data-state="error"], .dba-ac[data-state="signin"]', { timeout: 20000 }).then((h) => h.getAttribute('data-state'));
+  await acType(0, 'присед');
+  check('autocomplete signed out: sign-in hint', (await acState()) === 'signin' && /после входа/.test(await page.textContent('.dba-ac')));
+  await page.keyboard.press('Escape');
+  check('autocomplete: Esc closes the dropdown', (await page.locator('.dba-ac').count()) === 0);
+  await page.fill('#dba-signin-email', email);
+  await page.fill('#dba-signin-password', password);
+  await page.click('#dba-signin-btn');
+  await page.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
+  check('constructor kept after signing in on the same page', (await page.locator('[data-exercise-autocomplete]').count()) === 1);
+
+  const dbCount = async (term) => (await dbQuery(`select count(*)::int as n from public.exercises where owner_id is null and (name ilike '%${term}%' or name_en ilike '%${term}%')`))?.[0]?.n;
+  await acType(0, 'присед');
+  const st1 = await acState();
+  const opts = page.locator('.dba-ac-opt');
+  const nOpts = await opts.count();
+  const badges = await page.locator('.dba-ac-opt .dba-ac-badge').allTextContents();
+  const acNames = await page.locator('.dba-ac-opt .dba-ac-name').allTextContents();
+  const total = await dbCount('присед');
+  const more = (await page.locator('.dba-ac-more').textContent().catch(() => '')) || '';
+  check('autocomplete «присед»: matches with «+»', st1 === 'results' && nOpts > 0 && nOpts <= 8 && badges.every((b) => b.trim() === '+'), `${nOpts} options: ${acNames.slice(0, 3).join(' | ')}`);
+  if (total != null) check('autocomplete «присед»: "more" hint matches the database', total > nOpts ? more.includes(`Ещё ${total - nOpts}`) : more === '', `db ${total}, hint "${more}"`);
+  check('autocomplete: combobox ARIA', (await acInput(0).getAttribute('aria-expanded')) === 'true' && !!(await acInput(0).getAttribute('aria-activedescendant')));
+  const picked = acNames[1] ?? acNames[0];
+  await opts.nth(acNames[1] ? 1 : 0).click();
+  await page.waitForFunction(() => !document.querySelector('.dba-ac'), null, { timeout: 5000 });
+  check('click on a match inserts it into exercise 1', (await acInput(0).inputValue()) === picked, picked);
+  check('pick feedback toast', ((await page.textContent('#toast')) || '').includes('Добавлено в тренировку'));
+
+  await page.locator('.addEx').click();
+  await acType(1, 'тяга');
+  check('autocomplete «тяга»: matches', (await acState()) === 'results');
+  await page.keyboard.press('ArrowDown');
+  const kbdName = await page.locator('.dba-ac-opt[aria-selected="true"] .dba-ac-name').textContent();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.dba-ac'), null, { timeout: 5000 });
+  check('ArrowDown + Enter inserts into exercise 2', (await acInput(1).inputValue()) === kbdName, kbdName);
+
+  await page.locator('.addEx').click();
+  await acType(2, picked.slice(0, Math.min(picked.length, 14)));
+  await acState();
+  const dupRow = page.locator('.dba-ac-opt.is-added');
+  check('already-added exercise is marked in the dropdown', (await dupRow.count()) >= 1);
+  if (await dupRow.count()) await dupRow.first().click();
+  await page.waitForTimeout(300);
+  check('duplicate refused with feedback', /уже есть в тренировке/.test((await page.textContent('#toast')) || '') && (await acInput(2).inputValue()) !== picked);
+  await page.keyboard.press('Escape');
+  await acType(2, 'zzqxw');
+  check('no matches: «Ничего не найдено»', (await acState()) === 'empty' && /Ничего не найдено/.test(await page.textContent('.dba-ac')));
+  await page.mouse.click(2, 2);
+  check('outside click closes the dropdown', (await page.locator('.dba-ac').count()) === 0);
+  await acInput(2).fill('');
+  await page.locator('.exBlock').nth(2).locator('button', { hasText: 'Убрать' }).click().catch(() => {});
+  await page.fill('input[oninput^="updDraftTitle"]', 'E2E autocomplete (temporary)');
+  await page.locator('#app button.pri', { hasText: 'Сохранить тренировку' }).click();
+  await page.waitForTimeout(400);
+  const listText = (await page.textContent('#app')) || '';
+  check('saved workout lists both picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName));
+  await page.click('#dba-signout-btn').catch(() => {});
+  }
+
   await page.click('#nav button:has-text("Выйти")');
   await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
 
