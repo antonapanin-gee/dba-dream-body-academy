@@ -1,7 +1,7 @@
 // @ts-check
 // Pure HTML for the exercise-name autocomplete dropdown (no I/O). All values
 // from the database are HTML-escaped.
-import { esc } from './catalogue-cards.js';
+import { esc, targetText } from './catalogue-cards.js';
 
 export const AC_LIMIT = 8;
 export const AC_MIN_CHARS = 2;
@@ -28,15 +28,18 @@ export function highlight(text, query) {
 /**
  * One option row: name, original name + muscles + equipment, and a «+» badge
  * (a check mark if the exercise is already in the workout).
- * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null }} ex
+ * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null,
+ *           owner_id?: string | null, default_sets?: number | null, default_reps?: number | null }} ex
  * @param {number} index @param {string} listId @param {string} query @param {number} inWorkout  block number or 0
  */
 export function suggestionRow(ex, index, listId, query, inWorkout) {
-  const meta = [ex.name_en && ex.name_en !== ex.name ? ex.name_en : '', ex.muscle_group, ex.equipment].filter(Boolean);
+  const own = !!ex.owner_id;
+  const meta = [ex.name_en && ex.name_en !== ex.name ? ex.name_en : '', ex.muscle_group, ex.equipment,
+    own ? targetText(ex.default_sets, ex.default_reps) : ''].filter(Boolean);
   const label = inWorkout ? `Уже в тренировке (упражнение ${inWorkout})` : 'Добавить в тренировку';
   return `<li role="option" id="${listId}-opt-${index}" class="dba-ac-opt${inWorkout ? ' is-added' : ''}" aria-selected="false"`
     + ` data-index="${index}" data-id="${esc(ex.id)}" title="${label}">`
-    + `<span class="dba-ac-text"><span class="dba-ac-name">${highlight(ex.name, query)}</span>`
+    + `<span class="dba-ac-text"><span class="dba-ac-name">${highlight(ex.name, query)}${own ? ' <span class="dba-ac-own">моё</span>' : ''}</span>`
     + (meta.length ? `<span class="dba-ac-meta">${meta.map((m) => highlight(String(m), query)).join(' · ')}</span>` : '')
     + '</span>'
     + `<span class="dba-ac-badge" aria-hidden="true">${inWorkout ? '✓' : '+'}</span>`

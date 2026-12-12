@@ -18,7 +18,7 @@ import { VoiceRecorder } from './voice-recorder.js';
 const supabase = createDbaClient({ createClient });
 
 // Pure helpers that do NOT take the client as first argument.
-const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet']);
+const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(

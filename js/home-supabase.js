@@ -3,6 +3,7 @@
 // (supabase-js keeps it in localStorage under a project-specific key).
 // Runs independently of the localStorage prototype in index.html.
 import { exerciseCard, foodCard, addButton, esc } from './supabase/catalogue-cards.js';
+import { toolsHtml, draftPanelHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -67,7 +68,9 @@ async function render() {
     if (seq !== renderSeq) return;
     $('dba-catalogue-body').innerHTML = `
       <h2>Упражнения <span class="tag" id="dba-exercise-count">${total}</span></h2>
-      <div id="dba-draft" class="card dba-draft" ${canAdd() || !isTrainer ? '' : 'hidden'}></div>
+      <div id="dba-tools" class="dba-tools"></div>
+      <div id="dba-draft" class="card dba-draft" hidden></div>
+      <div id="dba-own" class="card dba-own" hidden></div>
       <div class="row"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off"></div>
       <p class="mut" id="dba-exercise-shown"></p>
       <div class="dba-cards" id="dba-exercise-cards"></div>
@@ -77,6 +80,7 @@ async function render() {
         (названия переведены на русский).</p>
       <h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
       <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>`;
+    ui = { draftOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null };
     renderDraftPanel();
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     let timer;
@@ -141,20 +145,103 @@ async function loadDraft() {
   draftItems = new Map((draft?.items || []).map((i) => [i.exercise_id, i.id]));
 }
 
+// UI state of the trainer tools (two buttons + their panels).
+let ui = { draftOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null };
+
 function renderDraftPanel() {
+  const tools = $('dba-tools');
   const box = $('dba-draft');
-  if (!box) return;
-  if (!isTrainer) {
-    box.innerHTML = '<p class="mut">Собирать тренировки из каталога может аккаунт тренера.</p>';
+  const own = $('dba-own');
+  if (!tools || !box || !own) return;
+  if (!canAdd()) {
+    tools.innerHTML = isTrainer ? '' : '<p class="mut" id="dba-tools-hint">«Черновик упражнений» и «Создать своё упражнение» доступны аккаунту тренера.</p>';
+    box.hidden = true; own.hidden = true;
     return;
   }
   const items = draft?.items || [];
+  tools.innerHTML = toolsHtml({ count: items.length, draftOpen: ui.draftOpen, ownOpen: ui.ownOpen });
   box.dataset.count = String(items.length);
-  box.innerHTML = `<div class="dba-draft-head"><h3>Черновик тренировки <span class="tag" id="dba-draft-count">${items.length}</span></h3></div>`
-    + (items.length
-      ? `<ol id="dba-draft-list">${items.map((i, n) => `<li data-exercise-id="${esc(i.exercise_id)}"><span class="dba-draft-num">${n + 1}.</span><span class="dba-draft-name">${esc(i.name)}</span>`
-        + `<button type="button" class="dba-draft-remove" data-remove-item="${esc(i.id)}" aria-label="Убрать из тренировки: ${esc(i.name)}" title="Убрать из тренировки">×</button></li>`).join('')}</ol>`
-      : '<p class="mut" id="dba-draft-empty">Нажмите «+» на карточке упражнения, чтобы добавить его в тренировку.</p>');
+  box.hidden = !ui.draftOpen;
+  if (ui.draftOpen) {
+    const title = /** @type {HTMLInputElement | null} */ ($('dba-build-title'));
+    if (title) ui.buildTitle = title.value;
+    box.innerHTML = draftPanelHtml({ items, building: ui.building, title: ui.buildTitle, busy: ui.busy, saved: ui.saved, lastBuiltId: ui.lastBuiltId });
+  }
+  own.hidden = !ui.ownOpen;
+  if (!ui.ownOpen) own.innerHTML = '';
+  else if (!$('dba-own-form')) own.innerHTML = ownFormHtml();
+}
+
+async function loadSaved() {
+  try { ui.saved = await dba.workouts.listSavedWorkouts(5); } catch { ui.saved = null; }
+}
+
+function friendlyError(err) {
+  const c = err?.cause || {};
+  const m = String(err?.message || err);
+  if (c.code === 'PGRST202' || /Could not find the function/i.test(m)) return 'Функция ещё не включена на сервере. Попробуйте позже.';
+  if (c.code === '42501') return 'Доступно только аккаунту тренера.';
+  return m;
+}
+
+async function onBuild(e) {
+  e.preventDefault();
+  const title = /** @type {HTMLInputElement} */ ($('dba-build-title')).value.trim();
+  if (!title) { notify('Введите название тренировки'); $('dba-build-title').focus(); return; }
+  ui.buildTitle = title; ui.busy = true; renderDraftPanel();
+  try {
+    const res = await dba.workouts.buildWorkoutFromDraft(title);
+    ui.building = false; ui.busy = false; ui.buildTitle = ''; ui.lastBuiltId = res.template_id;
+    await Promise.all([loadDraft(), loadSaved()]);
+    renderDraftPanel();
+    syncAddButtons();
+    notify(`Тренировка «${res.title}» собрана: ${res.exercises} ${exercisesWord(res.exercises)}. Черновик очищен.`);
+  } catch (err) {
+    ui.busy = false; renderDraftPanel();
+    notify('Не удалось собрать тренировку: ' + (err?.cause?.code === 'P0002' ? 'черновик пуст.' : friendlyError(err)));
+  }
+}
+
+async function onOwnSave(e) {
+  e.preventDefault();
+  const form = /** @type {HTMLFormElement} */ (e.target);
+  const msg = $('dba-own-msg');
+  const data = Object.fromEntries(new FormData(form));
+  let values;
+  try {
+    values = dba.workouts.validateOwnExercise(data);
+  } catch (err) {
+    msg.textContent = err.message;
+    form.querySelector(/Повтор/.test(err.message) ? '#dba-own-reps' : /Подход/.test(err.message) ? '#dba-own-sets' : /Замет/.test(err.message) ? '#dba-own-notes' : '#dba-own-name')?.focus();
+    return;
+  }
+  const btn = /** @type {HTMLButtonElement} */ ($('dba-own-save'));
+  btn.disabled = true; msg.textContent = '';
+  try {
+    const session = await dba.auth.getSession();
+    const existing = session ? await dba.workouts.findOwnExercise(session.user.id, values.name).catch(() => null) : null;
+    if (existing) {
+      btn.disabled = false;
+      msg.textContent = `Упражнение «${existing.name}» уже есть в вашем каталоге.`;
+      $('dba-own-name').focus();
+      return;
+    }
+    const ex = await dba.workouts.createOwnExercise(values);
+    ui.ownOpen = false;
+    renderDraftPanel();
+    notify(`Упражнение «${ex.name}» сохранено в ваш каталог`);
+    const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
+    search.value = ex.name;
+    await loadExercises(ex.name, true, renderSeq);
+    const count = $('dba-exercise-count');
+    if (count) count.textContent = String(Number(count.textContent || 0) + 1);
+    document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(ex.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  } catch (err) {
+    btn.disabled = false;
+    msg.textContent = err?.cause?.code === '23505'
+      ? `Упражнение «${values.name}» уже есть в вашем каталоге.`
+      : 'Не удалось сохранить: ' + friendlyError(err);
+  }
 }
 
 function syncAddButtons() {
@@ -177,10 +264,35 @@ async function onCatalogueClick(e) {
   const target = /** @type {HTMLElement} */ (e.target);
   const add = /** @type {HTMLElement | null} */ (target.closest('.dba-add'));
   const remove = /** @type {HTMLElement | null} */ (target.closest('.dba-draft-remove'));
+  if (target.closest('#dba-draft-toggle') || target.closest('[data-draft-close]')) {
+    ui.draftOpen = !ui.draftOpen;
+    if (!ui.draftOpen) ui.building = false;
+    renderDraftPanel();
+    if (ui.draftOpen) {
+      $('dba-draft').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      await loadSaved();
+      if (ui.draftOpen) renderDraftPanel();
+    } else $('dba-draft-toggle')?.focus();
+    return;
+  }
+  if (target.closest('#dba-own-toggle') || target.closest('[data-own-cancel]')) {
+    ui.ownOpen = !ui.ownOpen;
+    renderDraftPanel();
+    if (ui.ownOpen) $('dba-own-name')?.focus(); else $('dba-own-toggle')?.focus();
+    return;
+  }
+  if (target.closest('#dba-build-btn')) {
+    if (!(draft?.items || []).length) { notify('Черновик пуст — добавьте упражнения кнопкой «+»'); return; }
+    ui.building = true; ui.buildTitle = ui.buildTitle || defaultWorkoutTitle();
+    renderDraftPanel();
+    const t = /** @type {HTMLInputElement} */ ($('dba-build-title')); t.focus(); t.select();
+    return;
+  }
+  if (target.closest('[data-build-cancel]')) { ui.building = false; renderDraftPanel(); $('dba-build-btn')?.focus(); return; }
   if (add) {
     const id = add.dataset.addExercise || '';
     const name = add.dataset.name || '';
-    if (draftItems.has(id)) { notify(`«${name}» уже в черновике тренировки`); return; }
+    if (draftItems.has(id)) { notify(`«${name}» уже в черновике упражнений`); return; }
     if (add.getAttribute('aria-busy') === 'true') return;
     add.setAttribute('aria-busy', 'true');
     try {
@@ -191,7 +303,8 @@ async function onCatalogueClick(e) {
       syncAddButtons();
       const fresh = document.querySelector(`#dba-exercise-cards .dba-add[data-add-exercise="${CSS.escape(id)}"]`);
       fresh?.classList.add('dba-add--pop');
-      notify(res.added ? `Добавлено в черновик тренировки: ${name}` : `«${name}» уже в черновике тренировки`);
+      $('dba-draft-badge')?.classList.add('dba-count--pop');
+      notify(res.added ? `Добавлено в черновик упражнений: ${name}` : `«${name}» уже в черновике упражнений`);
     } catch (err) {
       add.removeAttribute('aria-busy');
       notify('Не удалось добавить: ' + (err?.message || err));
@@ -224,6 +337,11 @@ async function onSignIn(e) {
 }
 
 $('dba-catalogue-body').addEventListener('click', onCatalogueClick);
+$('dba-catalogue-body').addEventListener('submit', (e) => {
+  const id = /** @type {HTMLElement} */ (e.target).id;
+  if (id === 'dba-build-form') onBuild(e);
+  else if (id === 'dba-own-form') onOwnSave(e);
+});
 
 // Re-render when the session changes (also in other tabs). Defer work out of
 // the auth callback, as recommended by supabase-js.
