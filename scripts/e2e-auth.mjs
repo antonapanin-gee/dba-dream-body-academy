@@ -42,9 +42,9 @@ const adminHeaders = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'C
 // how many came from MoveKit (0 before the import migration exists), global foods.
 async function dbCount(table, filter) {
   const res = await fetch(`${url}/rest/v1/${table}?select=id&${filter}`, {
-    headers: { ...adminHeaders, Prefer: 'count=exact', Range: '0-0' },
+    headers: { apikey: adminKey, Prefer: 'count=exact', Range: '0-0' },
   });
-  if (!res.ok) return null;
+  if (!res.ok) { console.log(`database count for ${table} failed: HTTP ${res.status}`); return null; }
   return Number((res.headers.get('content-range') || '').split('/')[1]);
 }
 const truth = {
@@ -121,7 +121,7 @@ try {
   const { error: anonErr } = await anon.from('exercises').select('id').limit(1);
   check('anonymous read of exercises refused', !!anonErr, anonErr ? anonErr.code || 'error' : 'no error');
 } catch (err) {
-  check('unexpected error', false, err instanceof Error ? err.message : String(err));
+  check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));
 } finally {
   if (userId) {
     const del = await fetch(`${url}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: adminHeaders });

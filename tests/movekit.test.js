@@ -49,3 +49,24 @@ test('buildRows fails on missing translations and unknown taxonomy values', () =
   assert.throws(() => buildRows([rec({})], new Map(), tax, new Set()), /no line/);
   assert.throws(() => buildRows([rec({ primaryMuscles: ['Wings'] })], new Map([['Pendlay Row', 'Т']]), tax, new Set()), /taxonomy/);
 });
+
+test('exercise search falls back to the Russian name when name_en does not exist yet', async () => {
+  const { listExercises, countExercises } = await import('../js/supabase/workouts.js');
+  const filters = [];
+  const fakeQuery = () => {
+    let f = '';
+    const q = {
+      select: () => q, eq: () => q, order: () => q, range: () => q,
+      or: (x) => { f = x; return q; },
+      then: (res) => { filters.push(f); return Promise.resolve(f.includes('name_en')
+        ? { data: null, count: null, error: { code: '42703', message: 'column exercises.name_en does not exist' } }
+        : { data: [{ id: '1', name: 'Присед' }], count: 1, error: null }).then(res); },
+    };
+    return q;
+  };
+  const sb = { from: () => fakeQuery() };
+  assert.deepEqual(await listExercises(sb, 'присед'), [{ id: '1', name: 'Присед' }]);
+  assert.equal(await countExercises(sb, 'присед'), 1);
+  assert.deepEqual(filters, ['name.ilike.*присед*,name_en.ilike.*присед*', 'name.ilike.*присед*',
+    'name.ilike.*присед*,name_en.ilike.*присед*', 'name.ilike.*присед*']);
+});

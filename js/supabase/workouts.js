@@ -7,9 +7,23 @@ import { unwrap } from './client.js';
  * Characters with a meaning in the filter syntax are dropped from the query.
  * @param {string} query
  */
-export function exerciseSearchFilter(query) {
+export function exerciseSearchFilter(query, withEnglish = true) {
   const term = query.replace(/[,()*%\\:."]/g, ' ').replace(/\s+/g, ' ').trim();
-  return term ? `name.ilike.*${term}*,name_en.ilike.*${term}*` : '';
+  if (!term) return '';
+  return withEnglish ? `name.ilike.*${term}*,name_en.ilike.*${term}*` : `name.ilike.*${term}*`;
+}
+
+/**
+ * Runs an exercises query with the name search applied. Falls back to the
+ * Russian name only if the database has no name_en column yet (42703), so the
+ * app keeps working while a deploy of the catalogue migration is pending.
+ * @param {(filter: string) => any} build @param {string} query
+ */
+async function searchExercises(build, query) {
+  const f = exerciseSearchFilter(query);
+  const res = await build(f);
+  if (f && res.error?.code === '42703') return build(exerciseSearchFilter(query, false));
+  return res;
 }
 
 /**
@@ -18,20 +32,20 @@ export function exerciseSearchFilter(query) {
  * @param {{ limit?: number, offset?: number }} [page]
  */
 export async function listExercises(sb, query = '', { limit = 100, offset = 0 } = {}) {
-  let q = sb.from('exercises').select('*').eq('is_archived', false).order('name').range(offset, offset + limit - 1);
-  const f = exerciseSearchFilter(query);
-  if (f) q = q.or(f);
-  return unwrap(await q);
+  return unwrap(await searchExercises((f) => {
+    const q = sb.from('exercises').select('*').eq('is_archived', false).order('name').range(offset, offset + limit - 1);
+    return f ? q.or(f) : q;
+  }, query));
 }
 
 /** Number of exercises listExercises would page through. @param {any} sb @param {string} [query] */
 export async function countExercises(sb, query = '') {
-  let q = sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false);
-  const f = exerciseSearchFilter(query);
-  if (f) q = q.or(f);
-  const { count, error } = await q;
-  if (error) throw error;
-  return count ?? 0;
+  const res = await searchExercises((f) => {
+    const q = sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false);
+    return f ? q.or(f) : q;
+  }, query);
+  unwrap(res);
+  return res.count ?? 0;
 }
 
 /**
