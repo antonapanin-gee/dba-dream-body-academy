@@ -1,6 +1,6 @@
 // Browser entry point: loads supabase-js from a CDN (the site has no bundler)
 // and exposes the DBA service modules. Usage in a page:
-//   <script src="config.js"></script>            <!-- not committed, see config.example.js -->
+//   <script src="supabase-config.js"></script>   <!-- public URL + publishable key -->
 //   <script type="module">
 //     import { dba } from './js/supabase/browser.js';
 //     const session = await dba.auth.getSession();

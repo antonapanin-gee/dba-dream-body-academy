@@ -27,7 +27,7 @@ js/supabase/                  browser modules (auth, accounts, voice chat, nutri
 | Name | Where | Secret? |
 |---|---|---|
 | `SUPABASE_URL` | browser config / `.env` | no |
-| `SUPABASE_ANON_KEY` | browser config (`config.js`, git-ignored) / `.env` | no (public by design, protected by RLS) |
+| `SUPABASE_ANON_KEY` | browser config `supabase-config.js` (committed publishable key) / `.env` | no (public by design, protected by RLS) |
 | `SUPABASE_PROJECT_REF` | CI / `.env` | no (`yhojzgomqmqvudcmnnob`) |
 | `SUPABASE_ACCESS_TOKEN` | GitHub Actions secret / local shell | **yes** |
 | `SUPABASE_DB_PASSWORD` | GitHub Actions secret / local shell | **yes** |

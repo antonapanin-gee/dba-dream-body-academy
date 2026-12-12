@@ -45,9 +45,12 @@ npm run check
 `npm run check` = поиск секретов + typecheck + unit-тесты + применение всех миграций и RLS-тестов
 на временном локальном PostgreSQL (`scripts/validate-sql.sh`).
 
-Подключение в браузере: скопировать `config.example.js` в `config.js` (не коммитится), вписать
-URL и **anon/publishable** ключ, затем `import { dba } from './js/supabase/browser.js'`.
-Service-role ключ в клиентском коде запрещён (код отказывается его использовать).
+Подключение в браузере: публичная конфигурация `supabase-config.js` (URL проекта
+`yhojzgomqmqvudcmnnob` + publishable-ключ, он публичный по замыслу — доступ ограничивает RLS)
+подключается перед `js/supabase/browser.js`. Страница `account.html` — регистрация, вход, профиль
+и каталоги на реальном Supabase. Service-role/secret ключ в клиентском коде запрещён (код отказывается его использовать).
+Проверка: workflow **Supabase app check** (`inspect` — публичный ключ и настройки Auth, `set-auth-urls`,
+`e2e` — регистрация/вход тестовым пользователем с последующим удалением).
 
 ### Переменные окружения (только имена)
 
