@@ -22,24 +22,27 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 // Ground truth from the database via the Management API SQL endpoint (CI only;
 // the access token is a masked secret): global exercises, MoveKit rows (0 before
 // the import migration exists), global foods.
-async function dbTruth() {
+async function dbQuery(query) {
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   const ref = process.env.PROJECT_REF;
-  if (!token || !ref) return { exercises: null, movekit: 0, foods: null };
-  const query = `select
-    (select count(*) from public.exercises where owner_id is null)::int as exercises,
-    (select count(*) from public.exercises e where owner_id is null and to_jsonb(e)->>'source' = 'movekit')::int as movekit,
-    (select count(*) from public.foods where owner_id is null)::int as foods`;
+  if (!token || !ref) return null;
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query }),
   });
-  if (!res.ok) { console.log(`database counts failed: HTTP ${res.status}`); return { exercises: null, movekit: 0, foods: null }; }
-  const [row] = await res.json();
-  return row;
+  if (!res.ok) { console.log(`database query failed: HTTP ${res.status}`); return null; }
+  return res.json();
+}
+async function dbTruth() {
+  const rows = await dbQuery(`select
+    (select count(*) from public.exercises where owner_id is null)::int as exercises,
+    (select count(*) from public.exercises e where owner_id is null and to_jsonb(e)->>'source' = 'movekit')::int as movekit,
+    (select count(*) from public.foods where owner_id is null)::int as foods,
+    exists (select 1 from pg_proc where proname = 'add_exercise_to_draft_workout') as draft`);
+  return rows?.[0] ?? { exercises: null, movekit: 0, foods: null, draft: false };
 }
 const truth = await dbTruth();
-console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods`);
+console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods; draft workout ${truth.draft ? 'deployed' : 'not deployed'}`);
 if (process.env.EXPECT_EXERCISES) {
   check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
 }
@@ -116,6 +119,48 @@ try {
   }
   await page.fill('#dba-exercise-search', '');
   await page.waitForFunction(() => /Показано/.test(document.getElementById('dba-exercise-shown')?.textContent || '') && !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+  // --- «+» on exercise cards: add to the trainer's draft workout -------------
+  check('food cards have no «+» button', (await page.locator('#dba-food-cards .dba-add').count()) === 0);
+  if (truth.draft) {
+    const plusBtns = page.locator('#dba-exercise-cards .dba-add');
+    check(`every exercise card has a «+» button (${PAGE})`, (await plusBtns.count()) === PAGE, String(await plusBtns.count()));
+    const btn = plusBtns.nth(1);
+    const exId = await btn.getAttribute('data-add-exercise');
+    const exName = await btn.getAttribute('data-name');
+    check('«+» has Russian aria-label and title', (await btn.getAttribute('aria-label')) === `Добавить в тренировку: ${exName}`
+      && (await btn.getAttribute('title')) === 'Добавить в тренировку');
+    await btn.click();
+    const sel = `#dba-exercise-cards .dba-add[data-add-exercise="${exId}"]`;
+    await page.waitForSelector(`${sel}[aria-pressed="true"]`, { timeout: 15000 });
+    check('clicking «+» switches the card to the added state', (await page.getAttribute(sel, 'aria-label')) === `Добавлено в тренировку: ${exName}`);
+    await page.waitForFunction((n) => (document.getElementById('toast')?.textContent || '').includes(n), exName, { timeout: 5000 });
+    check('toast confirms the add', true, await page.textContent('#toast'));
+    const draftNames = await page.locator('#dba-draft-list .dba-draft-name').allTextContents();
+    check('exercise appears in «Черновик тренировки»', draftNames.length === 1 && draftNames[0] === exName, draftNames.join(' | '));
+    await page.click(sel);
+    await page.waitForTimeout(800);
+    check('second click does not add a duplicate', (await page.locator('#dba-draft-list li').count()) === 1);
+    const inDb = await dbQuery(`select t.title, t.is_draft, count(x.id)::int as items, bool_and(x.exercise_id = '${exId}') as same
+      from public.workout_templates t join public.workout_template_exercises x on x.template_id = t.id
+      where t.owner_id = '${userId}' group by t.id`);
+    check('database: one draft workout with that exercise once', inDb?.length === 1 && inDb[0].is_draft && inDb[0].items === 1 && inDb[0].same,
+      JSON.stringify(inDb));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
+    check('added state survives reload', (await page.getAttribute(sel, 'aria-pressed')) === 'true');
+    check('draft survives reload', ((await page.locator('#dba-draft-list .dba-draft-name').allTextContents())[0]) === exName);
+    await page.fill('#dba-exercise-search', exName);
+    await page.waitForFunction(() => /Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+    check('added state kept in search results', (await page.getAttribute(sel, 'aria-pressed')) === 'true');
+    await page.fill('#dba-exercise-search', '');
+    await page.waitForFunction(() => !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+    await page.click('#dba-draft-list .dba-draft-remove');
+    await page.waitForSelector('#dba-draft-empty', { timeout: 15000 });
+    check('removing from the draft resets the card to «+»', (await page.getAttribute(sel, 'aria-pressed')) === 'false');
+  } else {
+    check('no «+» buttons before the draft-workout migration is deployed', (await page.locator('#dba-exercise-cards .dba-add').count()) === 0);
+  }
+
   const firstFood = (await page.textContent('#dba-food-cards .dba-card')) || '';
   check('food card has KBJU per 100 g', /ккал/.test(firstFood) && /Б /.test(firstFood) && /на 100 г/.test(firstFood), firstFood.slice(0, 80));
   const firstEx = (await page.textContent('#dba-exercise-cards .dba-card b')) || '';
@@ -167,9 +212,9 @@ try {
   await page.click('#nav button:has-text("Выйти")');
   await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
 
-  // Before the catalogue migration is deployed, search retries without name_en
-  // and the browser logs the first (400) attempt; after it, no errors at all.
-  const errors = truth.movekit > 0 ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e));
+  // Before the catalogue/draft migrations are deployed, the search retry and the
+  // draft lookup log a 400 in the browser; after them, no errors at all.
+  const errors = truth.movekit > 0 && truth.draft ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e));
   check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));

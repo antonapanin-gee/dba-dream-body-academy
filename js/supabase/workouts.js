@@ -50,6 +50,39 @@ export async function countExercises(sb, query = '') {
 }
 
 /**
+ * The caller's draft workout (the one the catalogue «+» adds to), with its
+ * exercises in order, or null if there is none yet.
+ * @param {any} sb
+ * @returns {Promise<{ id: string, title: string, items: Array<{ id: string, exercise_id: string, position: number, name: string }> } | null>}
+ */
+export async function getDraftWorkout(sb) {
+  const tpl = unwrap(await sb.from('workout_templates')
+    .select('id, title, workout_template_exercises(id, exercise_id, position, exercises(name))')
+    .eq('is_draft', true)
+    .maybeSingle());
+  if (!tpl) return null;
+  const items = (tpl.workout_template_exercises || [])
+    .map((/** @type {any} */ x) => ({ id: x.id, exercise_id: x.exercise_id, position: x.position, name: x.exercises?.name ?? '' }))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => a.position - b.position);
+  return { id: tpl.id, title: tpl.title, items };
+}
+
+/**
+ * Adds an exercise to the caller's draft workout (created on first use).
+ * Adding an exercise that is already there is a no-op (added = false).
+ * @param {any} sb @param {string} exerciseId
+ * @returns {Promise<{ template_id: string, item_id: string, added: boolean }>}
+ */
+export async function addExerciseToDraft(sb, exerciseId) {
+  return unwrap(await sb.rpc('add_exercise_to_draft_workout', { p_exercise_id: exerciseId }));
+}
+
+/** Removes one exercise row from the caller's draft workout. @param {any} sb @param {string} itemId */
+export async function removeDraftItem(sb, itemId) {
+  unwrap(await sb.from('workout_template_exercises').delete().eq('id', itemId));
+}
+
+/**
  * Trainer saves a workout from constructor blocks.
  * @param {any} sb
  * @param {{ title: string, description?: string,
