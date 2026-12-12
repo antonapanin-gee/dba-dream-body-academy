@@ -94,8 +94,6 @@ function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
 function go(v){view=v;render()}
 function goTrainer(pg){trainerPage=pg;view='app';if(pg==='workouts'){workoutMode='list';editWorkoutId=null}render()}
-function trainerNav(){const t=[['profile','👤 Мой профиль'],['clients','👥 Мои подопечные'],['workouts','🏋️ Мои тренировки'],['packages','🎟️ Мои пакеты']];
- return `<div class="grid" style="margin:10px 0">${t.map(([k,n])=>`<button class="${trainerPage===k?'on':''}" style="padding:16px;font-weight:700" onclick="goTrainer('${k}')">${n}</button>`).join('')}</div>`}
 function nav(){$('nav').innerHTML=user
  ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?[['profile','Мой профиль'],['clients','Мои подопечные'],['workouts','Мои тренировки'],['packages','Мои пакеты']].map(([k,n])=>`<button class="${view==='app'&&trainerPage===k?'on':''}" onclick="goTrainer('${k}')">${n}</button>`).join(''):''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
  :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="go('login')">Войти</button>`}
@@ -306,7 +304,7 @@ function trainer(){const pend=S.trainers.filter(t=>t.status==='invited');
  const u=S.clients.find(x=>x.id===selClient)||S.clients[0];
  if(u)selClient=u.id;
  const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(u,pend);
- return `<h1>Тренер · ${esc(S.trainerProfile.name)}</h1>${trainerNav()}${page}`}
+ return `<h1>Тренер · ${esc(S.trainerProfile.name)}</h1>${page}`}
 function inviteClient(){const n=$('ciName').value.trim(),c=$('ciContact').value.trim();
  if(!n||!c)return toast('Нужны имя и контакт клиента');
  S.clientInvites.push({name:n,contact:c,goal:$('ciGoal').value,status:'приглашение отправлено'});

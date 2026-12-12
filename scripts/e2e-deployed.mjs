@@ -147,6 +147,26 @@ try {
   await page.click('#signout-btn');
   await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 15000 });
   check('sign-out from account.html', true);
+  // --- Prototype trainer area: sticky menu only (duplicate tiles removed) --
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
+  await page.fill('#liLogin', 'trainer');
+  await page.fill('#liPass', 'trainer123');
+  await page.click('#app button:text-is("Войти")');
+  const SECTIONS = [['Мой профиль', 'Мой профиль'], ['Мои подопечные', 'Мои подопечные'], ['Мои тренировки', 'Мои тренировки'], ['Мои пакеты', 'Мои пакеты']];
+  await page.waitForSelector('#nav button:has-text("Мой профиль")', { timeout: 15000 });
+  const appButtons = (await page.locator('#app button').allTextContents()).map((t) => t.trim());
+  check('duplicate trainer tiles removed from the page', !appButtons.some((t) => SECTIONS.some(([n]) => t.endsWith(n))), appButtons.filter((t) => /Мо[йи]/.test(t)).join(' | '));
+  for (const [label, heading] of SECTIONS) {
+    const btn = page.locator('#nav button', { hasText: label });
+    const ok = (await btn.count()) === 1;
+    if (ok) await btn.click();
+    const h2 = ok ? await page.locator('#app h2').allTextContents() : [];
+    const on = ok ? ((await btn.getAttribute('class')) || '').includes('on') : false;
+    check(`sticky menu «${label}» opens its section`, ok && on && h2.some((t) => t.includes(heading)), h2.slice(0, 2).join(' | '));
+  }
+  await page.click('#nav button:has-text("Выйти")');
+  await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
+
   // Before the catalogue migration is deployed, search retries without name_en
   // and the browser logs the first (400) attempt; after it, no errors at all.
   const errors = truth.movekit > 0 ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e));
