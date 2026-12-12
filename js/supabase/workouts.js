@@ -51,20 +51,96 @@ export async function countExercises(sb, query = '') {
 
 /**
  * The caller's draft workout (the one the catalogue «+» adds to), with its
- * exercises in order, or null if there is none yet.
+ * exercises in order (and their sets/reps/notes), or null if there is none yet.
  * @param {any} sb
- * @returns {Promise<{ id: string, title: string, items: Array<{ id: string, exercise_id: string, position: number, name: string }> } | null>}
+ * @returns {Promise<{ id: string, title: string, items: Array<{ id: string, exercise_id: string, position: number, name: string,
+ *   sets: number | null, reps: number | null, notes: string | null, own: boolean }> } | null>}
  */
 export async function getDraftWorkout(sb) {
   const tpl = unwrap(await sb.from('workout_templates')
-    .select('id, title, workout_template_exercises(id, exercise_id, position, exercises(name))')
+    .select('id, title, workout_template_exercises(id, exercise_id, position, target_sets, target_reps, notes, exercises(name, owner_id))')
     .eq('is_draft', true)
     .maybeSingle());
   if (!tpl) return null;
-  const items = (tpl.workout_template_exercises || [])
-    .map((/** @type {any} */ x) => ({ id: x.id, exercise_id: x.exercise_id, position: x.position, name: x.exercises?.name ?? '' }))
+  return { id: tpl.id, title: tpl.title, items: templateItems(tpl) };
+}
+
+/** @param {any} tpl */
+function templateItems(tpl) {
+  return (tpl.workout_template_exercises || [])
+    .map((/** @type {any} */ x) => ({
+      id: x.id, exercise_id: x.exercise_id, position: x.position, name: x.exercises?.name ?? '',
+      sets: x.target_sets ?? null, reps: x.target_reps ?? null, notes: x.notes ?? null, own: !!x.exercises?.owner_id,
+    }))
     .sort((/** @type {any} */ a, /** @type {any} */ b) => a.position - b.position);
-  return { id: tpl.id, title: tpl.title, items };
+}
+
+/**
+ * «Собрать тренировку»: the draft becomes a saved workout with this title
+ * (an empty title gets a dated default). The draft is then empty.
+ * @param {any} sb @param {string} [title]
+ * @returns {Promise<{ template_id: string, title: string, exercises: number }>}
+ */
+export async function buildWorkoutFromDraft(sb, title = '') {
+  return unwrap(await sb.rpc('build_workout_from_draft', { p_title: title }));
+}
+
+/**
+ * The caller's saved (non-draft) workouts, newest first, with exercises.
+ * @param {any} sb @param {number} [limit]
+ */
+export async function listSavedWorkouts(sb, limit = 5) {
+  const rows = unwrap(await sb.from('workout_templates')
+    .select('id, title, updated_at, workout_template_exercises(id, exercise_id, position, target_sets, target_reps, notes, exercises(name, owner_id))')
+    .eq('is_draft', false).eq('is_archived', false)
+    .order('updated_at', { ascending: false }).limit(limit));
+  return rows.map((/** @type {any} */ t) => ({ id: t.id, title: t.title, updated_at: t.updated_at, items: templateItems(t) }));
+}
+
+/**
+ * Checks the «Создать своё упражнение» form; returns cleaned values or throws
+ * an Error with a Russian message for the user.
+ * @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown }} f
+ * @returns {{ name: string, sets: number | null, reps: number | null, notes: string | null }}
+ */
+export function validateOwnExercise(f) {
+  const name = String(f.name ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length < 2) throw new Error('Введите название упражнения (минимум 2 символа).');
+  if (name.length > 120) throw new Error('Название слишком длинное (до 120 символов).');
+  /** @param {unknown} v @param {number} max @param {string} what */
+  const int = (v, max, what) => {
+    const t = String(v ?? '').trim();
+    if (!t) return null;
+    const n = Number(t);
+    if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${what}: целое число от 1 до ${max}.`);
+    return n;
+  };
+  const sets = int(f.sets, 50, 'Подходы');
+  const reps = int(f.reps, 1000, 'Повторы');
+  const notes = String(f.notes ?? '').trim() || null;
+  if (notes && notes.length > 1000) throw new Error('Заметка слишком длинная (до 1000 символов).');
+  return { name, sets, reps, notes };
+}
+
+/**
+ * The owner's exercise with exactly this name (case-insensitive), or null.
+ * Lets the UI refuse a duplicate before calling the server (which also refuses it).
+ * @param {any} sb @param {string} ownerId @param {string} name
+ */
+export async function findOwnExercise(sb, ownerId, name) {
+  const pattern = name.replace(/\s+/g, ' ').trim().replace(/[\\%_]/g, (c) => '\\' + c);
+  const rows = unwrap(await sb.from('exercises').select('id, name').eq('owner_id', ownerId).ilike('name', pattern).limit(1));
+  return rows?.[0] ?? null;
+}
+
+/**
+ * Saves an exercise in the caller's personal catalogue (trainers only; the
+ * server refuses an exact duplicate name with code 23505).
+ * @param {any} sb @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown }} f
+ */
+export async function createOwnExercise(sb, f) {
+  const v = validateOwnExercise(f);
+  return unwrap(await sb.rpc('create_own_exercise', { p_name: v.name, p_sets: v.sets, p_reps: v.reps, p_notes: v.notes }));
 }
 
 /**

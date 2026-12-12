@@ -38,11 +38,12 @@ async function dbTruth() {
     (select count(*) from public.exercises where owner_id is null)::int as exercises,
     (select count(*) from public.exercises e where owner_id is null and to_jsonb(e)->>'source' = 'movekit')::int as movekit,
     (select count(*) from public.foods where owner_id is null)::int as foods,
-    exists (select 1 from pg_proc where proname = 'add_exercise_to_draft_workout') as draft`);
-  return rows?.[0] ?? { exercises: null, movekit: 0, foods: null, draft: false };
+    exists (select 1 from pg_proc where proname = 'add_exercise_to_draft_workout') as draft,
+    exists (select 1 from pg_proc where proname = 'create_own_exercise') as own`);
+  return rows?.[0] ?? { exercises: null, movekit: 0, foods: null, draft: false, own: false };
 }
 const truth = await dbTruth();
-console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods; draft workout ${truth.draft ? 'deployed' : 'not deployed'}`);
+console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods; draft workout ${truth.draft ? 'deployed' : 'not deployed'}; own exercises ${truth.own ? 'deployed' : 'not deployed'}`);
 if (process.env.EXPECT_EXERCISES) {
   check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
 }
@@ -50,6 +51,7 @@ if (process.env.EXPECT_EXERCISES) {
 const email = `dba-e2e-test+web${process.env.GITHUB_RUN_ID || Date.now()}@example.com`;
 const password = `E2e${randomBytes(18).toString('hex')}`;
 const name = 'DBA E2E WEB TEST (safe to delete)';
+const ownName = `E2E своё упражнение ${process.env.GITHUB_RUN_ID || Date.now()}`;
 
 const created = await (await fetch(`${url}/auth/v1/admin/users`, {
   method: 'POST', headers,
@@ -135,8 +137,11 @@ try {
     check('clicking «+» switches the card to the added state', (await page.getAttribute(sel, 'aria-label')) === `Добавлено в тренировку: ${exName}`);
     await page.waitForFunction((n) => (document.getElementById('toast')?.textContent || '').includes(n), exName, { timeout: 5000 });
     check('toast confirms the add', true, await page.textContent('#toast'));
+    check('«Черновик упражнений» button shows count 1', ((await page.textContent('#dba-draft-badge')) || '').trim() === '1');
+    await page.click('#dba-draft-toggle');
+    await page.waitForSelector('#dba-draft-list', { timeout: 15000 });
     const draftNames = await page.locator('#dba-draft-list .dba-draft-name').allTextContents();
-    check('exercise appears in «Черновик тренировки»', draftNames.length === 1 && draftNames[0] === exName, draftNames.join(' | '));
+    check('exercise appears in «Черновик упражнений»', draftNames.length === 1 && draftNames[0] === exName, draftNames.join(' | '));
     await page.click(sel);
     await page.waitForTimeout(800);
     check('second click does not add a duplicate', (await page.locator('#dba-draft-list li').count()) === 1);
@@ -148,6 +153,8 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
     check('added state survives reload', (await page.getAttribute(sel, 'aria-pressed')) === 'true');
+    await page.click('#dba-draft-toggle');
+    await page.waitForSelector('#dba-draft-list', { timeout: 15000 });
     check('draft survives reload', ((await page.locator('#dba-draft-list .dba-draft-name').allTextContents())[0]) === exName);
     await page.fill('#dba-exercise-search', exName);
     await page.waitForFunction(() => /Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
@@ -157,6 +164,85 @@ try {
     await page.click('#dba-draft-list .dba-draft-remove');
     await page.waitForSelector('#dba-draft-empty', { timeout: 15000 });
     check('removing from the draft resets the card to «+»', (await page.getAttribute(sel, 'aria-pressed')) === 'false');
+    check('empty draft: «Собрать тренировку» disabled, count 0', (await page.locator('#dba-build-btn').isDisabled())
+      && ((await page.textContent('#dba-draft-badge')) || '').trim() === '0');
+
+    if (truth.own) {
+      // --- «Создать своё упражнение» ------------------------------------------
+      const badge = async () => ((await page.textContent('#dba-draft-badge')) || '').trim();
+      await page.click('#dba-own-toggle');
+      await page.waitForSelector('#dba-own-form', { timeout: 5000 });
+      await page.fill('#dba-own-name', ' ');
+      await page.click('#dba-own-save');
+      check('own exercise: empty name refused', /Введите название/.test((await page.textContent('#dba-own-msg')) || ''));
+      await page.fill('#dba-own-name', ownName);
+      await page.fill('#dba-own-sets', '99');
+      await page.click('#dba-own-save');
+      check('own exercise: sets 99 refused', /Подходы/.test((await page.textContent('#dba-own-msg')) || ''));
+      await page.fill('#dba-own-sets', '4');
+      await page.fill('#dba-own-reps', '12');
+      await page.fill('#dba-own-notes', 'E2E заметка: медленно вниз');
+      await page.click('#dba-own-save');
+      const ownCard = '#dba-exercise-cards .dba-card[data-own="true"]';
+      await page.waitForSelector(ownCard, { timeout: 15000 });
+      check('own exercise saved: toast + card marked «Моё упражнение» with 4 × 12',
+        ((await page.textContent('#toast')) || '').includes('сохранено в ваш каталог') && /Моё упражнение/.test(await page.textContent(ownCard)) && /4 × 12/.test(await page.textContent(ownCard)));
+      const ownDb = await dbQuery(`select id, name, default_sets, default_reps, default_notes from public.exercises where owner_id = '${userId}'`);
+      check('database: own exercise with sets/reps/notes, owned by the trainer', ownDb?.length === 1 && ownDb[0].name === ownName
+        && ownDb[0].default_sets === 4 && ownDb[0].default_reps === 12 && ownDb[0].default_notes === 'E2E заметка: медленно вниз', JSON.stringify(ownDb));
+      await page.click('#dba-own-toggle');
+      await page.fill('#dba-own-name', ownName.toUpperCase());
+      await page.click('#dba-own-save');
+      await page.waitForFunction(() => /уже есть/.test(document.getElementById('dba-own-msg')?.textContent || ''), null, { timeout: 10000 });
+      const ownDb2 = await dbQuery(`select count(*)::int as n from public.exercises where owner_id = '${userId}'`);
+      check('own exercise: exact duplicate refused', ownDb2?.[0]?.n === 1);
+      await page.click('[data-own-cancel]');
+      await page.fill('#dba-exercise-search', 'своё упражнение');
+      await page.waitForFunction(() => /Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+      const found = await page.locator('#dba-exercise-cards .dba-card b').allTextContents();
+      check('catalogue search finds the own exercise', found.includes(ownName), found.join(' | '));
+      const anon = await fetch(`${url}/rest/v1/exercises?select=id&owner_id=not.is.null`, { headers: { apikey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || '' } }).catch(() => null);
+      if (anon && (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY)) check('anonymous REST cannot read own exercises', !anon.ok || (await anon.json()).length === 0);
+
+      // --- «Черновик упражнений» → «Собрать тренировку» -----------------------
+      await page.locator(`${ownCard} .dba-add`).click();
+      await page.waitForFunction(() => document.getElementById('dba-draft-badge')?.textContent?.trim() === '1', null, { timeout: 15000 });
+      await page.fill('#dba-exercise-search', '');
+      await page.waitForFunction(() => !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
+      const pick = [page.locator('#dba-exercise-cards .dba-add').nth(2), page.locator('#dba-exercise-cards .dba-add').nth(5)];
+      const pickedIds = [];
+      for (const [k, b] of pick.entries()) {
+        pickedIds.push(await b.getAttribute('data-add-exercise'));
+        await b.click();
+        await page.waitForFunction((n) => document.getElementById('dba-draft-badge')?.textContent?.trim() === String(n), k + 2, { timeout: 15000 });
+      }
+      check('«Черновик упражнений» count shows 3', (await badge()) === '3');
+      if (!(await page.isVisible('#dba-draft-list'))) await page.click('#dba-draft-toggle');
+      await page.waitForSelector('#dba-draft-list', { timeout: 15000 });
+      const ownItem = await page.locator('#dba-draft-list li', { hasText: ownName }).innerText();
+      check('draft shows the own exercise with 4 × 12 and its note', /4 × 12/.test(ownItem) && /медленно вниз/.test(ownItem), ownItem.replace(/\s+/g, ' '));
+      const draftRow = await dbQuery(`select x.target_sets, x.target_reps, x.notes from public.workout_template_exercises x
+        join public.workout_templates t on t.id = x.template_id where t.owner_id = '${userId}' and t.is_draft and x.exercise_id = '${ownDb?.[0]?.id}'`);
+      check('database: draft row uses the own exercise sets/reps/notes', draftRow?.[0]?.target_sets === 4 && draftRow?.[0]?.target_reps === 12
+        && draftRow?.[0]?.notes === 'E2E заметка: медленно вниз', JSON.stringify(draftRow));
+      await page.click('#dba-build-btn');
+      check('«Собрать тренировку» opens the title form with a default', /^Тренировка \d\d\.\d\d\.\d{4}$/.test(await page.inputValue('#dba-build-title')));
+      await page.fill('#dba-build-title', 'E2E собранная тренировка');
+      await page.click('#dba-build-save');
+      await page.waitForSelector('#dba-saved', { timeout: 15000 });
+      check('build: toast says workout built and draft cleared', /собрана: 3 упражнения\. Черновик очищен/.test((await page.textContent('#toast')) || ''), await page.textContent('#toast'));
+      check('build: draft is empty, count 0, cards back to «+»', (await page.isVisible('#dba-draft-empty')) && (await badge()) === '0'
+        && (await page.locator('#dba-exercise-cards .dba-add[aria-pressed="true"]').count()) === 0);
+      check('build: «Мои собранные тренировки» lists it', /E2E собранная тренировка/.test(await page.textContent('#dba-saved')) && (await page.textContent('#dba-saved')).includes(ownName));
+      const built = await dbQuery(`select t.title, t.is_draft, count(x.id)::int as n, array_agg(x.exercise_id::text order by x.position) as ids
+        from public.workout_templates t join public.workout_template_exercises x on x.template_id = t.id where t.owner_id = '${userId}' group by t.id`);
+      check('database: one saved (non-draft) workout with those 3 exercises, no draft left', built?.length === 1 && !built[0].is_draft
+        && built[0].title === 'E2E собранная тренировка' && built[0].n === 3
+        && JSON.stringify(built[0].ids) === JSON.stringify([ownDb?.[0]?.id, ...pickedIds]), JSON.stringify(built));
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
+      check('after reload the draft stays empty', (await badge()) === '0');
+    }
   } else {
     check('no «+» buttons before the draft-workout migration is deployed', (await page.locator('#dba-exercise-cards .dba-add').count()) === 0);
   }
@@ -267,13 +353,25 @@ try {
   check('no matches: «Ничего не найдено»', (await acState()) === 'empty' && /Ничего не найдено/.test(await page.textContent('.dba-ac')));
   await page.mouse.click(2, 2);
   check('outside click closes the dropdown', (await page.locator('.dba-ac').count()) === 0);
-  await acInput(2).fill('');
-  await page.locator('.exBlock').nth(2).locator('button', { hasText: 'Убрать' }).click().catch(() => {});
+  if (truth.own) {
+    await acType(2, 'E2E своё упр');
+    await acState();
+    const ownRow = page.locator('.dba-ac-opt', { hasText: ownName });
+    check('autocomplete finds the own exercise, marked «моё»', (await ownRow.count()) === 1 && /моё/.test(await ownRow.innerText()) && /4 × 12/.test(await ownRow.innerText()));
+    await ownRow.click();
+    await page.waitForFunction(() => !document.querySelector('.dba-ac'), null, { timeout: 5000 });
+    const blk = page.locator('.exBlock').nth(2).locator('input');
+    const vals = [await blk.nth(0).inputValue(), await blk.nth(1).inputValue(), await blk.nth(2).inputValue(), await blk.nth(4).inputValue()];
+    check('picking it fills sets/reps/notes in the workout block', vals[0] === ownName && vals[1] === '4' && vals[2] === '12' && vals[3] === 'E2E заметка: медленно вниз', vals.join(' | '));
+  } else {
+    await acInput(2).fill('');
+    await page.locator('.exBlock').nth(2).locator('button', { hasText: 'Убрать' }).click().catch(() => {});
+  }
   await page.fill('input[oninput^="updDraftTitle"]', 'E2E autocomplete (temporary)');
   await page.locator('#app button.pri', { hasText: 'Сохранить тренировку' }).click();
   await page.waitForTimeout(400);
   const listText = (await page.textContent('#app')) || '';
-  check('saved workout lists both picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName));
+  check('saved workout lists the picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName) && (!truth.own || listText.includes(ownName)));
   await page.click('#dba-signout-btn').catch(() => {});
   }
 

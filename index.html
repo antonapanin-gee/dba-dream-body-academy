@@ -62,6 +62,26 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-add[aria-busy="true"]{opacity:.55;cursor:progress;transform:none}
 .dba-add--pop{animation:dba-pop .32s ease}@keyframes dba-pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 @media(pointer:coarse){.dba-add{width:44px;height:44px;top:8px;right:8px}.dba-draft-remove{width:40px;height:40px}.dba-card--add>b,.dba-card--add>.mut[lang]{padding-right:52px}}
+.dba-tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.dba-tools .mut{margin:0}
+.dba-tool{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;font-weight:600}
+.dba-tool.on{background:#172012;border-color:#172012;color:#fff}
+.dba-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#b7e33c;color:#172012;font-size:13px;font-weight:700}
+.dba-count--zero{background:#e2e6dc;color:#68705f}.dba-count--pop{animation:dba-pop .32s ease}
+.dba-draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dba-draft-close{min-height:36px;padding:4px 12px;font-size:13px}
+.dba-draft-main{flex:1;min-width:0;display:flex;flex-direction:column}.dba-draft-meta{font-size:12px;color:#172012;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.dba-draft-target{font-weight:600}.dba-draft-note{overflow-wrap:anywhere}
+.dba-build-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.dba-build-actions button{min-height:44px}
+.dba-build{margin-top:10px;padding-top:10px;border-top:1px solid #edf0e8}.dba-build label,.dba-own label{display:block;font-size:13px;color:#68705f;margin:6px 0 2px}
+.dba-build input,.dba-own input,.dba-own textarea{width:100%;box-sizing:border-box}
+.dba-own h3{margin:0 0 4px}.dba-own-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dba-own-msg{color:#9b2c16;font-size:13px;min-height:1em;margin:6px 0 0}
+.dba-own-tag{background:#172012;color:#b7e33c}
+.dba-saved{margin-top:12px;padding-top:10px;border-top:1px solid #edf0e8}.dba-saved h4{margin:0 0 4px}
+.dba-saved ul{list-style:none;margin:0;padding:0}.dba-saved li{display:block;padding:6px 0;border-bottom:1px solid #edf0e8}.dba-saved li:last-child{border-bottom:0}
+.dba-saved--new{background:#f1f8e0;border-radius:8px;padding:6px 8px!important}
+.dba-ac-own{display:inline-block;font-size:11px;font-weight:700;background:#172012;color:#b7e33c;border-radius:99px;padding:1px 7px;vertical-align:1px}
+@media(max-width:600px){.dba-tool{flex:1 1 100%;justify-content:center}}
 .dba-draft h3{display:flex;align-items:center;gap:6px;margin:0}.dba-draft ol{margin:8px 0 0;padding:0;list-style:none}
 .dba-draft li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #edf0e8}
 .dba-draft li:last-child{border-bottom:0}.dba-draft-num{color:#68705f;min-width:1.6em;text-align:right}.dba-draft-name{flex:1}.dba-draft p{margin:6px 0 0}
@@ -262,7 +282,10 @@ function workoutHasExercise(i,ex){if(!workoutDraft)return 0;const n=String(ex.na
 function pickCatalogExercise(i,ex){if(!workoutDraft||!workoutDraft.exercises[i])return false;
  const dup=workoutHasExercise(i,ex);
  if(dup){toast('«'+ex.name+'» уже есть в тренировке (упражнение '+dup+')');return false}
- Object.assign(workoutDraft.exercises[i],{name:ex.name,exerciseId:ex.id});render();
+ const b=workoutDraft.exercises[i];Object.assign(b,{name:ex.name,exerciseId:ex.id});
+ if(ex.default_sets&&!String(b.sets||'').trim())b.sets=String(ex.default_sets);
+ if(ex.default_reps&&!String(b.reps||'').trim())b.reps=String(ex.default_reps);
+ if(ex.default_notes&&!String(b.note||'').trim())b.note=ex.default_notes;render();
  const next=document.querySelector('[data-ex-index="'+i+'"]')?.closest('.exBlock')?.querySelector('[data-ex-field="sets"]');
  if(next)next.focus();
  toast('Добавлено в тренировку: '+ex.name);return true}

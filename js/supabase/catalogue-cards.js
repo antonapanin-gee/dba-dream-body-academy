@@ -29,15 +29,32 @@ export function addButton(ex, added) {
 }
 
 /**
- * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null,
+ * «4 × 12» / «3 подхода» / «12 повт.» / '' for a set/rep target.
+ * @param {number | null | undefined} sets @param {number | null | undefined} reps
+ */
+export function targetText(sets, reps) {
+  if (sets && reps) return `${sets} × ${reps}`;
+  if (sets) return `${sets} подх.`;
+  if (reps) return `${reps} повт.`;
+  return '';
+}
+
+/**
+ * @param {{ id: string, name: string, name_en?: string | null, owner_id?: string | null,
+ *           default_sets?: number | null, default_reps?: number | null, default_notes?: string | null, muscle_group?: string | null, equipment?: string | null,
  *           description?: string | null, source?: string | null }} ex
  * @param {{ addable?: boolean, added?: boolean }} [opts]  addable: show the «+» button
  */
 export function exerciseCard(ex, opts = {}) {
   const addable = typeof opts === 'object' && !!opts.addable;
   const tags = [ex.muscle_group, ex.equipment].flatMap((t) => String(t || '').split(', ')).filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
-  return `<article class="dba-card${addable ? ' dba-card--add' : ''}" data-kind="exercise" data-id="${esc(ex.id)}"${ex.source ? ` data-source="${esc(ex.source)}"` : ''}>`
+  const own = !!ex.owner_id;
+  const target = targetText(ex.default_sets, ex.default_reps);
+  return `<article class="dba-card${addable ? ' dba-card--add' : ''}${own ? ' dba-card--own' : ''}" data-kind="exercise" data-id="${esc(ex.id)}"`
+    + `${ex.source ? ` data-source="${esc(ex.source)}"` : ''}${own ? ' data-own="true"' : ''}>`
     + `<b>${esc(ex.name)}</b>`
+    + (own ? `<div><span class="tag dba-own-tag">Моё упражнение</span>${target ? `<span class="tag">${esc(target)}</span>` : ''}</div>` : '')
+    + (own && ex.default_notes ? `<div class="mut dba-desc">${esc(ex.default_notes)}</div>` : '')
     + (ex.name_en && ex.name_en !== ex.name ? `<span class="mut" lang="en">${esc(ex.name_en)}</span>` : '')
     + (tags ? `<div>${tags}</div>` : '')
     + (ex.description ? `<div class="mut dba-desc">${esc(ex.description)}</div>` : '')
