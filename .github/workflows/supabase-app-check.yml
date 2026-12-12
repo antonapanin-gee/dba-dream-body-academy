@@ -3,7 +3,8 @@
 #   inspect        print the PUBLIC (publishable/anon) key and non-secret Auth settings
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
-#                  + optional check that the deployed site serves the new project config
+#                  + browser e2e of account.html + home page (shared session, catalogue cards):
+#                    PRs: against this branch served locally; dispatch: against deployed_url
 #
 # Uses the SUPABASE_ACCESS_TOKEN repository secret (Management API). Secret keys
 # fetched for the e2e job are masked immediately and never printed.
@@ -14,6 +15,9 @@ on:
     paths:
       - "supabase-config.js"
       - "account.html"
+      - "index.html"
+      - "js/home-supabase.js"
+      - "scripts/e2e-deployed.mjs"
       - "js/supabase/**"
       - "scripts/e2e-auth.mjs"
       - ".github/workflows/supabase-app-check.yml"
@@ -125,6 +129,13 @@ jobs:
       - name: Registration / sign-in / profile trigger / catalogue reads (API)
         if: steps.cfg.outputs.present == 'true'
         run: node scripts/e2e-auth.mjs
+      - name: Branch app (served locally) - account.html + home page in a real browser
+        if: steps.cfg.outputs.present == 'true' && github.event_name == 'pull_request'
+        run: |
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 1
+          DEPLOYED_URL="http://127.0.0.1:8765" node scripts/e2e-deployed.mjs
       - name: Deployed app - config + sign-in through the real page
         if: steps.cfg.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.deployed_url != ''
         env:

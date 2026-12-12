@@ -29,9 +29,15 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .addEx{display:block;width:100%;text-align:center;border:2px dashed #9fc92e;background:#f4fae4;border-radius:12px;padding:14px;margin:10px 0;font-weight:800}
 @media(max-width:600px){.exGrid{grid-template-columns:1fr 1fr}.exGrid .exName{grid-column:1/-1}}
 @media(max-width:600px){main{padding:10px}h1{font-size:21px}.hero h1{font-size:24px}}
+#dba-auth{display:flex;gap:8px;align-items:center;font-size:13px}#dba-auth button{padding:5px 10px;font-size:13px}
+#dba-catalogue{max-width:980px;margin:auto;padding:0 14px 24px;border-top:1px solid #e2e6dc}
+.dba-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:16px}
+.dba-card{background:#fff;border:1px solid #e2e6dc;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.dba-kbju{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
 </style></head><body>
-<header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><a href="account.html" style="font-size:13px;color:#4c5544">Аккаунт (Supabase)</a><nav id="nav"></nav></div></header>
-<main id="app"></main><div class="toast" id="toast"></div>
+<header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><div id="dba-auth" data-state="loading" class="mut">Аккаунт…</div><nav id="nav"></nav></div></header>
+<main id="app"></main>
+<section id="dba-catalogue" data-state="loading"><h1>Каталоги DBA <span class="mut">(Supabase)</span></h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
 const KEY='dba-test-v3';
 const ACCOUNTS={
@@ -341,4 +347,7 @@ function render(){nav();
  $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():view==='login'?`<h1>Вход в DBA</h1>${loginCard()}`
  :user?{club,trainer,client}[user.role]():home()}
 render();
-</script></body></html>
+</script>
+<script src="supabase-config.js"></script>
+<script type="module" src="js/home-supabase.js"></script>
+</body></html>
