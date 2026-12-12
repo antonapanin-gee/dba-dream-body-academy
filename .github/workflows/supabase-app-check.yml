@@ -36,6 +36,10 @@ on:
         description: "e2e: deployed app URL to verify (empty = skip)"
         type: string
         default: ""
+      expected_exercises:
+        description: "e2e: assert the database has this many global exercises (empty = skip)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -99,6 +103,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      EXPECT_EXERCISES: ${{ inputs.expected_exercises }}
     steps:
       - uses: actions/checkout@v4
       - name: Public config present?

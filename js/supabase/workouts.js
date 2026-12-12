@@ -2,11 +2,51 @@
 // DBA-M05 workout templates/programs and DBA-M06 workout logs.
 import { unwrap } from './client.js';
 
-/** @param {any} sb @param {string} [query] */
-export async function listExercises(sb, query = '') {
-  let q = sb.from('exercises').select('*').eq('is_archived', false).order('name').limit(100);
-  if (query.trim()) q = q.ilike('name', `%${query.trim()}%`);
-  return unwrap(await q);
+/**
+ * PostgREST `or()` filter matching the Russian or original (English) name.
+ * Characters with a meaning in the filter syntax are dropped from the query.
+ * @param {string} query
+ */
+export function exerciseSearchFilter(query, withEnglish = true) {
+  const term = query.replace(/[,()*%\\:."]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!term) return '';
+  return withEnglish ? `name.ilike.*${term}*,name_en.ilike.*${term}*` : `name.ilike.*${term}*`;
+}
+
+/**
+ * Runs an exercises query with the name search applied. If the search that
+ * includes name_en fails (the column does not exist before the catalogue
+ * migration is deployed; HEAD/count requests carry no error code), it is
+ * retried on the Russian name only, so search keeps working during a rollout.
+ * @param {(filter: string) => any} build @param {string} query
+ */
+async function searchExercises(build, query) {
+  const f = exerciseSearchFilter(query);
+  const res = await build(f);
+  if (f && res.error) return build(exerciseSearchFilter(query, false));
+  return res;
+}
+
+/**
+ * Global + own (+ trainer's, for clients) exercises visible under RLS, by name.
+ * @param {any} sb @param {string} [query]
+ * @param {{ limit?: number, offset?: number }} [page]
+ */
+export async function listExercises(sb, query = '', { limit = 100, offset = 0 } = {}) {
+  return unwrap(await searchExercises((f) => {
+    const q = sb.from('exercises').select('*').eq('is_archived', false).order('name').range(offset, offset + limit - 1);
+    return f ? q.or(f) : q;
+  }, query));
+}
+
+/** Number of exercises listExercises would page through. @param {any} sb @param {string} [query] */
+export async function countExercises(sb, query = '') {
+  const res = await searchExercises((f) => {
+    const q = sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false);
+    return f ? q.or(f) : q;
+  }, query);
+  unwrap(res);
+  return res.count ?? 0;
 }
 
 /**

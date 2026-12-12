@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn, getSession, getMyProfile, signOut } from '../js/supabase/auth.js';
-import { listExercises } from '../js/supabase/workouts.js';
+import { listExercises, countExercises } from '../js/supabase/workouts.js';
 import { searchFoods } from '../js/supabase/nutrition.js';
 
 const url = process.env.SUPABASE_URL;
@@ -37,6 +37,31 @@ const runId = process.env.GITHUB_RUN_ID || String(Date.now());
 const email = `dba-e2e-test+${runId}@example.com`;
 const password = `E2e${randomBytes(18).toString('hex')}`; // random, never printed
 const adminHeaders = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' };
+
+// Ground truth from the database via the Management API SQL endpoint (CI only;
+// the access token is a masked secret): global exercises, MoveKit rows (0 before
+// the import migration exists), global foods.
+async function dbTruth() {
+  const token = process.env.SUPABASE_ACCESS_TOKEN;
+  const ref = process.env.PROJECT_REF;
+  if (!token || !ref) return { exercises: null, movekit: 0, foods: null };
+  const query = `select
+    (select count(*) from public.exercises where owner_id is null)::int as exercises,
+    (select count(*) from public.exercises e where owner_id is null and to_jsonb(e)->>'source' = 'movekit')::int as movekit,
+    (select count(*) from public.foods where owner_id is null)::int as foods`;
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  if (!res.ok) { console.log(`database counts failed: HTTP ${res.status}`); return { exercises: null, movekit: 0, foods: null }; }
+  const [row] = await res.json();
+  return row;
+}
+const truth = await dbTruth();
+console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods`);
+if (process.env.EXPECT_EXERCISES) {
+  check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
+}
 
 let userId = null;
 try {
@@ -78,10 +103,18 @@ try {
   check('profile name from metadata', profile?.full_name === 'DBA E2E TEST (safe to delete)');
 
   // 4. Seeded catalogues readable under RLS by an authenticated user.
-  const exercises = await listExercises(sb);
-  check('global exercises readable', exercises.length === 18, `${exercises.length} rows`);
+  const exCount = await countExercises(sb);
+  check('all global exercises readable', exCount === truth.exercises, `${exCount} rows`);
+  const page2 = await listExercises(sb, '', { limit: 10, offset: 10 });
+  check('exercise paging returns a page', page2.length === Math.min(10, Math.max(0, exCount - 10)), `${page2.length} rows`);
+  const found = await countExercises(sb, 'присед');
+  check('exercise search by Russian name', found > 0 && found < exCount, `${found} rows`);
+  if (truth.movekit > 0) {
+    const en = await listExercises(sb, 'Pendlay', { limit: 5 });
+    check('exercise search by original English name', en.some((e) => e.name_en === 'Pendlay Row'), en.map((e) => e.name).join(', '));
+  }
   const foods = await searchFoods(sb);
-  check('global foods readable', foods.length === 14, `${foods.length} rows`);
+  check('global foods readable', foods.length === truth.foods && foods.length === 14, `${foods.length} rows`);
 
   // 5. RLS: the user cannot see other clients' data / profiles beyond trainers.
   const { data: others } = await sb.from('profiles').select('id').neq('id', userId).eq('account_role', 'client');
@@ -94,7 +127,7 @@ try {
   const { error: anonErr } = await anon.from('exercises').select('id').limit(1);
   check('anonymous read of exercises refused', !!anonErr, anonErr ? anonErr.code || 'error' : 'no error');
 } catch (err) {
-  check('unexpected error', false, err instanceof Error ? err.message : String(err));
+  check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));
 } finally {
   if (userId) {
     const del = await fetch(`${url}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: adminHeaders });

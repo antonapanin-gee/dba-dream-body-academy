@@ -14,6 +14,7 @@ test('exerciseCard renders name, tags and description, escaped', () => {
   assert.match(html, /Присед &lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /<span class="tag">Ноги<\/span><span class="tag">Штанга<\/span>/);
+  assert.match(exerciseCard({ id: "e5", name: "X", muscle_group: "грудь, кор" }), /<span class="tag">грудь<\/span><span class="tag">кор<\/span>/);
   assert.match(html, /Desc/);
 });
 
@@ -37,4 +38,11 @@ test('foodCard shows brand and a dash for non-numeric values', () => {
   const html = foodCard({ id: 'f2', name: 'X', brand: 'B&B', calories_per_100g: NaN, protein_per_100g: 1, fat_per_100g: 1, carbs_per_100g: 1 });
   assert.match(html, /B&amp;B/);
   assert.match(html, /<b>—<\/b>/);
+});
+
+test('exerciseCard shows the original English name and source when present', () => {
+  const html = exerciseCard({ id: 'e3', name: 'Тяга Пендлея', name_en: 'Pendlay Row', source: 'movekit', muscle_group: 'спина', equipment: 'штанга' });
+  assert.match(html, /data-source="movekit"/);
+  assert.match(html, /<span class="mut" lang="en">Pendlay Row<\/span>/);
+  assert.doesNotMatch(exerciseCard({ id: 'e4', name: 'Arc Trainer', name_en: 'Arc Trainer' }), /lang="en"/);
 });

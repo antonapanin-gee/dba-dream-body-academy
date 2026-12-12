@@ -62,18 +62,58 @@ async function render() {
   section.dataset.state = 'loading';
   $('dba-catalogue-body').innerHTML = '<p class="mut">Загрузка каталогов…</p>';
   try {
-    const [exercises, foods] = await Promise.all([dba.workouts.listExercises(), dba.nutrition.searchFoods()]);
+    const [total, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods()]);
     if (seq !== renderSeq) return;
     $('dba-catalogue-body').innerHTML = `
-      <h2>Упражнения <span class="tag" id="dba-exercise-count">${exercises.length}</span></h2>
-      <div class="dba-cards" id="dba-exercise-cards">${exercises.map(exerciseCard).join('')}</div>
+      <h2>Упражнения <span class="tag" id="dba-exercise-count">${total}</span></h2>
+      <div class="row"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off"></div>
+      <p class="mut" id="dba-exercise-shown"></p>
+      <div class="dba-cards" id="dba-exercise-cards"></div>
+      <button type="button" id="dba-exercise-more" hidden>Показать ещё</button>
+      <p class="mut dba-credit">Часть каталога упражнений: данные <a href="https://movekit.com" rel="noopener">MoveKit</a>,
+        лицензия <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener nofollow">CC BY 4.0</a>
+        (названия переведены на русский).</p>
       <h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
       <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>`;
+    const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
+    let timer;
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadExercises(search.value, true, seq), 300); });
+    $('dba-exercise-more').addEventListener('click', () => loadExercises(search.value, false, seq));
+    await loadExercises('', true, seq);
+    if (seq !== renderSeq) return;
     section.dataset.state = 'ready';
   } catch (err) {
     section.dataset.state = 'error';
     $('dba-catalogue-body').innerHTML = `<div class="card mut">Не удалось загрузить каталоги: ${esc(err?.message || err)}</div>`;
   }
+}
+
+// Exercise cards are paged (the catalogue has ~700 rows): search runs on the
+// server over the Russian and original names; "Показать ещё" loads the next page.
+const PAGE = 24;
+let exState = { query: '', loaded: 0, total: 0, seq: 0 };
+async function loadExercises(query, reset, seq) {
+  const cards = $('dba-exercise-cards');
+  if (!cards) return;
+  const q = query.trim();
+  const mySeq = ++exState.seq;
+  if (reset) exState = { query: q, loaded: 0, total: 0, seq: mySeq };
+  const list = $('dba-exercise-cards');
+  list.dataset.state = 'loading';
+  const [rows, total] = await Promise.all([
+    dba.workouts.listExercises(q, { limit: PAGE, offset: exState.loaded }),
+    reset ? dba.workouts.countExercises(q) : Promise.resolve(exState.total),
+  ]);
+  if (mySeq !== exState.seq || seq !== renderSeq) return;
+  if (reset) list.innerHTML = '';
+  list.insertAdjacentHTML('beforeend', rows.map(exerciseCard).join(''));
+  exState.loaded += rows.length;
+  exState.total = total;
+  $('dba-exercise-shown').textContent = q
+    ? `Найдено: ${total}. Показано ${exState.loaded}.`
+    : `Показано ${exState.loaded} из ${total}.`;
+  $('dba-exercise-more').hidden = exState.loaded >= total;
+  list.dataset.state = 'ready';
 }
 
 async function onSignIn(e) {

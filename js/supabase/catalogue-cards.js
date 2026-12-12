@@ -15,14 +15,16 @@ function num(n) {
 }
 
 /**
- * @param {{ id: string, name: string, muscle_group?: string | null, equipment?: string | null, description?: string | null }} ex
+ * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null,
+ *           description?: string | null, source?: string | null }} ex
  */
 export function exerciseCard(ex) {
-  const tags = [ex.muscle_group, ex.equipment].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
-  return `<article class="dba-card" data-kind="exercise" data-id="${esc(ex.id)}">`
+  const tags = [ex.muscle_group, ex.equipment].flatMap((t) => String(t || '').split(', ')).filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+  return `<article class="dba-card" data-kind="exercise" data-id="${esc(ex.id)}"${ex.source ? ` data-source="${esc(ex.source)}"` : ''}>`
     + `<b>${esc(ex.name)}</b>`
+    + (ex.name_en && ex.name_en !== ex.name ? `<span class="mut" lang="en">${esc(ex.name_en)}</span>` : '')
     + (tags ? `<div>${tags}</div>` : '')
-    + (ex.description ? `<div class="mut">${esc(ex.description)}</div>` : '')
+    + (ex.description ? `<div class="mut dba-desc">${esc(ex.description)}</div>` : '')
     + '</article>';
 }
 
