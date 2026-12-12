@@ -36,7 +36,9 @@ jobs:
     runs-on: ubuntu-24.04
     # Secrets are not available to fork PRs; only run for same-repo PRs.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
-    environment: production
+    # No GitHub environment for now: the job uses the REPOSITORY secrets only
+    # (an environment secret of the same name would override them). Restore
+    # `environment: production` once its secrets are known to be correct.
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -51,11 +53,20 @@ jobs:
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::SUPABASE_ACCESS_TOKEN secret is missing"; exit 1; }
           test -n "$SUPABASE_DB_PASSWORD" || { echo "::error::SUPABASE_DB_PASSWORD secret is missing"; exit 1; }
+      - name: Diagnose DB password secret (yes/no only, never the value)
+        run: |
+          p="$SUPABASE_DB_PASSWORD"
+          yn() { if eval "$1"; then echo yes; else echo no; fi; }
+          echo "non-empty:                   $(yn '[ -n "$p" ]')"
+          echo "leading/trailing whitespace: $(yn '[[ "$p" =~ ^[[:space:]] || "$p" =~ [[:space:]]$ ]]')"
+          echo "contains CR or LF:           $(yn '[[ "$p" == *$'"'"'\n'"'"'* || "$p" == *$'"'"'\r'"'"'* ]]')"
+          echo "starts with '-':             $(yn '[[ "$p" == -* ]]')"
+          echo "wrapped in quotes:           $(yn '[[ "$p" =~ ^[\"\'"'"'].*[\"\'"'"']$ ]]')"
       - name: Validate migrations locally first
         run: npm ci && npm run test:sql
       - name: Push migrations
         run: |
-          args=(db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes)
+          args=(db push --remote="$PROJECT_REF" --password="$SUPABASE_DB_PASSWORD" --yes)
           # Anything other than a manual run with dry_run=false is a dry run.
           if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.dry_run }}" != "false" ]; then
             args+=(--dry-run)
@@ -65,4 +76,4 @@ jobs:
           fi
           npx --yes supabase@3.6.0 "${args[@]}"
       - name: List remote migrations
-        run: npx --yes supabase@3.6.0 migration list --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+        run: npx --yes supabase@3.6.0 migration list --remote="$PROJECT_REF" --password="$SUPABASE_DB_PASSWORD"
