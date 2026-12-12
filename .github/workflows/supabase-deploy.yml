@@ -7,6 +7,12 @@
 name: Supabase deploy
 
 on:
+  # Pull requests that touch the database get an automatic DRY RUN against the
+  # hosted project (lists pending migrations, applies nothing).
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-deploy.yml"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -28,6 +34,8 @@ concurrency:
 jobs:
   push:
     runs-on: ubuntu-24.04
+    # Secrets are not available to fork PRs; only run for same-repo PRs.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     environment: production
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -48,8 +56,13 @@ jobs:
       - name: Push migrations
         run: |
           args=(db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes)
-          if [ "${{ inputs.dry_run }}" = "true" ]; then args+=(--dry-run); fi
-          if [ "${{ inputs.include_seed }}" = "true" ]; then args+=(--include-seed); fi
+          # Anything other than a manual run with dry_run=false is a dry run.
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.dry_run }}" != "false" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.include_seed }}" = "true" ]; then
+            args+=(--include-seed)
+          fi
           npx --yes supabase@3.6.0 "${args[@]}"
       - name: List remote migrations
         run: npx --yes supabase@3.6.0 migration list --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
