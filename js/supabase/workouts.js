@@ -14,15 +14,16 @@ export function exerciseSearchFilter(query, withEnglish = true) {
 }
 
 /**
- * Runs an exercises query with the name search applied. Falls back to the
- * Russian name only if the database has no name_en column yet (42703), so the
- * app keeps working while a deploy of the catalogue migration is pending.
+ * Runs an exercises query with the name search applied. If the search that
+ * includes name_en fails (the column does not exist before the catalogue
+ * migration is deployed; HEAD/count requests carry no error code), it is
+ * retried on the Russian name only, so search keeps working during a rollout.
  * @param {(filter: string) => any} build @param {string} query
  */
 async function searchExercises(build, query) {
   const f = exerciseSearchFilter(query);
   const res = await build(f);
-  if (f && res.error?.code === '42703') return build(exerciseSearchFilter(query, false));
+  if (f && res.error) return build(exerciseSearchFilter(query, false));
   return res;
 }
 

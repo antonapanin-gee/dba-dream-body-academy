@@ -59,7 +59,7 @@ test('exercise search falls back to the Russian name when name_en does not exist
       select: () => q, eq: () => q, order: () => q, range: () => q,
       or: (x) => { f = x; return q; },
       then: (res) => { filters.push(f); return Promise.resolve(f.includes('name_en')
-        ? { data: null, count: null, error: { code: '42703', message: 'column exercises.name_en does not exist' } }
+        ? { data: null, count: null, error: { code: '', message: '' } }
         : { data: [{ id: '1', name: 'Присед' }], count: 1, error: null }).then(res); },
     };
     return q;

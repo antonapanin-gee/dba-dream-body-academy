@@ -19,20 +19,26 @@ const adminHeaders = headers;
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); };
 
-// Ground truth from the database (admin key, bypasses RLS): global exercise count,
-// how many came from MoveKit (0 before the import migration exists), global foods.
-async function dbCount(table, filter) {
-  const res = await fetch(`${url}/rest/v1/${table}?select=id&${filter}`, {
-    headers: { apikey: adminKey, Prefer: 'count=exact', Range: '0-0' },
+// Ground truth from the database via the Management API SQL endpoint (CI only;
+// the access token is a masked secret): global exercises, MoveKit rows (0 before
+// the import migration exists), global foods.
+async function dbTruth() {
+  const token = process.env.SUPABASE_ACCESS_TOKEN;
+  const ref = process.env.PROJECT_REF;
+  if (!token || !ref) return { exercises: null, movekit: 0, foods: null };
+  const query = `select
+    (select count(*) from public.exercises where owner_id is null)::int as exercises,
+    (select count(*) from public.exercises e where owner_id is null and to_jsonb(e)->>'source' = 'movekit')::int as movekit,
+    (select count(*) from public.foods where owner_id is null)::int as foods`;
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
   });
-  if (!res.ok) { console.log(`database count for ${table} failed: HTTP ${res.status}`); return null; }
-  return Number((res.headers.get('content-range') || '').split('/')[1]);
+  if (!res.ok) { console.log(`database counts failed: HTTP ${res.status}`); return { exercises: null, movekit: 0, foods: null }; }
+  const [row] = await res.json();
+  return row;
 }
-const truth = {
-  exercises: await dbCount('exercises', 'owner_id=is.null'),
-  movekit: (await dbCount('exercises', 'owner_id=is.null&source=eq.movekit')) ?? 0,
-  foods: await dbCount('foods', 'owner_id=is.null'),
-};
+const truth = await dbTruth();
 console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods`);
 if (process.env.EXPECT_EXERCISES) {
   check(`database has ${process.env.EXPECT_EXERCISES} global exercises`, truth.exercises === Number(process.env.EXPECT_EXERCISES), String(truth.exercises));
