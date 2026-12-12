@@ -13,5 +13,5 @@
     "skipLibCheck": true
   },
   "include": ["js/supabase/**/*.js", "tests/**/*.js", "scripts/**/*.mjs"],
-  "exclude": ["js/supabase/browser.js"]
+  "exclude": ["js/supabase/browser.js", "scripts/e2e-*.mjs"]
 }
