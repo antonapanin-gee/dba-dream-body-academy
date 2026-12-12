@@ -77,3 +77,32 @@ jobs:
           npx --yes supabase@3.6.0 "${args[@]}"
       - name: List remote migrations
         run: npx --yes supabase@3.6.0 migration list --remote="$PROJECT_REF" --password="$SUPABASE_DB_PASSWORD"
+      - name: Verify remote schema (read-only)
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGSSLMODE: require
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h aws-2-us-east-1.pooler.supabase.com -p 5432 \
+               -U "postgres.$PROJECT_REF" -d postgres -c "
+            select 'public tables' as check, count(*)::text as value
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relkind = 'r'
+            union all
+            select 'public tables WITHOUT RLS', coalesce(string_agg(c.relname, ', '), 'none')
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+            union all
+            select 'policies in public', count(*)::text from pg_policies where schemaname = 'public'
+            union all
+            select 'voice storage policies', count(*)::text from pg_policies
+             where schemaname = 'storage' and tablename = 'objects' and policyname like 'voice_messages_%'
+            union all
+            select 'voice-messages bucket private',
+                   coalesce((select (not public)::text from storage.buckets where id = 'voice-messages'), 'missing')
+            union all
+            select 'auth signup trigger',
+                   case when exists (select 1 from pg_trigger where tgname = 'on_auth_user_created') then 'present' else 'missing' end
+            union all
+            select 'messages in realtime publication',
+                   case when exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages') then 'yes' else 'no' end
+            ;"
