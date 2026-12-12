@@ -147,7 +147,10 @@ try {
   await page.click('#signout-btn');
   await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 15000 });
   check('sign-out from account.html', true);
-  check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+  // Before the catalogue migration is deployed, search retries without name_en
+  // and the browser logs the first (400) attempt; after it, no errors at all.
+  const errors = truth.movekit > 0 ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e));
+  check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));
 } finally {
