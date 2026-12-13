@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Nano Banana 2 — JSON Prompt Converter
+Nano Banana 3 — JSON Prompt Converter
 Converts natural language prompts to structured JSON without LLMs.
 Usage: python converter.py "a woman at a coffee shop in the morning, warm vibes"
 """
@@ -284,6 +284,14 @@ def convert_prompt(text):
         (v for k, v in FRAMING_MAP.items() if re.search(re.escape(k), text, re.I)),
         "extreme_close_up" if is_macro else "medium_shot"
     )
+    # Nano Banana 3: resolution (default 2K; 4K/8K when requested).
+    lower = text.lower()
+    if "8k" in lower:
+        resolution = "8K"
+    elif "4k" in lower:
+        resolution = "4K"
+    else:
+        resolution = "2K"
     aspect_ratio = (
         "9:16" if re.search(r"vertical|reel|story|tiktok|shorts", text, re.I) else
         "16:9" if re.search(r"wide|cinematic|landscape|panoramic", text, re.I) else
@@ -295,6 +303,7 @@ def convert_prompt(text):
         "user_intent": text.strip(),
         "meta": {
             "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
             "quality": "ultra_photorealistic",
             "seed": 42,
         },
@@ -318,6 +327,9 @@ def convert_prompt(text):
         },
     }
 
+    # Nano Banana 3: transparent background (PNG with alpha).
+    if "transparent" in lower or "прозрачн" in lower:
+        result["scene"]["background"] = "transparent"
     if time:
         result["scene"]["time"] = time
     if weather:
@@ -333,7 +345,7 @@ def main():
     if len(sys.argv) > 1:
         prompt = " ".join(sys.argv[1:])
     else:
-        print("Nano Banana 2 — JSON Prompt Converter")
+        print("Nano Banana 3 — JSON Prompt Converter")
         print("Enter your prompt:")
         prompt = input("> ").strip()
 

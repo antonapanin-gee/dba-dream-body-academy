@@ -18,6 +18,32 @@ Nano Banana 2 (also called **Nano Banana Pro**) is Google's AI image generation 
 
 ---
 
+## Nano Banana 3 — update (December 2026)
+
+> This folder stays `tools/nano-banana-2/` so existing links keep working — the set has been updated for Nano Banana 3.
+
+Nano Banana 3 (`gemini-nano-banana-3`, released 8 December 2026) is the most accurate model in the Nano Banana line. Source: Google, “Introducing Nano Banana 3” (blog.google).
+
+### What is new
+
+- Targeted object edits — isolate an object by tap or prompt and edit just that part.
+- Cut an image into 3–6 PNG layers, or a layered SVG.
+- Transparent backgrounds (PNG with alpha).
+- Native 1K/2K output, upscaled to 4K and 8K.
+- Precise hex colours and fonts.
+- Stable characters and multi-step edits.
+- Up to 4 images per request (10 on Pro/Ultra).
+- Pricing/access — API is paid tier only; 1K costs the same as before ($0.0336), 8K is $0.3402.
+
+### How this affects JSON prompts
+
+- The JSON-prompt approach still applies unchanged.
+- State the resolution in `meta`, e.g. `"resolution": "8K"` (default `"2K"`; the converter derives `"4K"`/`"8K"` from `4k`/`8k` in the text).
+- For a transparent background, set `"background": "transparent"` in `scene` — the converter does this when the text contains `transparent` or Russian `прозрачн`.
+- Name the target object precisely when asking for an object edit.
+- Ask for layers / layered SVG explicitly when you need them.
+- Use exact hex colours, e.g. `"#1E3A5F"`, and exact font names.
+
 ## Why JSON Prompting?
 
 JSON prompting forces the model to categorize information into discrete fields rather than parsing a wall of text. The research-backed advantages:
