@@ -1,4 +1,4 @@
 # CLAUDE.md
 
-- Nano Banana 2 JSON prompting: see `tools/nano-banana-2/` — research, `converter.py`, and the `index.html` generator.
+- Nano Banana 3 JSON prompting: see `tools/nano-banana-2/` — research, `converter.py`, and the `index.html` generator.
 
