@@ -56,7 +56,7 @@ async function render() {
   isTrainer = profile?.account_role === 'trainer';
   const name = profile?.full_name || session.user.email;
   // Same session opens the app (prototype areas by account role).
-  win().dbaSetSessionUser?.({ id: session.user.id, role: profile?.account_role, name });
+  win().dbaSetSessionUser?.({ id: session.user.id, role: profile?.account_role, name, email: session.user.email });
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
     + ' <button id="dba-signout-btn" type="button">Выйти</button>');
@@ -365,6 +365,15 @@ $('dba-catalogue-body').addEventListener('submit', (e) => {
 
 // «Выйти» in the app menu signs out of Supabase (one session for app + catalogues).
 win().dbaSignOut = () => dba.auth.signOut().catch(() => {}).finally(render);
+win().dbaSendClientInvite = (email) => dba.accounts.sendClientInvite(email);
+win().dbaAcceptClientInvite = async (invitation) => {
+  const result = await dba.accounts.acceptClientInvite(invitation);
+  if (result.session) {
+    const { error } = await dba.supabase.auth.setSession(result.session);
+    if (error) throw error;
+  }
+  return result;
+};
 
 // Re-render when the session changes (also in other tabs). Defer work out of
 // the auth callback, as recommended by supabase-js.

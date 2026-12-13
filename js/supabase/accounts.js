@@ -75,3 +75,37 @@ export async function listMyClients(sb) {
     .select('id, status, started_at, client:profiles!trainer_clients_client_id_fkey(id, full_name, avatar_url)')
     .eq('trainer_id', uid).eq('status', 'active'));
 }
+
+/**
+ * Create or refresh an invitation and return its one-time link.
+ * @param {any} sb
+ * @param {string} email
+ */
+export async function sendClientInvite(sb, email) {
+  return invokeFunction(sb, 'send-invite', { email });
+}
+
+/**
+ * Accept a client invitation. First-time acceptance may include credentials;
+ * an already signed-in client only needs the token.
+ * @param {any} sb
+ * @param {{ token: string, email?: string, password?: string, full_name?: string }} invitation
+ */
+export async function acceptClientInvite(sb, invitation) {
+  return invokeFunction(sb, 'accept-invite', invitation);
+}
+
+/** @param {any} sb @param {string} name @param {Record<string, unknown>} body */
+async function invokeFunction(sb, name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (!error) return data;
+
+  const response = error.context;
+  if (response instanceof Response) {
+    const payload = await response.clone().json().catch(() => null);
+    if (typeof payload?.error === 'string') {
+      throw new Error(payload.error, { cause: error });
+    }
+  }
+  throw error;
+}

@@ -14,6 +14,11 @@ supabase/
     20261211090200_chat_voice_messages.sql          M09–M10: conversations, participants, messages, voice bucket + storage policies, realtime
     20261211090300_nutrition_kbju.sql               M07: nutrition plans, daily targets, foods, meal entries, daily summary RPC
     20261211090400_workouts.sql                     M05–M06: exercises, templates, plans, sessions, exercises, sets, template->session RPC
+    20261213100000_client_invitations.sql               M04: client invitations, token RPCs and RLS
+  functions/
+    send-invite/                                        authenticated trainer invitation + Auth email
+    accept-invite/                                      token acceptance and trainer-client link
+    _shared/                                            Edge Function CORS and authentication helpers
   seed.sql                    global exercise + food catalogues (no users, no secrets)
   tests/
     supabase_shim.sql         LOCAL ONLY: minimal auth/storage/roles so migrations run on plain Postgres
@@ -35,6 +40,30 @@ js/supabase/                  browser modules (auth, accounts, voice chat, nutri
 
 `.env.example` lists the names with placeholders. `npm run check:secrets` fails if a key, token
 or password-bearing DB URL appears in tracked files.
+
+## Client invitations
+
+`send-invite` creates a seven-day `client_invitations` row, stores only a SHA-256 token hash,
+and returns the one-time `/?invite=<token>` link to the signed-in trainer. It sends new-account
+invitations with Supabase Auth's Invite User template; for an existing account it requests a
+Supabase Auth magic link. If either email request fails, the invitation link is still returned
+for the trainer to copy and share. `accept-invite` verifies the token, expiry, email, and client
+account, then activates or reuses the `trainer_clients` row. A new client can set a password from
+the invitation page, so accepting the trainer's link does not depend on the invitation email.
+Raw tokens are returned only to the trainer by `send-invite`; they are not stored in the database
+or returned by invitation table queries. The database records delivery state and a sanitized
+provider error code, not the provider response or personal data.
+
+The only owner-side setup for delivery is in **Dashboard → Authentication**:
+
+1. Enable custom SMTP and enter the provider host, port, username, password, sender name, and
+   sender email address. Verify SPF, DKIM, and DMARC for the sender domain.
+2. Set the **Invite User** email template to link through `{{ .ConfirmationURL }}`.
+3. Set the **Magic Link** email template to link through `{{ .ConfirmationURL }}`.
+
+No SMTP credentials belong in this repository. The invite redirect is passed by the Edge
+Function and must remain in the project's allowed redirect URLs (`https://dba.geepix.art` and
+the GitHub Pages URL listed in `config.toml`).
 
 ## Apply migrations to `yhojzgomqmqvudcmnnob`
 
