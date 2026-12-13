@@ -97,6 +97,23 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-favpick-item{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;padding:6px 8px 6px 10px;border-radius:10px;background:#fff}
 .dba-favpick-item:hover{border-color:#9fc92e;background:#f1f8e0}.dba-favpick-item.is-added{cursor:default;color:#68705f}
 .dba-favpick-item.is-added .dba-ac-badge{background:#172012;color:#b7e33c;font-size:15px}
+/* DBA-M13 «Мои пакеты»: плитки пакетов */
+.pkgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}
+.pkgTile{border:1px solid #e2e6dc;border-left:5px solid #9fc92e;border-radius:14px;padding:14px;background:#fbfcfa;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.pkgTile:hover{border-color:#9fc92e;background:#f4fae4}.pkgTile:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.pkgTile.is-off{border-left-color:#ccd4bf;background:#f6f7f4}.pkgTile.is-off .pkgName{color:#68705f}
+.pkgName{font-size:20px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.pkgName--big{font-size:26px}
+.pkgSum{font-weight:600;color:#4c5544}.pkgTitles{overflow-wrap:anywhere}
+.pkgMeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.pkgActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}.pkgActions button{min-height:40px}
+.pkgToggle{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 12px 6px 6px;font-weight:600;color:#68705f}
+.pkgKnob{width:34px;height:20px;border-radius:99px;background:#ccd4bf;position:relative;flex:0 0 auto;transition:background .15s}
+.pkgKnob::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(23,32,18,.3);transition:left .15s}
+.pkgToggle.is-on{color:#172012;border-color:#9fc92e;background:#f4fae4}.pkgToggle.is-on .pkgKnob{background:#7aa600}.pkgToggle.is-on .pkgKnob::after{left:16px}
+.pkgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-top:12px}
+.pkgWorkout{display:flex;align-items:center;gap:10px;border:1px solid #e2e6dc;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fbfcfa}
+.pkgWorkoutMain{flex:1;min-width:0}.pkgWorkoutMain b{font-size:16px}.pkgWorkout>button{flex:0 0 auto;min-height:40px}
+@media(max-width:600px){.pkgName--big{font-size:22px}.pkgWorkout{flex-wrap:wrap}.pkgWorkout>button{width:100%}}
 .dba-draft-remove:hover{background:#fde8e4;border-color:#e9b8ad;color:#9b2c16}
 </style></head><body>
 <header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><div id="dba-auth" data-state="loading" class="mut">Аккаунт…</div><nav id="nav"></nav></div></header>
@@ -135,7 +152,7 @@ trainerWorkouts:[
 packageTemplates:[{id:'pt1',name:'Пакет две недели · тренировка ног',workoutIds:['tw1','tw1','tw3']}],
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
-let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null;
+let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null;
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
 // Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
@@ -154,7 +171,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
 function go(v){view=v;render()}
-function goTrainer(pg){trainerPage=pg;view='app';if(pg==='workouts'){workoutMode='list';editWorkoutId=null}render()}
+function goTrainer(pg){trainerPage=pg;view='app';if(pg==='workouts'||pg==='packages'){workoutMode='list';editWorkoutId=null;workoutDraft=null;packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null}render()}
 function nav(){$('nav').innerHTML=user
  ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?[['profile','Мой профиль'],['clients','Мои подопечные'],['workouts','Мои тренировки'],['packages','Мои пакеты']].map(([k,n])=>`<button class="${view==='app'&&trainerPage===k?'on':''}" onclick="goTrainer('${k}')">${n}</button>`).join(''):''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
  :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="go('login')">Войти</button>`}
@@ -236,8 +253,9 @@ function trainerClients(u,pend){return `
  <button class="pri" onclick="savePlan()">Сохранить план</button>
  <div class="mut">Факт клиента сегодня: ${S.kbju.fact.k} ккал · Б ${S.kbju.fact.p} · Ж ${S.kbju.fact.f} · У ${S.kbju.fact.c}</div></div>
  <div class="card"><h2>Присоединить пакет</h2>
- <label>Мой готовый пакет</label><select id="pkTpl">${S.packageTemplates.map(t=>`<option value="${t.id}">${esc(t.name)} — тренировок: ${t.workoutIds.length}</option>`).join('')}</select>
- <button class="pri" onclick="attachPackage()">Присоединить пакет клиенту</button>
+ <label>Мой готовый пакет</label><select id="pkTpl">${S.packageTemplates.map(t=>`<option value="${t.id}" ${pkgActive(t)?'':'disabled'}>${esc(t.name)} — тренировок: ${t.workoutIds.length}${pkgActive(t)?'':' (не активен)'}</option>`).join('')}</select>
+ <button class="pri" onclick="attachPackage()" ${S.packageTemplates.some(pkgActive)?'':'disabled'}>Присоединить пакет клиенту</button>
+ ${S.packageTemplates.some(t=>!pkgActive(t))?'<div class="mut">Неактивные пакеты назначить нельзя — включите их в «Моих пакетах».</div>':''}
  <div class="mut">Пакеты клиента: ${S.packages.filter(p=>p.clientId===u.id).map(p=>esc(p.name)+' — осталось '+p.left+' из '+p.total).join('; ')||'нет'}</div></div></div>
  <div class="card"><h2>Добавить кастомную тренировку</h2>
  <label>Название</label><input id="cwTitle" value="Кастомная тренировка">
@@ -329,9 +347,9 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
  <button onclick="moveExerciseBlock(${i},1)" ${i===total-1?'disabled':''}>↓ Вниз</button>
  <button onclick="removeExerciseBlock(${i})">✕ Убрать упражнение</button>
  </div></div>`}
-function workoutConstructor(heading,saveLabel,saveFn){const d=workoutDraft;
- return `<div class="card"><button onclick="backToWorkouts()">← Мои тренировки</button>
- <h2 style="margin-top:12px">${heading}</h2>
+function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint=''){const d=workoutDraft;
+ return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
+ <h2 style="margin-top:12px">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
  <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес и отдых/заметка.</div>
  <section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>
  <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">
@@ -363,10 +381,40 @@ function addTrainerWorkout(){const t=workoutDraft.title.trim();if(!t)return toas
  S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();
  workoutMode='list';workoutDraft=null;render();
  toast('Тренировка «'+t+'» сохранена в «Мои тренировки»')}
-function trainerPackages(){return `<div class="card"><h2>Мои пакеты</h2>
- <div class="mut">Пакеты, которые вы создали: название ваше, внутри — ваши тренировки из упражнений.</div>
- ${S.packageTemplates.length?S.packageTemplates.map(t=>`<div style="margin:10px 0"><b>${esc(t.name)}</b>
- ${t.workoutIds.map(id=>{const w=S.trainerWorkouts.find(x=>x.id===id);return w?`<div class="mut">• ${esc(w.title)}: ${w.exercises.map(e=>esc(parseExercise(e).name)).join(', ')}</div>`:''}).join('')}</div>`).join(''):'<div class="mut">Пакетов пока нет</div>'}</div>
+// DBA-M13 (прототип): «Мои пакеты» — каждый пакет отдельной плиткой; пакет открывается,
+// внутри каждая тренировка — отдельная строка со своей кнопкой «Редактировать».
+// Неактивный пакет нельзя назначить клиенту, но можно редактировать и дублировать.
+function ruPlural(n,f){const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>1&&b<5?f[1]:f[2]}
+function pkgActive(t){return t.active!==false}
+function pkgWorkouts(t){return(t.workoutIds||[]).map(id=>S.trainerWorkouts.find(x=>x.id===id)).filter(Boolean)}
+function pkgClientIds(t){return[...new Set(S.packages.filter(p=>p.templateId?p.templateId===t.id:p.name===t.name).map(p=>p.clientId))]}
+function pkgClientsText(n){return n?'Назначен '+n+' '+ruPlural(n,['клиенту','клиентам','клиентам']):'Не назначен клиентам'}
+function pkgSummary(t){const ws=pkgWorkouts(t),ex=ws.reduce((s,w)=>s+(w.exercises||[]).length,0);
+ return ws.length+' '+ruPlural(ws.length,['тренировка','тренировки','тренировок'])+' · '+ex+' '+ruPlural(ex,['упражнение','упражнения','упражнений'])}
+function pkgTitles(t){const m=new Map();pkgWorkouts(t).forEach(w=>m.set(w.title,(m.get(w.title)||0)+1));
+ return[...m].map(([k,c])=>esc(k)+(c>1?' ×'+c:'')).join(', ')}
+function pkgToggle(t){const on=pkgActive(t);
+ return `<button class="pkgToggle${on?' is-on':''}" role="switch" aria-checked="${on}" onclick="event.stopPropagation();togglePackageActive('${t.id}')" title="${on?'Пакет можно назначить клиенту. Нажмите, чтобы выключить':'Пакет нельзя назначить клиенту. Нажмите, чтобы включить'}"><span class="pkgKnob"></span>${on?'Активен':'Не активен'}</button>`}
+function pkgTile(t){const n=pkgClientIds(t).length,on=pkgActive(t);
+ return `<div class="pkgTile${on?'':' is-off'}" role="button" tabindex="0" data-pkg="${t.id}" aria-label="Открыть пакет ${esc(t.name)}"
+ onclick="openPackage('${t.id}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openPackage('${t.id}')}">
+ <div class="pkgName">${esc(t.name)}</div>
+ <div class="pkgSum">${pkgSummary(t)}</div>
+ <div class="mut pkgTitles">${pkgTitles(t)||'В пакете пока нет тренировок'}</div>
+ <div class="pkgMeta"><span class="tag">👥 ${pkgClientsText(n)}</span>${on?'':'<span class="mut">Нельзя назначить клиенту</span>'}</div>
+ <div class="pkgActions">${pkgToggle(t)}
+ <button onclick="event.stopPropagation();editPackage('${t.id}')">✎ Редактировать</button>
+ <button onclick="event.stopPropagation();duplicatePackage('${t.id}')">⧉ Дублировать пакет</button></div></div>`}
+function trainerPackages(){const t=S.packageTemplates.find(x=>x.id===openPackageId);
+ if(packageMode==='workout'&&workoutDraft&&t)
+  return workoutConstructor('Редактировать тренировку в пакете','Сохранить изменения','savePackageWorkout','backToPackage','← Пакет «'+t.name+'»',
+   pkgWorkoutShared(t,packageWorkoutIdx)?'Эта тренировка используется и в других местах пакетов — изменения сохранятся только в этом пакете (в «Моих тренировках» появится её копия).':'');
+ if(packageMode==='edit'&&packageDraft)return packageEditor();
+ if(packageMode==='open'&&t)return packageView(t);
+ packageMode='list';openPackageId=null;
+ return `<div class="card"><h2>Мои пакеты</h2>
+ <div class="mut">Нажмите на пакет, чтобы открыть его. Неактивный пакет нельзя назначить клиенту, но можно редактировать и дублировать.</div>
+ ${S.packageTemplates.length?`<div class="pkgGrid">${S.packageTemplates.map(pkgTile).join('')}</div>`:'<div class="mut">Пакетов пока нет</div>'}</div>
  <div class="card"><h2>Создать пакет</h2>
  <label>Название пакета</label><input id="ptName" placeholder="Например, Пакет две недели тренировка ног">
  <label>Добавьте тренировки в пакет</label>
@@ -374,13 +422,81 @@ function trainerPackages(){return `<div class="card"><h2>Мои пакеты</h2
  <label style="flex:0 0 130px">Сколько раз<input id="pt_${w.id}" type="number" min="0" value="0"></label></div>`).join('')}
  <button class="pri" onclick="addPackageTemplate()">Сохранить пакет</button>
  <div class="mut">Сначала создайте тренировки в разделе «Мои тренировки», потом соберите из них пакет. Готовый пакет присоединяется клиенту в «Моих подопечных».</div></div>`}
+function packageView(t){const ids=pkgClientIds(t),on=pkgActive(t);
+ const names=ids.map(id=>(S.clients.find(c=>c.id===id)||{}).name).filter(Boolean);
+ return `<div class="card"><button onclick="backToPackages()">← Мои пакеты</button>
+ <div class="pkgHead"><div><div class="pkgName pkgName--big">${esc(t.name)}</div><div class="pkgSum">${pkgSummary(t)}</div></div>${pkgToggle(t)}</div>
+ <div class="pkgMeta"><span class="tag">👥 ${pkgClientsText(ids.length)}</span>${names.length?`<span class="mut">${names.map(esc).join(', ')}</span>`:''}</div>
+ ${on?'':'<div class="mut">Пакет не активен: его нельзя назначить клиенту, но можно редактировать и дублировать.</div>'}
+ <div class="pkgActions"><button class="pri" onclick="editPackage('${t.id}')">✎ Редактировать пакет</button>
+ <button onclick="duplicatePackage('${t.id}')">⧉ Дублировать пакет</button></div>
+ <h3 style="margin-top:14px">Тренировки в пакете</h3>
+ ${t.workoutIds.map((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return'';
+  return `<div class="pkgWorkout"><span class="exNum">${i+1}</span><div class="pkgWorkoutMain"><b>${esc(w.title)}</b>
+  <div class="mut">${(w.exercises||[]).map(e=>{e=parseExercise(e);return esc(e.name)+(exPlan(e)?' · '+esc(exPlan(e)):'')}).join(' · ')||'Упражнений нет'}</div></div>
+  <button onclick="openPackageWorkout('${t.id}',${i})" aria-label="Редактировать тренировку ${esc(w.title)}">✎ Редактировать</button></div>`}).join('')||'<div class="mut">В пакете пока нет тренировок</div>'}</div>`}
+function packageEditor(){const d=packageDraft,isNew=!!d.fromCopy;
+ return `<div class="card"><button onclick="cancelPackageEdit()">← ${isNew?'Мои пакеты':'Назад к пакету'}</button>
+ <h2 style="margin-top:12px">Редактировать пакет</h2>
+ ${isNew?'<div class="mut">Это копия пакета. Измените название и тренировки под нового клиента.</div>':''}
+ <label>Название пакета</label><input id="pkgEditName" value="${esc(d.name)}" oninput="packageDraft.name=this.value">
+ <label>Тренировки в пакете</label>
+ ${d.workoutIds.map((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);
+  return `<div class="pkgWorkout"><span class="exNum">${i+1}</span><div class="pkgWorkoutMain"><b>${esc(w?w.title:'Тренировка удалена')}</b>
+  <div class="mut">${w?(w.exercises||[]).map(e=>esc(parseExercise(e).name)).join(', '):''}</div></div>
+  <div class="exTools" style="margin:0"><button onclick="movePackageDraftWorkout(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх">↑</button>
+  <button onclick="movePackageDraftWorkout(${i},1)" ${i===d.workoutIds.length-1?'disabled':''} aria-label="Вниз">↓</button>
+  <button onclick="removePackageDraftWorkout(${i})" aria-label="Убрать из пакета">✕</button></div></div>`}).join('')||'<div class="mut">В пакете пока нет тренировок</div>'}
+ <div class="row" style="margin-top:8px"><select id="pkgAddWorkout">${S.trainerWorkouts.map(w=>`<option value="${w.id}">${esc(w.title)}</option>`).join('')}</select>
+ <button style="flex:0 0 auto" onclick="addPackageDraftWorkout()">＋ Добавить тренировку</button></div>
+ <div class="row"><button class="pri" onclick="savePackageEdit()" style="padding:14px 20px;font-size:16px">Сохранить пакет</button>
+ <button onclick="cancelPackageEdit()" style="flex:0 0 auto">Отмена</button></div></div>`}
+function openPackage(id){packageMode='open';openPackageId=id;packageDraft=null;render();window.scrollTo(0,0)}
+function backToPackages(){packageMode='list';openPackageId=null;packageDraft=null;render()}
+function editPackage(id,fromCopy){const t=S.packageTemplates.find(x=>x.id===id);if(!t)return;
+ openPackageId=id;packageMode='edit';packageDraft={name:t.name,workoutIds:[...t.workoutIds],fromCopy:!!fromCopy};render();window.scrollTo(0,0)}
+function cancelPackageEdit(){const back=packageDraft&&packageDraft.fromCopy;packageDraft=null;
+ if(back)return backToPackages();packageMode='open';render()}
+function movePackageDraftWorkout(i,dir){const a=packageDraft.workoutIds,j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
+function removePackageDraftWorkout(i){packageDraft.workoutIds.splice(i,1);render()}
+function addPackageDraftWorkout(){const id=$('pkgAddWorkout')&&$('pkgAddWorkout').value;if(!id)return toast('Сначала создайте тренировку в «Моих тренировках»');
+ packageDraft.workoutIds.push(id);render()}
+function savePackageEdit(){const t=S.packageTemplates.find(x=>x.id===openPackageId);if(!t)return backToPackages();
+ const n=packageDraft.name.trim();if(!n)return toast('Введите название пакета');
+ const ids=packageDraft.workoutIds.filter(id=>S.trainerWorkouts.some(w=>w.id===id));
+ if(!ids.length)return toast('Добавьте в пакет хотя бы одну тренировку');
+ t.name=n;t.workoutIds=ids;save();packageDraft=null;packageMode='open';render();toast('Пакет «'+n+'» сохранён')}
+function togglePackageActive(id){const t=S.packageTemplates.find(x=>x.id===id);if(!t)return;
+ t.active=!pkgActive(t);save();render();
+ toast(t.active?'Пакет «'+t.name+'» активен — его можно назначить клиенту':'Пакет «'+t.name+'» не активен — назначить клиенту нельзя')}
+function duplicatePackage(id){const i=S.packageTemplates.findIndex(x=>x.id===id);if(i<0)return;const t=S.packageTemplates[i];
+ const names=new Set(S.packageTemplates.map(x=>x.name));let n=t.name+' (копия)',k=2;while(names.has(n))n=t.name+' (копия '+(k++)+')';
+ const copy={id:'pt'+Date.now(),name:n,workoutIds:[...t.workoutIds],active:true};
+ S.packageTemplates.splice(i+1,0,copy);save();editPackage(copy.id,true);toast('Пакет скопирован: «'+n+'». Измените его под нового клиента')}
+// Тренировка, на которую ссылается ещё какое-то место в пакетах, при правке из пакета копируется,
+// чтобы изменения для одного клиента не попали в другие пакеты.
+function pkgWorkoutShared(t,i){const id=t.workoutIds[i];let c=0;S.packageTemplates.forEach(p=>p.workoutIds.forEach(x=>{if(x===id)c++}));return c>1}
+function openPackageWorkout(pid,i){const t=S.packageTemplates.find(x=>x.id===pid);const w=t&&S.trainerWorkouts.find(x=>x.id===t.workoutIds[i]);if(!w)return;
+ openPackageId=pid;packageWorkoutIdx=i;packageMode='workout';
+ workoutDraft={title:w.title,exercises:(w.exercises||[]).map(e=>({...parseExercise(e)}))};
+ if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render();window.scrollTo(0,0)}
+function backToPackage(){workoutDraft=null;packageWorkoutIdx=null;packageMode=openPackageId?'open':'list';render()}
+function savePackageWorkout(){const t=S.packageTemplates.find(x=>x.id===openPackageId);if(!t)return backToPackages();
+ const w=S.trainerWorkouts.find(x=>x.id===t.workoutIds[packageWorkoutIdx]);if(!w)return backToPackage();
+ const title=workoutDraft.title.trim();if(!title)return toast('Введите название тренировки');
+ const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
+ if(pkgWorkoutShared(t,packageWorkoutIdx)){const nw={id:'tw'+Date.now(),title,exercises:ex};S.trainerWorkouts.unshift(nw);
+  t.workoutIds[packageWorkoutIdx]=nw.id;toast('Тренировка «'+title+'» изменена только в этом пакете')}
+ else{w.title=title;w.exercises=ex;toast('Тренировка «'+title+'» обновлена')}
+ save();backToPackage()}
 function addPackageTemplate(){const n=$('ptName').value.trim();if(!n)return toast('Введите название пакета');
  const ids=[];S.trainerWorkouts.forEach(w=>{const c=Math.max(0,+$('pt_'+w.id).value||0);for(let i=0;i<c;i++)ids.push(w.id)});
  if(!ids.length)return toast('Добавьте в пакет хотя бы одну тренировку');
  S.packageTemplates.unshift({id:'pt'+Date.now(),name:n,workoutIds:ids});save();render();
  toast('Пакет «'+n+'» сохранён в «Мои пакеты»')}
-function attachPackage(){const t=S.packageTemplates.find(x=>x.id===$('pkTpl').value);if(!t)return;
- S.packages.push({id:'p'+Date.now(),clientId:selClient,name:t.name,total:t.workoutIds.length,left:t.workoutIds.length});
+function attachPackage(){const t=S.packageTemplates.find(x=>x.id===$('pkTpl').value);if(!t)return toast('Нет активных пакетов для назначения');
+ if(!pkgActive(t))return toast('Пакет «'+t.name+'» не активен — его нельзя назначить клиенту');
+ S.packages.push({id:'p'+Date.now(),clientId:selClient,templateId:t.id,name:t.name,total:t.workoutIds.length,left:t.workoutIds.length});
  t.workoutIds.forEach((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
   S.workouts.unshift({id:'w'+Date.now()+'_'+i,clientId:selClient,title:w.title,date:new Date().toISOString().slice(0,10),
    status:'assigned',exercises:w.exercises.map(e=>{e=parseExercise(e);return{name:e.name,plan:exPlan(e),fact:''}})})});

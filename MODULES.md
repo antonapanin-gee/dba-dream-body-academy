@@ -145,6 +145,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Key entities (planned):** `packages`, `package_purchases`, `subscriptions`, payment-provider webhooks (Edge Function, service role only).
 - **Dependencies:** M03, M04, M11.
 - **Status:** Planned; Prototype UI (packages without payment).
+- **Prototype UI — trainer «Мои пакеты» (2026-12-13):** each package is a tile (large name, «N тренировок · M упражнений», workout titles, «Назначен N клиентам»), with «Редактировать», an «Активен / Не активен» switch and «Дублировать пакет». A tile opens the package: every training is its own row with «Редактировать» (opens the DBA-M05 constructor; a training referenced elsewhere in packages is copied so the change stays in this package). Inactive packages cannot be attached to a client but stay editable. Still localStorage only (`index.html`).
 - **Acceptance criteria:** payment state only written by the webhook (service role); client sees own purchases; trainer sees remaining sessions of own clients.
 - **[ASSUMPTION]** Payment provider not chosen.
 
