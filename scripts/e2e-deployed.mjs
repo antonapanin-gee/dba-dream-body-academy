@@ -275,7 +275,7 @@ try {
   for (const sel of ['#nav button.pri:text-is("Войти")', '.hero button.pri:text-is("Войти в приложение")']) {
     await page.click(sel);
     await page.waitForURL(/account\.html/, { timeout: 15000 });
-    loginTargets.push(page.url().slice(page.url().lastIndexOf('/') + 1));
+    { const u = new URL(page.url()); loginTargets.push(u.pathname.split('/').pop() + u.search); }
     await page.goto(home, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
   }
