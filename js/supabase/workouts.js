@@ -159,6 +159,38 @@ export async function removeDraftItem(sb, itemId) {
 }
 
 /**
+ * «Избранные упражнения»: the caller's favourite exercises with `use_count`
+ * (how many times each was placed in the caller's saved workouts), most used first.
+ * @param {any} sb
+ * @returns {Promise<Array<{ id: string, name: string, name_en: string | null, muscle_group: string | null, equipment: string | null,
+ *   owner_id: string | null, default_sets: number | null, default_reps: number | null, default_notes: string | null,
+ *   use_count: number, favorited_at: string }>>}
+ */
+export async function listFavoriteExercises(sb) {
+  return unwrap(await sb.rpc('list_favorite_exercises')) || [];
+}
+
+/**
+ * ★ on a catalogue card: adds (`favorite` = true) or removes an exercise from favourites.
+ * @param {any} sb @param {string} exerciseId @param {boolean} favorite
+ * @returns {Promise<{ exercise_id: string, favorite: boolean }>}
+ */
+export async function setFavoriteExercise(sb, exerciseId, favorite) {
+  return unwrap(await sb.rpc('set_favorite_exercise', { p_exercise_id: exerciseId, p_favorite: !!favorite }));
+}
+
+/**
+ * «Собрать тренировку» from exercises picked in favourites (in this order).
+ * Favourites are not changed. An empty title gets a dated default.
+ * @param {any} sb @param {string} title @param {string[]} exerciseIds
+ * @returns {Promise<{ template_id: string, title: string, exercises: number }>}
+ */
+export async function buildWorkoutFromExercises(sb, title, exerciseIds) {
+  if (!exerciseIds?.length) throw new Error('Отметьте хотя бы одно упражнение');
+  return unwrap(await sb.rpc('build_workout_from_exercises', { p_title: title ?? '', p_exercise_ids: exerciseIds }));
+}
+
+/**
  * Trainer saves a workout from constructor blocks.
  * @param {any} sb
  * @param {{ title: string, description?: string,

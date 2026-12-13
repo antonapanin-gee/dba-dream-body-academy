@@ -14,18 +14,16 @@ function num(n) {
   return Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '—';
 }
 
-const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
-const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.4l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/></svg>';
 
 /**
- * Round «+» button that adds an exercise to the draft workout; once added it
- * shows a check mark (aria-pressed="true").
- * @param {{ id: string, name: string }} ex @param {boolean} added
+ * ★ on a catalogue card: adds / removes the exercise from favourites.
+ * @param {{ id: string, name: string }} ex @param {boolean} on
  */
-export function addButton(ex, added) {
-  const label = added ? 'Добавлено в тренировку' : 'Добавить в тренировку';
-  return `<button type="button" class="dba-add" data-add-exercise="${esc(ex.id)}" data-name="${esc(ex.name)}"`
-    + ` aria-pressed="${added}" aria-label="${label}: ${esc(ex.name)}" title="${label}">${added ? ICON_CHECK : ICON_PLUS}</button>`;
+export function favStarButton(ex, on) {
+  const label = on ? 'Убрать из избранного' : 'Добавить в избранное';
+  return `<button type="button" class="dba-fav" data-fav-exercise="${esc(ex.id)}" data-name="${esc(ex.name)}"`
+    + ` aria-pressed="${on}" aria-label="${label}: ${esc(ex.name)}" title="${label}">${STAR}</button>`;
 }
 
 /**
@@ -43,14 +41,14 @@ export function targetText(sets, reps) {
  * @param {{ id: string, name: string, name_en?: string | null, owner_id?: string | null,
  *           default_sets?: number | null, default_reps?: number | null, default_notes?: string | null, muscle_group?: string | null, equipment?: string | null,
  *           description?: string | null, source?: string | null }} ex
- * @param {{ addable?: boolean, added?: boolean }} [opts]  addable: show the «+» button
+ * @param {{ favable?: boolean, favorite?: boolean }} [opts]  favable: show the ★ (favourites) button
  */
 export function exerciseCard(ex, opts = {}) {
-  const addable = typeof opts === 'object' && !!opts.addable;
+  const favable = typeof opts === 'object' && !!opts.favable;
   const tags = [ex.muscle_group, ex.equipment].flatMap((t) => String(t || '').split(', ')).filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
   const own = !!ex.owner_id;
   const target = targetText(ex.default_sets, ex.default_reps);
-  return `<article class="dba-card${addable ? ' dba-card--add' : ''}${own ? ' dba-card--own' : ''}" data-kind="exercise" data-id="${esc(ex.id)}"`
+  return `<article class="dba-card${favable ? ' dba-card--fav' : ''}${own ? ' dba-card--own' : ''}" data-kind="exercise" data-id="${esc(ex.id)}"`
     + `${ex.source ? ` data-source="${esc(ex.source)}"` : ''}${own ? ' data-own="true"' : ''}>`
     + `<b>${esc(ex.name)}</b>`
     + (own ? `<div><span class="tag dba-own-tag">Моё упражнение</span>${target ? `<span class="tag">${esc(target)}</span>` : ''}</div>` : '')
@@ -58,7 +56,7 @@ export function exerciseCard(ex, opts = {}) {
     + (ex.name_en && ex.name_en !== ex.name ? `<span class="mut" lang="en">${esc(ex.name_en)}</span>` : '')
     + (tags ? `<div>${tags}</div>` : '')
     + (ex.description ? `<div class="mut dba-desc">${esc(ex.description)}</div>` : '')
-    + (addable ? addButton(ex, !!opts.added) : '')
+    + (favable ? favStarButton(ex, !!opts.favorite) : '')
     + '</article>';
 }
 

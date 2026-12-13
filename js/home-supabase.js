@@ -2,8 +2,9 @@
 // cards. Uses the same client/config as account.html, so the session is shared
 // (supabase-js keeps it in localStorage under a project-specific key).
 // Runs independently of the localStorage prototype in index.html.
-import { exerciseCard, foodCard, addButton, esc } from './supabase/catalogue-cards.js';
-import { toolsHtml, draftPanelHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
+import { exerciseCard, foodCard, favStarButton, esc } from './supabase/catalogue-cards.js';
+import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
+import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts } from './supabase/favourites-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -64,12 +65,12 @@ async function render() {
   section.dataset.state = 'loading';
   $('dba-catalogue-body').innerHTML = '<p class="mut">Загрузка каталогов…</p>';
   try {
-    const [total, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods(), loadDraft()]);
+    const [total, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods(), loadFavourites()]);
     if (seq !== renderSeq) return;
     $('dba-catalogue-body').innerHTML = `
       <h2>Упражнения <span class="tag" id="dba-exercise-count">${total}</span></h2>
       <div id="dba-tools" class="dba-tools"></div>
-      <div id="dba-draft" class="card dba-draft" hidden></div>
+      <div id="dba-fav" class="card dba-draft dba-fav-panel" hidden></div>
       <div id="dba-own" class="card dba-own" hidden></div>
       <div class="row"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off"></div>
       <p class="mut" id="dba-exercise-shown"></p>
@@ -80,8 +81,8 @@ async function render() {
         (названия переведены на русский).</p>
       <h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
       <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>`;
-    ui = { draftOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null };
-    renderDraftPanel();
+    ui = freshUi();
+    renderTools();
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     let timer;
     search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadExercises(search.value, true, seq), 300); });
@@ -113,7 +114,7 @@ async function loadExercises(query, reset, seq) {
   ]);
   if (mySeq !== exState.seq || seq !== renderSeq) return;
   if (reset) list.innerHTML = '';
-  list.insertAdjacentHTML('beforeend', rows.map((ex) => exerciseCard(ex, { addable: canAdd(), added: draftItems.has(ex.id) })).join(''));
+  list.insertAdjacentHTML('beforeend', rows.map((ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id) })).join(''));
   exState.loaded += rows.length;
   exState.total = total;
   $('dba-exercise-shown').textContent = q
@@ -123,53 +124,70 @@ async function loadExercises(query, reset, seq) {
   list.dataset.state = 'ready';
 }
 
-// --- «+» on exercise cards: add to the trainer's draft workout ---------------
-// The draft is a real workout_templates row (is_draft) in Supabase, so the
-// added state survives reloads, paging and search. Only trainer accounts can
-// own workouts (RLS), so only they get the button.
+// --- «Избранные упражнения»: ★ on exercise cards + the favourites panel -----
+// By the owner's decision the former «Черновик упражнений» is the trainer's list
+// of favourite exercises (table favorite_exercises, DBA-M05). It is sorted by real
+// use: placements in saved workouts (server) + in the constructor workouts kept
+// in this browser (window.dbaLocalWorkouts from the prototype). Only trainer
+// accounts have favourites (RLS), so only they get the stars.
 let isTrainer = false;
-let draftAvailable = false;            // false if the draft table/RPC is not deployed
-let draft = null;                       // { id, title, items: [{ id, exercise_id, name }] }
-let draftItems = new Map();             // exercise_id -> draft item id
-const canAdd = () => isTrainer && draftAvailable;
+let favAvailable = false;              // false until the favourites migration is deployed
+let favourites = [];                    // rows of list_favorite_exercises()
+let favIds = new Set();
+const canFav = () => isTrainer && favAvailable;
+const win = () => /** @type {any} */ (window);
+const ranked = () => rankFavourites(favourites, localUseCounts(win().dbaLocalWorkouts?.()));
 
-async function loadDraft() {
-  if (!isTrainer) { draftAvailable = false; draft = null; draftItems = new Map(); return; }
+async function loadFavourites() {
+  if (!isTrainer) { favAvailable = false; favourites = []; favIds = new Set(); return; }
   try {
-    draft = await dba.workouts.getDraftWorkout();
-    draftAvailable = true;
+    favourites = await dba.workouts.listFavoriteExercises();
+    favAvailable = true;
   } catch {
-    draftAvailable = false;             // e.g. migration not deployed yet: hide the feature
-    draft = null;
+    favAvailable = false;               // e.g. migration not deployed yet: hide the feature
+    favourites = [];
   }
-  draftItems = new Map((draft?.items || []).map((i) => [i.exercise_id, i.id]));
+  favIds = new Set(favourites.map((f) => f.id));
 }
 
+const freshUi = () => ({ favOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null,
+  query: '', muscle: '', picked: /** @type {string[]} */ ([]) });
 // UI state of the trainer tools (two buttons + their panels).
-let ui = { draftOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null };
+let ui = freshUi();
 
-function renderDraftPanel() {
+function renderTools() {
   const tools = $('dba-tools');
-  const box = $('dba-draft');
+  const box = $('dba-fav');
   const own = $('dba-own');
   if (!tools || !box || !own) return;
-  if (!canAdd()) {
-    tools.innerHTML = isTrainer ? '' : '<p class="mut" id="dba-tools-hint">«Черновик упражнений» и «Создать своё упражнение» доступны аккаунту тренера.</p>';
+  if (!isTrainer) {
+    tools.innerHTML = '<p class="mut" id="dba-tools-hint">«Избранные упражнения» и «Создать своё упражнение» доступны аккаунту тренера.</p>';
     box.hidden = true; own.hidden = true;
     return;
   }
-  const items = draft?.items || [];
-  tools.innerHTML = toolsHtml({ count: items.length, draftOpen: ui.draftOpen, ownOpen: ui.ownOpen });
-  box.dataset.count = String(items.length);
-  box.hidden = !ui.draftOpen;
-  if (ui.draftOpen) {
+  ui.picked = ui.picked.filter((id) => favIds.has(id));
+  tools.innerHTML = toolsHtml({ count: favourites.length, favOpen: ui.favOpen, ownOpen: ui.ownOpen, favourites: favAvailable });
+  box.dataset.count = String(favourites.length);
+  box.hidden = !(favAvailable && ui.favOpen);
+  if (!box.hidden) {
     const title = /** @type {HTMLInputElement | null} */ ($('dba-build-title'));
     if (title) ui.buildTitle = title.value;
-    box.innerHTML = draftPanelHtml({ items, building: ui.building, title: ui.buildTitle, busy: ui.busy, saved: ui.saved, lastBuiltId: ui.lastBuiltId });
+    box.innerHTML = favPanelHtml({ items: ranked(), query: ui.query, muscle: ui.muscle, picked: ui.picked, building: ui.building,
+      title: ui.buildTitle, busy: ui.busy, saved: ui.saved, lastBuiltId: ui.lastBuiltId });
   }
   own.hidden = !ui.ownOpen;
   if (!ui.ownOpen) own.innerHTML = '';
   else if (!$('dba-own-form')) own.innerHTML = ownFormHtml();
+}
+
+/** Only the list (keeps focus in the search box while typing). */
+function renderFavResults() {
+  const box = $('dba-fav-results');
+  if (box) box.innerHTML = favResultsHtml({ items: favourites, shown: filterFavourites(ranked(), ui), picked: ui.picked });
+}
+function renderFavBuild() {
+  const box = $('dba-fav-build');
+  if (box) box.innerHTML = favBuildHtml({ picked: ui.picked, building: ui.building, title: ui.buildTitle, busy: ui.busy });
 }
 
 async function loadSaved() {
@@ -184,21 +202,25 @@ function friendlyError(err) {
   return m;
 }
 
+function favouritesChanged() {
+  window.dispatchEvent(new CustomEvent('dba:favourites-changed'));
+}
+
 async function onBuild(e) {
   e.preventDefault();
   const title = /** @type {HTMLInputElement} */ ($('dba-build-title')).value.trim();
   if (!title) { notify('Введите название тренировки'); $('dba-build-title').focus(); return; }
-  ui.buildTitle = title; ui.busy = true; renderDraftPanel();
+  ui.buildTitle = title; ui.busy = true; renderTools();
   try {
-    const res = await dba.workouts.buildWorkoutFromDraft(title);
-    ui.building = false; ui.busy = false; ui.buildTitle = ''; ui.lastBuiltId = res.template_id;
-    await Promise.all([loadDraft(), loadSaved()]);
-    renderDraftPanel();
-    syncAddButtons();
-    notify(`Тренировка «${res.title}» собрана: ${res.exercises} ${exercisesWord(res.exercises)}. Черновик очищен.`);
+    const res = await dba.workouts.buildWorkoutFromExercises(title, ui.picked);
+    ui.building = false; ui.busy = false; ui.buildTitle = ''; ui.lastBuiltId = res.template_id; ui.picked = [];
+    await Promise.all([loadFavourites(), loadSaved()]);
+    renderTools();
+    favouritesChanged();
+    notify(`Тренировка «${res.title}» собрана: ${res.exercises} ${exercisesWord(res.exercises)}.`);
   } catch (err) {
-    ui.busy = false; renderDraftPanel();
-    notify('Не удалось собрать тренировку: ' + (err?.cause?.code === 'P0002' ? 'черновик пуст.' : friendlyError(err)));
+    ui.busy = false; renderTools();
+    notify('Не удалось собрать тренировку: ' + (err?.cause?.code === 'P0002' ? 'упражнения не найдены.' : friendlyError(err)));
   }
 }
 
@@ -228,7 +250,7 @@ async function onOwnSave(e) {
     }
     const ex = await dba.workouts.createOwnExercise(values);
     ui.ownOpen = false;
-    renderDraftPanel();
+    renderTools();
     notify(`Упражнение «${ex.name}» сохранено в ваш каталог`);
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     search.value = ex.name;
@@ -244,82 +266,91 @@ async function onOwnSave(e) {
   }
 }
 
-function syncAddButtons() {
-  document.querySelectorAll('#dba-exercise-cards .dba-add').forEach((btn) => {
+/** Card stars follow the favourites list. */
+function syncStars() {
+  document.querySelectorAll('#dba-exercise-cards .dba-fav').forEach((btn) => {
     const el = /** @type {HTMLElement} */ (btn);
-    const id = el.dataset.addExercise || '';
-    const added = draftItems.has(id);
-    if ((el.getAttribute('aria-pressed') === 'true') !== added) {
-      el.outerHTML = addButton({ id, name: el.dataset.name || '' }, added);
-    }
+    const id = el.dataset.favExercise || '';
+    const on = favIds.has(id);
+    if ((el.getAttribute('aria-pressed') === 'true') !== on) el.outerHTML = favStarButton({ id, name: el.dataset.name || '' }, on);
   });
 }
 
 function notify(text) {
-  const t = /** @type {any} */ (window).toast;
+  const t = win().toast;
   if (typeof t === 'function') t(text);
+}
+
+/** ★ clicked on a card or in the panel. @param {HTMLElement} star */
+async function toggleFavourite(star) {
+  const id = star.dataset.favExercise || '';
+  const name = star.dataset.name || '';
+  if (star.getAttribute('aria-busy') === 'true') return;
+  const on = star.getAttribute('aria-pressed') !== 'true';
+  star.setAttribute('aria-busy', 'true');
+  try {
+    await dba.workouts.setFavoriteExercise(id, on);
+    if (on) favIds.add(id); else favIds.delete(id);
+    await loadFavourites();
+    renderTools();
+    syncStars();
+    if (on) {
+      document.querySelector(`#dba-exercise-cards .dba-fav[data-fav-exercise="${CSS.escape(id)}"]`)?.classList.add('dba-add--pop');
+      $('dba-fav-badge')?.classList.add('dba-count--pop');
+    }
+    favouritesChanged();
+    notify(on ? `Добавлено в избранные упражнения: ${name}` : `Убрано из избранных упражнений: ${name}`);
+  } catch (err) {
+    star.removeAttribute('aria-busy');
+    notify((on ? 'Не удалось добавить в избранное: ' : 'Не удалось убрать из избранного: ') + friendlyError(err));
+  }
 }
 
 async function onCatalogueClick(e) {
   const target = /** @type {HTMLElement} */ (e.target);
-  const add = /** @type {HTMLElement | null} */ (target.closest('.dba-add'));
-  const remove = /** @type {HTMLElement | null} */ (target.closest('.dba-draft-remove'));
-  if (target.closest('#dba-draft-toggle') || target.closest('[data-draft-close]')) {
-    ui.draftOpen = !ui.draftOpen;
-    if (!ui.draftOpen) ui.building = false;
-    renderDraftPanel();
-    if (ui.draftOpen) {
-      $('dba-draft').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const star = /** @type {HTMLElement | null} */ (target.closest('.dba-fav'));
+  if (target.closest('#dba-fav-toggle') || target.closest('[data-fav-close]')) {
+    ui.favOpen = !ui.favOpen;
+    if (!ui.favOpen) ui.building = false;
+    renderTools();
+    if (ui.favOpen) {
+      $('dba-fav').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       await loadSaved();
-      if (ui.draftOpen) renderDraftPanel();
-    } else $('dba-draft-toggle')?.focus();
+      if (ui.favOpen) renderTools();
+    } else $('dba-fav-toggle')?.focus();
     return;
   }
   if (target.closest('#dba-own-toggle') || target.closest('[data-own-cancel]')) {
     ui.ownOpen = !ui.ownOpen;
-    renderDraftPanel();
+    renderTools();
     if (ui.ownOpen) $('dba-own-name')?.focus(); else $('dba-own-toggle')?.focus();
     return;
   }
   if (target.closest('#dba-build-btn')) {
-    if (!(draft?.items || []).length) { notify('Черновик пуст — добавьте упражнения кнопкой «+»'); return; }
+    if (!ui.picked.length) { notify('Отметьте галочкой упражнения для тренировки'); return; }
     ui.building = true; ui.buildTitle = ui.buildTitle || defaultWorkoutTitle();
-    renderDraftPanel();
+    renderFavBuild();
     const t = /** @type {HTMLInputElement} */ ($('dba-build-title')); t.focus(); t.select();
     return;
   }
-  if (target.closest('[data-build-cancel]')) { ui.building = false; renderDraftPanel(); $('dba-build-btn')?.focus(); return; }
-  if (add) {
-    const id = add.dataset.addExercise || '';
-    const name = add.dataset.name || '';
-    if (draftItems.has(id)) { notify(`«${name}» уже в черновике упражнений`); return; }
-    if (add.getAttribute('aria-busy') === 'true') return;
-    add.setAttribute('aria-busy', 'true');
-    try {
-      const res = await dba.workouts.addExerciseToDraft(id);
-      draftItems.set(id, res.item_id);
-      await loadDraft();
-      renderDraftPanel();
-      syncAddButtons();
-      const fresh = document.querySelector(`#dba-exercise-cards .dba-add[data-add-exercise="${CSS.escape(id)}"]`);
-      fresh?.classList.add('dba-add--pop');
-      $('dba-draft-badge')?.classList.add('dba-count--pop');
-      notify(res.added ? `Добавлено в черновик упражнений: ${name}` : `«${name}» уже в черновике упражнений`);
-    } catch (err) {
-      add.removeAttribute('aria-busy');
-      notify('Не удалось добавить: ' + (err?.message || err));
-    }
-  } else if (remove) {
-    remove.setAttribute('disabled', '');
-    try {
-      await dba.workouts.removeDraftItem(remove.dataset.removeItem || '');
-      await loadDraft();
-      renderDraftPanel();
-      syncAddButtons();
-    } catch (err) {
-      remove.removeAttribute('disabled');
-      notify('Не удалось убрать: ' + (err?.message || err));
-    }
+  if (target.closest('[data-build-cancel]')) { ui.building = false; renderFavBuild(); $('dba-build-btn')?.focus(); return; }
+  if (target.closest('[data-fav-clear]')) { ui.picked = []; ui.building = false; renderFavResults(); renderFavBuild(); return; }
+  if (star) await toggleFavourite(star);
+}
+
+/** Tick boxes, quick search and the muscle filter inside the favourites panel. */
+function onCatalogueInput(e) {
+  const t = /** @type {HTMLInputElement} */ (e.target);
+  if (!t.closest?.('#dba-fav')) return;
+  if (t.matches('[data-fav-search]')) { ui.query = t.value; renderFavResults(); return; }
+  if (t.matches('[data-fav-muscle]')) { ui.muscle = t.value; renderFavResults(); return; }
+  if (t.matches('[data-fav-pick]')) {
+    const id = t.dataset.favPick || '';
+    ui.picked = t.checked ? [...ui.picked.filter((x) => x !== id), id] : ui.picked.filter((x) => x !== id);
+    t.closest('li')?.classList.toggle('is-picked', t.checked);
+    if (!ui.picked.length) ui.building = false;
+    if (!ui.building) renderFavBuild();
+    else { const save = $('dba-build-save'); if (save) save.textContent = `Сохранить тренировку (${ui.picked.length} ${exercisesWord(ui.picked.length)})`; }
   }
 }
 
@@ -337,6 +368,8 @@ async function onSignIn(e) {
 }
 
 $('dba-catalogue-body').addEventListener('click', onCatalogueClick);
+$('dba-catalogue-body').addEventListener('input', onCatalogueInput);
+$('dba-catalogue-body').addEventListener('change', (e) => { if (/** @type {HTMLElement} */ (e.target).matches?.('[data-fav-muscle]')) onCatalogueInput(e); });
 $('dba-catalogue-body').addEventListener('submit', (e) => {
   const id = /** @type {HTMLElement} */ (e.target).id;
   if (id === 'dba-build-form') onBuild(e);

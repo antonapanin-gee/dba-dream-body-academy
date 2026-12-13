@@ -53,15 +53,15 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-card .mut{font-size:12px}#dba-exercise-more{display:block;margin:0 auto 12px}#dba-exercise-more[hidden]{display:none}
 #dba-exercise-cards[data-state="loading"]{opacity:.6}.dba-credit{margin:0 0 16px}
 .dba-desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.dba-card{position:relative}.dba-card--add>b,.dba-card--add>.mut[lang]{padding-right:46px}
-.dba-add{position:absolute;top:10px;right:10px;width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:#b7e33c;border:1px solid #9fc92e;color:#172012;box-shadow:0 2px 6px rgba(23,32,18,.18);transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease}
-.dba-add svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.dba-add:hover{background:#a8d72d;transform:scale(1.08);box-shadow:0 4px 12px rgba(23,32,18,.24)}
-.dba-add:active{transform:scale(.92)}.dba-add:focus-visible{outline:3px solid #172012;outline-offset:2px}
-.dba-add[aria-pressed="true"]{background:#172012;border-color:#172012;color:#b7e33c}.dba-add[aria-pressed="true"]:hover{background:#2a3722}
-.dba-add[aria-busy="true"]{opacity:.55;cursor:progress;transform:none}
+.dba-card{position:relative}.dba-card--fav>b,.dba-card--fav>.mut[lang]{padding-right:46px}
+.dba-fav{position:absolute;top:10px;right:10px;width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #9fc92e;color:#172012;box-shadow:0 2px 6px rgba(23,32,18,.18);transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease}
+.dba-fav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.dba-fav[aria-pressed="true"] svg{fill:currentColor}
+.dba-fav:hover{background:#f1f8e0;transform:scale(1.08);box-shadow:0 4px 12px rgba(23,32,18,.24)}
+.dba-fav:active{transform:scale(.92)}.dba-fav:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.dba-fav[aria-pressed="true"]{background:#172012;border-color:#172012;color:#b7e33c}.dba-fav[aria-pressed="true"]:hover{background:#2a3722}
+.dba-fav[aria-busy="true"]{opacity:.55;cursor:progress;transform:none}
 .dba-add--pop{animation:dba-pop .32s ease}@keyframes dba-pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-@media(pointer:coarse){.dba-add{width:44px;height:44px;top:8px;right:8px}.dba-draft-remove{width:40px;height:40px}.dba-card--add>b,.dba-card--add>.mut[lang]{padding-right:52px}}
+@media(pointer:coarse){.dba-fav{width:44px;height:44px;top:8px;right:8px}.dba-draft-remove{width:40px;height:40px}.dba-card--fav>b,.dba-card--fav>.mut[lang]{padding-right:52px}}
 .dba-tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.dba-tools .mut{margin:0}
 .dba-tool{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;font-weight:600}
 .dba-tool.on{background:#172012;border-color:#172012;color:#fff}
@@ -86,6 +86,17 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-draft li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #edf0e8}
 .dba-draft li:last-child{border-bottom:0}.dba-draft-num{color:#68705f;min-width:1.6em;text-align:right}.dba-draft-name{flex:1}.dba-draft p{margin:6px 0 0}
 .dba-draft-remove{width:30px;height:30px;padding:0;border-radius:50%;line-height:1;font-size:18px;color:#68705f;flex:0 0 auto}
+.dba-fav--row{position:static;flex:0 0 auto;width:34px;height:34px}.dba-fav--row svg{width:17px;height:17px}
+.dba-fav-filters{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.dba-fav-filters input{flex:2 1 200px;margin:0}.dba-fav-filters select{flex:1 1 160px;margin:0}
+.dba-fav-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer;color:#172012;font-size:15px}
+.dba-fav-pick input{width:22px;height:22px;margin:0;flex:0 0 auto;accent-color:#7aa600}
+.dba-fav-panel li{padding:6px 0}.dba-fav-panel li.is-picked{background:#f1f8e0;border-radius:8px}
+.dba-fav-uses{color:#68705f}
+.dba-favpick{border:1px solid #dfe6d2;border-left:5px solid #b7e33c;border-radius:12px;padding:12px;margin:12px 0;background:#fbfcfa}
+.dba-favpick h3{margin:0 0 4px}.dba-favpick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:330px;overflow:auto;overscroll-behavior:contain;margin-top:6px}
+.dba-favpick-item{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;padding:6px 8px 6px 10px;border-radius:10px;background:#fff}
+.dba-favpick-item:hover{border-color:#9fc92e;background:#f1f8e0}.dba-favpick-item.is-added{cursor:default;color:#68705f}
+.dba-favpick-item.is-added .dba-ac-badge{background:#172012;color:#b7e33c;font-size:15px}
 /* DBA-M13 «Мои пакеты»: плитки пакетов */
 .pkgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}
 .pkgTile{border:1px solid #e2e6dc;border-left:5px solid #9fc92e;border-radius:14px;padding:14px;background:#fbfcfa;cursor:pointer;display:flex;flex-direction:column;gap:6px}
@@ -297,7 +308,7 @@ function workoutHasExercise(i,ex){if(!workoutDraft)return 0;const n=String(ex.na
  const j=workoutDraft.exercises.findIndex((e,k)=>k!==i&&((ex.id&&e.exerciseId===ex.id)||(n&&String(e.name||'').trim().toLowerCase()===n)));
  return j<0?0:j+1}
 // Puts a catalogue exercise into block i (keeps its sets/reps/weight/note); refuses duplicates.
-function pickCatalogExercise(i,ex){if(!workoutDraft||!workoutDraft.exercises[i])return false;
+function pickCatalogExercise(i,ex,opts){if(!workoutDraft||!workoutDraft.exercises[i])return false;
  const dup=workoutHasExercise(i,ex);
  if(dup){toast('«'+ex.name+'» уже есть в тренировке (упражнение '+dup+')');return false}
  const b=workoutDraft.exercises[i];Object.assign(b,{name:ex.name,exerciseId:ex.id});
@@ -305,9 +316,18 @@ function pickCatalogExercise(i,ex){if(!workoutDraft||!workoutDraft.exercises[i])
  if(ex.default_reps&&!String(b.reps||'').trim())b.reps=String(ex.default_reps);
  if(ex.default_notes&&!String(b.note||'').trim())b.note=ex.default_notes;render();
  const next=document.querySelector('[data-ex-index="'+i+'"]')?.closest('.exBlock')?.querySelector('[data-ex-field="sets"]');
- if(next)next.focus();
+ if(next&&!(opts&&opts.noFocus))next.focus();
  toast('Добавлено в тренировку: '+ex.name);return true}
-Object.assign(window,{workoutHasExercise,pickCatalogExercise});
+// «Избранные упражнения» at the top of the constructor (js/favourites-picker.js):
+// the chosen favourite goes into the first empty block, or a new block.
+function pickFavouriteExercise(ex){if(!workoutDraft)return false;
+ const dup=workoutHasExercise(-1,ex);if(dup){toast('«'+ex.name+'» уже есть в тренировке (упражнение '+dup+')');return false}
+ let i=workoutDraft.exercises.findIndex(e=>!String(e.name||'').trim());
+ if(i<0){workoutDraft.exercises.push(blankExercise());i=workoutDraft.exercises.length-1}
+ return pickCatalogExercise(i,ex,{noFocus:true})}
+// Trainer's constructor workouts, used to rank favourites by real use.
+function dbaLocalWorkouts(){return S.trainerWorkouts}
+Object.assign(window,{workoutHasExercise,pickCatalogExercise,pickFavouriteExercise,dbaLocalWorkouts});
 function addExerciseBlock(){workoutDraft.exercises.push(blankExercise());render()}
 function removeExerciseBlock(i){workoutDraft.exercises.splice(i,1);
  if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render()}
@@ -331,6 +351,7 @@ function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',bac
  return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
  <h2 style="margin-top:12px">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
  <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес и отдых/заметка.</div>
+ <section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>
  <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">
  ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
  <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
@@ -536,4 +557,5 @@ render();
 <script src="supabase-config.js"></script>
 <script type="module" src="js/home-supabase.js"></script>
 <script type="module" src="js/exercise-autocomplete.js"></script>
+<script type="module" src="js/favourites-picker.js"></script>
 </body></html>

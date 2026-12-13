@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateOwnExercise, createOwnExercise, buildWorkoutFromDraft } from '../js/supabase/workouts.js';
 import { exerciseCard, targetText } from '../js/supabase/catalogue-cards.js';
-import { toolsHtml, draftPanelHtml, ownFormHtml, exercisesWord, defaultWorkoutTitle } from '../js/supabase/draft-view.js';
+import { toolsHtml, ownFormHtml, exercisesWord, defaultWorkoutTitle } from '../js/supabase/draft-view.js';
 import { suggestionRow } from '../js/supabase/autocomplete-view.js';
 
 test('validateOwnExercise cleans and checks values', () => {
@@ -34,7 +34,7 @@ test('targetText and own exercise card', () => {
   assert.equal(targetText(3, null), '3 подх.');
   assert.equal(targetText(null, 15), '15 повт.');
   assert.equal(targetText(null, null), '');
-  const html = exerciseCard({ id: 'o1', name: 'Мой <жим>', owner_id: 'u1', default_sets: 4, default_reps: 12, default_notes: 'медленно' }, { addable: true });
+  const html = exerciseCard({ id: 'o1', name: 'Мой <жим>', owner_id: 'u1', default_sets: 4, default_reps: 12, default_notes: 'медленно' }, { favable: true });
   assert.match(html, /data-own="true"/);
   assert.match(html, /Моё упражнение/);
   assert.match(html, /4 × 12/);
@@ -50,33 +50,17 @@ test('Russian plural and default title', () => {
   assert.equal(defaultWorkoutTitle(new Date(2026, 11, 3)), 'Тренировка 03.12.2026');
 });
 
-test('tool buttons show the count and expanded state', () => {
-  const html = toolsHtml({ count: 3, draftOpen: true, ownOpen: false });
-  assert.match(html, /id="dba-draft-toggle"[^>]*aria-expanded="true"/);
-  assert.match(html, /id="dba-draft-badge"[^>]*>3</);
+test('tool buttons: «Избранные упражнения» with count, expanded state; hidden when not deployed', () => {
+  const html = toolsHtml({ count: 3, favOpen: true, ownOpen: false });
+  assert.match(html, /id="dba-fav-toggle"[^>]*aria-expanded="true"/);
+  assert.match(html, /Избранные упражнения <span[^>]*id="dba-fav-badge"[^>]*>3</);
+  assert.doesNotMatch(html, /Черновик/);
   assert.match(html, /id="dba-own-toggle"[^>]*aria-expanded="false"/);
   assert.match(html, /Создать своё упражнение/);
-  assert.match(toolsHtml({ count: 0, draftOpen: false, ownOpen: false }), /dba-count--zero/);
-});
-
-test('draft panel: empty, list, build form, saved workouts', () => {
-  const empty = draftPanelHtml({ items: [] });
-  assert.match(empty, /Черновик пуст/);
-  assert.match(empty, /id="dba-build-btn" disabled/);
-  const items = [{ id: 'i1', exercise_id: 'e1', name: 'Мой жим', sets: 4, reps: 12, notes: 'медленно', own: true }, { id: 'i2', exercise_id: 'e2', name: 'Тяга', sets: 3, reps: null }];
-  const list = draftPanelHtml({ items });
-  assert.equal((list.match(/data-remove-item/g) || []).length, 2);
-  assert.match(list, /4 × 12/);
-  assert.match(list, /медленно/);
-  assert.match(list, /id="dba-build-btn">Собрать тренировку/);
-  const form = draftPanelHtml({ items, building: true, title: 'Ноги "А"' });
-  assert.match(form, /id="dba-build-title"[^>]*value="Ноги &quot;А&quot;"/);
-  assert.match(form, /Сохранить тренировку \(2 упражнения\)/);
-  assert.match(form, /черновик очищается/);
-  const saved = draftPanelHtml({ items: [], saved: [{ id: 't1', title: 'Ноги', items }], lastBuiltId: 't1' });
-  assert.match(saved, /Мои собранные тренировки/);
-  assert.match(saved, /dba-saved--new/);
-  assert.match(saved, /Мой жим \(4 × 12\) · Тяга \(3 подх\.\)/);
+  assert.match(toolsHtml({ count: 0, favOpen: false, ownOpen: false }), /dba-count--zero/);
+  const noFav = toolsHtml({ count: 0, favOpen: false, ownOpen: false, favourites: false });
+  assert.doesNotMatch(noFav, /dba-fav-toggle/);
+  assert.match(noFav, /dba-own-toggle/);
 });
 
 test('own exercise form fields', () => {
