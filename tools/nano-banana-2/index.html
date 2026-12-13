@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Prompt Generator — Nano Banana 2</title>
+  <style>
+    :root {
+      --bg:       #080f08;
+      --bg-card:  #0d180d;
+      --bg-input: #101a10;
+      --border:   #1e3320;
+      --green:    #5bff5b;
+      --green-dim:#2e7a2e;
+      --white:    #f0f5f0;
+      --muted:    #8aab8a;
+      --radius:   10px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-serif: Georgia, 'Times New Roman', serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, #0a2b0a 0%, transparent 70%);
+    }
+
+    /* ── Nav ─────────────────────────────────────────────────────────── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 56px;
+      background: rgba(8,15,8,0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--white);
+      text-decoration: none;
+    }
+    .nav-logo .dot {
+      width: 8px; height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+    }
+    .nav-badge {
+      background: var(--green);
+      color: #050f05;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    /* ── Hero ────────────────────────────────────────────────────────── */
+    .hero {
+      text-align: center;
+      padding: 5rem 1.5rem 3.5rem;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .hero-eyebrow {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 1.25rem;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: var(--white);
+      margin-bottom: 1rem;
+    }
+    .hero h1 em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      color: var(--green);
+    }
+    .hero h1 strong {
+      color: var(--green);
+    }
+    .hero p {
+      font-size: 1rem;
+      color: var(--muted);
+      line-height: 1.65;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* ── Tool card ───────────────────────────────────────────────────── */
+    .tool-wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 1.5rem 5rem;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .card-section {
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-section:last-child { border-bottom: none; }
+
+    .label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.6rem;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      resize: vertical;
+      min-height: 96px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--green-dim); }
+    textarea::placeholder { color: #3a5c3a; }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.75rem;
+    }
+    .example-chip {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+      font-family: var(--font-sans);
+    }
+    .example-chip:hover { border-color: var(--green-dim); color: var(--white); }
+
+    .btn-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .btn-primary {
+      background: var(--green);
+      color: #050f05;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.75rem 1.75rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: opacity 0.15s, transform 0.1s;
+      font-family: var(--font-sans);
+      letter-spacing: 0.01em;
+    }
+    .btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary .arrow { font-size: 1rem; }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* ── Output ──────────────────────────────────────────────────────── */
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-copy {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 0.3rem 0.8rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: var(--font-sans);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-copy:hover { border-color: var(--green-dim); color: var(--white); }
+    .btn-copy.copied { border-color: var(--green); color: var(--green); }
+
+    pre {
+      background: #060c06;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin-top: 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 56px;
+      color: var(--muted);
+      font-family: 'Fira Code', 'Menlo', 'Monaco', monospace;
+    }
+    pre.has-content { color: #c8e6c8; }
+
+    /* syntax highlight colors */
+    .tok-key    { color: #5bff5b; }
+    .tok-str    { color: #98d898; }
+    .tok-num    { color: #ffd080; }
+    .tok-bool   { color: #80c8ff; }
+    .tok-null   { color: #ff8080; }
+    .tok-punct  { color: #4a6b4a; }
+
+    .empty-state {
+      color: #2e4a2e;
+      font-style: italic;
+      font-size: 0.8rem;
+    }
+
+    /* ── Footer rule ─────────────────────────────────────────────────── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 3rem auto 0;
+      max-width: 760px;
+    }
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 1.5rem;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <nav>
+    <a class="nav-logo" href="#">
+      <span class="dot"></span>
+      JSON Prompter
+    </a>
+    <span class="nav-badge">Nano Banana 2</span>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <p class="hero-eyebrow">No LLMs &nbsp;·&nbsp; No tokens &nbsp;·&nbsp; Zero cost</p>
+    <h1>Turn plain English into<br><em>Perfect</em> <strong>JSON</strong> Prompts.</h1>
+    <p>Describe your scene in plain language. Get a structured Nano Banana 2 JSON prompt instantly — no AI required.</p>
+  </section>
+
+  <!-- Tool -->
+  <div class="tool-wrap">
+    <div class="card">
+
+      <!-- Input section -->
+      <div class="card-section">
+        <div class="label">Your prompt</div>
+        <textarea id="input" placeholder="a woman at a coffee shop in the morning, warm vibes, film aesthetic"></textarea>
+        <div class="examples">
+          <button class="example-chip" onclick="loadExample(this)">woman at a coffee shop, morning, warm vibes</button>
+          <button class="example-chip" onclick="loadExample(this)">old man walking in tokyo at night, moody, cinematic</button>
+          <button class="example-chip" onclick="loadExample(this)">product shot of a mug on a desk, bright, minimalist</button>
+          <button class="example-chip" onclick="loadExample(this)">cyberpunk woman leaning against a wall, neon lighting</button>
+        </div>
+      </div>
+
+      <!-- Action section -->
+      <div class="card-section">
+        <div class="btn-row">
+          <button class="btn-primary" onclick="generate()">
+            Generate JSON <span class="arrow">→</span>
+          </button>
+          <span class="hint">Rule-based &nbsp;·&nbsp; Instant &nbsp;·&nbsp; Free</span>
+        </div>
+      </div>
+
+      <!-- Output section -->
+      <div class="card-section">
+        <div class="output-header">
+          <div class="label">JSON output</div>
+          <button class="btn-copy" id="copyBtn" onclick="copyOutput()">Copy</button>
+        </div>
+        <pre id="output"><span class="empty-state">// Output will appear here...</span></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <hr class="divider" />
+  <p class="footer">JSON Prompter &nbsp;·&nbsp; Nano Banana 2 (gemini-2.5-flash-image) &nbsp;·&nbsp; No data stored</p>
+
+<script>
+// ── Lookup tables (mirrors converter.py) ──────────────────────────────────────
+
+const TIME_MAP = {
+  "morning": "sunrise", "sunrise": "sunrise", "dawn": "sunrise",
+  "golden hour": "golden_hour", "golden": "golden_hour", "sunset": "golden_hour",
+  "dusk": "blue_hour", "twilight": "blue_hour", "evening": "blue_hour",
+  "night": "midnight", "midnight": "midnight", "nighttime": "midnight",
+  "midday": "midday", "noon": "midday", "afternoon": "midday",
+};
+
+const WEATHER_MAP = {
+  "rain": "stormy", "rainy": "stormy", "raining": "stormy", "storm": "stormy",
+  "snow": "snowing", "snowy": "snowing",
+  "fog": "foggy", "foggy": "foggy", "mist": "foggy", "misty": "foggy",
+  "overcast": "overcast", "cloudy": "overcast",
+  "clear": "clear_skies", "sunny": "clear_skies",
+};
+
+const MOOD_LIGHTING_MAP = {
+  "warm":      { type: "tungsten_lamp",    direction: "front_lit" },
+  "cozy":      { type: "tungsten_lamp",    direction: "side_lit" },
+  "intimate":  { type: "tungsten_lamp",    direction: "side_lit" },
+  "dramatic":  { type: "natural_sunlight", direction: "rim_light" },
+  "epic":      { type: "natural_sunlight", direction: "rim_light" },
+  "moody":     { type: "god_rays",         direction: "side_lit" },
+  "cinematic": { type: "natural_sunlight", direction: "rim_light" },
+  "ethereal":  { type: "god_rays",         direction: "overhead" },
+  "magical":   { type: "god_rays",         direction: "overhead" },
+  "dark":      { type: "neon_lights",      direction: "side_lit" },
+  "gloomy":    { type: "natural_sunlight", direction: "silhouette" },
+  "bright":    { type: "natural_sunlight", direction: "front_lit" },
+  "airy":      { type: "natural_sunlight", direction: "front_lit" },
+  "neon":      { type: "neon_lights",      direction: "side_lit" },
+  "cyberpunk": { type: "neon_lights",      direction: "rim_light" },
+  "flash":     { type: "hard_direct_flash",direction: "front_lit" },
+};
+
+const COLOR_PALETTE_MAP = {
+  "warm":      "warm amber tones, golden yellows, dusty oranges — no cool blues",
+  "cozy":      "warm ambers, cream whites, dusty rose — no harsh or cool tones",
+  "cool":      "cool blues, steel grays, icy whites — no warm yellows or reds",
+  "moody":     "deep shadows, muted earth tones, desaturated — no bright colors",
+  "dramatic":  "high-contrast darks and lights, rich shadows — limited palette",
+  "vibrant":   "bold saturated colors — rich and punchy",
+  "pastel":    "soft pastels, muted pinks, lavender, mint — no harsh tones",
+  "dark":      "deep blacks, muted charcoals, low-key palette — minimal highlights",
+  "neon":      "electric blues, hot pinks, acid greens on dark backgrounds",
+  "cinematic": "teal and orange grade, slightly desaturated midtones",
+  "vintage":   "faded warm tones, aged yellows, muted reds — film-like",
+  "ethereal":  "soft whites, pale blues, shimmering highlights — dreamlike",
+  "cyberpunk": "neon purples, electric blues, hot pinks against dark grays",
+  "bright":    "clean whites, pure colors, high key — no dark shadows",
+  "airy":      "soft whites, pale pastels, bright and open — no dark tones",
+};
+
+const STYLE_TAG_MAP = {
+  "film":          ["film-aesthetic", "analog"],
+  "analog":        ["film-aesthetic", "analog"],
+  "cinematic":     ["cinematic", "film-aesthetic"],
+  "editorial":     ["editorial", "fashion"],
+  "fashion":       ["fashion", "editorial"],
+  "street":        ["street-photography", "documentary"],
+  "documentary":   ["documentary", "photojournalism"],
+  "portrait":      ["portrait", "intimate"],
+  "commercial":    ["commercial", "product"],
+  "product":       ["commercial", "product"],
+  "architectural": ["architecture", "brutalist"],
+  "brutalist":     ["brutalist", "architecture"],
+  "vintage":       ["vintage", "retro", "analog"],
+  "retro":         ["retro", "vintage"],
+  "cyberpunk":     ["cyberpunk", "sci-fi", "neon"],
+  "fantasy":       ["fantasy", "magical"],
+  "dreamy":        ["dreamy", "ethereal"],
+  "ethereal":      ["ethereal", "dreamy"],
+  "minimalist":    ["minimalist", "clean"],
+  "luxury":        ["luxury", "high-end", "editorial"],
+};
+
+const NEGATIVE_PROMPT_BASE = ["blurry", "plastic skin", "oversaturated", "noise", "watermark", "text artifacts"];
+
+const GENDER_PATTERNS = [
+  [/\bwoman\b|\bgirl\b|\blady\b|\bfemale\b/i, "woman"],
+  [/\bman\b|\bguy\b|\bmale\b|\bdude\b/i,      "man"],
+  [/\bboy\b/i,                                 "young man"],
+  [/\bperson\b|\bindividual\b|\bfigure\b/i,   "person"],
+  [/\bchild\b|\bkid\b/i,                       "child"],
+];
+
+const AGE_PATTERN = /(\d{1,2})[\s\-]?(?:year[s]?[- ]?old|yo\b|y\.o\.)/i;
+const AGE_DESCRIPTORS = {
+  "young": "mid 20s", "teenage": "late teens", "elderly": "late 60s",
+  "old": "late 60s", "toddler": "3 years old", "baby": "1 year old",
+  "child": "8 years old", "kid": "8 years old",
+};
+
+const HAIR_COLORS = ["blonde","blond","brunette","brown","black","red","auburn","silver","gray","grey","white","platinum","pink","blue","purple"];
+const HAIR_STYLES = ["curly","wavy","straight","braids","bun","ponytail","short","long","pixie","buzz cut","afro","curtain bangs","bangs","dreadlocks"];
+const CLOTHING_ITEMS = ["leather jacket","denim jacket","trench coat","bomber jacket","blazer","hoodie","sweater","shirt","dress","skirt","jeans","pants","suit","scarf","crop top","tank top","blouse","cardigan"];
+const POSE_MAP = {
+  "sitting": "seated, relaxed posture", "seated": "seated, relaxed posture",
+  "standing": "standing upright", "walking": "mid-stride, natural walk",
+  "running": "dynamic running pose", "leaning": "leaning casually against surface",
+  "lying": "reclining, horizontal",
+};
+const ANIMAL_SUBJECTS = ["dog","cat","horse","bird","wolf","fox","tiger","lion","bear","rabbit","dragonfly","butterfly","bee","moth","beetle","spider","ant","ladybug","grasshopper","mantis","firefly","wasp","fly","cricket"];
+const OBJECT_SUBJECTS = ["coffee","mug","cup","bottle","book","phone","laptop","car","motorcycle","flower","plant","watch","sneaker","shoe","bag","camera"];
+
+const LOCATION_PATTERNS = [
+  [/coffee shop|cafe|café|coffeehouse/i,  "coffee shop"],
+  [/beach|ocean|sea|shore|coastal/i,      "beach"],
+  [/forest|woods|woodland/i,              "forest"],
+  [/city street|urban street|alley/i,     "city street"],
+  [/rooftop/i,                            "brutalist rooftop"],
+  [/mountain|mountains|peak|alpine/i,     "mountain landscape"],
+  [/office|workspace|coworking/i,         "modern office"],
+  [/kitchen/i,                            "modern kitchen"],
+  [/bedroom|apartment/i,                  "modern apartment"],
+  [/studio/i,                             "photography studio"],
+  [/tokyo|shibuya|japan/i,                "tokyo street"],
+  [/paris|parisian|france/i,              "parisian street"],
+  [/new york|nyc|manhattan/i,             "new york city street"],
+  [/subway|metro|underground/i,           "subway station"],
+  [/library|bookstore/i,                  "library"],
+  [/warehouse|industrial/i,               "industrial warehouse"],
+  [/garden|park|botanical/i,              "botanical garden"],
+  [/desert|sand dunes/i,                  "desert landscape"],
+  [/cyberpunk|neon city/i,                "cyberpunk cityscape"],
+  [/space|cosmos|galaxy/i,                "outer space"],
+];
+
+const LENS_MAP = {
+  "portrait": "85mm", "editorial": "85mm", "fashion": "85mm",
+  "street": "35mm", "documentary": "35mm",
+  "landscape": "16mm", "wide": "16mm", "architectural": "16mm",
+  "product": "50mm", "commercial": "50mm",
+
+};
+const MACRO_PATTERN = /\b(macro|ultra macro|micro|close-?up photography)\b/i;
+
+const FRAMING_MAP = {
+  "close up": "close_up", "close-up": "close_up",
+  "extreme close": "extreme_close_up", "headshot": "close_up",
+  "full body": "full_body", "full-body": "full_body",
+  "wide shot": "wide_shot",
+};
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+function wb(word) { return new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`, 'i'); }
+
+function findFirst(map, text) {
+  for (const [k, v] of Object.entries(map)) {
+    if (wb(k).test(text)) return v;
+  }
+  return null;
+}
+
+function findPattern(patterns, text) {
+  for (const [pat, val] of patterns) {
+    if (pat.test(text)) return val;
+  }
+  return null;
+}
+
+// ── Converter ──────────────────────────────────────────────────────────────────
+
+function convertPrompt(text) {
+  // Subject type — persons checked first to avoid "coffee" in "coffee shop" winning
+  let subjectType = "object", subjectLabel = "subject";
+  for (const [pat, label] of GENDER_PATTERNS) {
+    if (pat.test(text)) { subjectType = "person"; subjectLabel = label; break; }
+  }
+  if (subjectType === "object") {
+    for (const a of ANIMAL_SUBJECTS) {
+      if (wb(a).test(text)) { subjectType = "animal"; subjectLabel = a; break; }
+    }
+  }
+  if (subjectType === "object") {
+    for (const o of OBJECT_SUBJECTS) {
+      if (wb(o).test(text)) { subjectType = "object"; subjectLabel = o; break; }
+    }
+  }
+
+  // Subject object
+  const subject = { type: subjectType };
+  if (subjectType === "person") {
+    let ageMatch = text.match(AGE_PATTERN);
+    let age = ageMatch ? `${ageMatch[1]} years old` : null;
+    if (!age) for (const [k, v] of Object.entries(AGE_DESCRIPTORS)) {
+      if (new RegExp(k, 'i').test(text)) { age = v; break; }
+    }
+    subject.description = age ? `${age} ${subjectLabel}` : subjectLabel;
+
+    // Hair
+    const hair = {};
+    for (const c of HAIR_COLORS) { if (wb(c).test(text)) { hair.color = c; break; } }
+    for (const s of HAIR_STYLES)  { if (wb(s).test(text)) { hair.style = s; break; } }
+    if (Object.keys(hair).length) subject.hair = hair;
+
+    // Clothing
+    const clothing = CLOTHING_ITEMS.filter(i => wb(i).test(text)).map(i => ({ item: i }));
+    if (clothing.length) subject.clothing = clothing;
+
+    // Pose
+    for (const [k, v] of Object.entries(POSE_MAP)) {
+      if (wb(k).test(text)) { subject.pose = v; break; }
+    }
+  } else {
+    subject.description = subjectLabel;
+  }
+
+  const location    = findPattern(LOCATION_PATTERNS, text);
+  const time        = findFirst(TIME_MAP, text);
+  const weather     = findFirst(WEATHER_MAP, text);
+  const lighting    = findFirst(MOOD_LIGHTING_MAP, text) || { type: "natural_sunlight", direction: "front_lit" };
+  const colorPalette= findFirst(COLOR_PALETTE_MAP, text) || "neutral tones, slightly muted — avoid oversaturation";
+
+  const tags = [...new Set(
+    Object.entries(STYLE_TAG_MAP)
+      .filter(([k]) => wb(k).test(text))
+      .flatMap(([,v]) => v)
+  )].slice(0, 4);
+
+  const isMacro = MACRO_PATTERN.test(text);
+  const lens = findFirst(LENS_MAP, text) || (isMacro && subjectType === "animal" ? "180mm macro" : isMacro ? "100mm macro" : subjectType === "person" ? "85mm" : "50mm");
+
+  let framing = isMacro ? "extreme_close_up" : "medium_shot";
+  for (const [k, v] of Object.entries(FRAMING_MAP)) {
+    if (new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'i').test(text)) { framing = v; break; }
+  }
+
+  const aspectRatio =
+    /vertical|reel|story|tiktok|shorts/i.test(text) ? "9:16" :
+    /wide|cinematic|landscape|panoramic/i.test(text) ? "16:9" :
+    /square|instagram/i.test(text) ? "1:1" : "4:5";
+
+  const result = {
+    user_intent: text.trim(),
+    meta: { aspect_ratio: aspectRatio, quality: "ultra_photorealistic", seed: 42 },
+    subject: [subject],
+    scene: { location: location || "neutral background", lighting },
+    technical: { lens, aperture: isMacro ? "f/8" : subjectType === "person" ? "f/1.8" : "f/5.6" },
+    composition: { framing, angle: "eye_level", focus_point: subjectType === "person" ? "face" : "product" },
+    colorRestriction: colorPalette,
+    advanced: { negative_prompt: NEGATIVE_PROMPT_BASE },
+  };
+
+  if (time) result.scene.time = time;
+  if (weather) result.scene.weather = weather;
+  if (tags.length) result.tags = tags;
+
+  return result;
+}
+
+// ── Syntax highlight ───────────────────────────────────────────────────────────
+
+function highlight(jsonStr) {
+  return jsonStr
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
+      if (/^"/.test(match)) {
+        if (/:$/.test(match)) return `<span class="tok-key">${match}</span>`;
+        return `<span class="tok-str">${match}</span>`;
+      }
+      if (/true|false/.test(match)) return `<span class="tok-bool">${match}</span>`;
+      if (/null/.test(match))       return `<span class="tok-null">${match}</span>`;
+      return `<span class="tok-num">${match}</span>`;
+    })
+    .replace(/[{}[\],]/g, m => `<span class="tok-punct">${m}</span>`);
+}
+
+// ── UI ─────────────────────────────────────────────────────────────────────────
+
+function generate() {
+  const text = document.getElementById('input').value.trim();
+  if (!text) return;
+  const result = convertPrompt(text);
+  const jsonStr = JSON.stringify(result, null, 2);
+  const pre = document.getElementById('output');
+  pre.innerHTML = highlight(jsonStr);
+  pre.classList.add('has-content');
+  document.getElementById('copyBtn').textContent = 'Copy';
+  document.getElementById('copyBtn').classList.remove('copied');
+}
+
+function copyOutput() {
+  const pre = document.getElementById('output');
+  const text = pre.innerText;
+  if (!text || text.includes('Output will appear')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'Copied ✓';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function loadExample(el) {
+  document.getElementById('input').value = el.textContent.trim();
+  generate();
+}
+
+// Keyboard shortcut: Cmd/Ctrl + Enter to generate
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') generate();
+});
+</script>
+</body>
+</html>
