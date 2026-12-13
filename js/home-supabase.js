@@ -25,17 +25,15 @@ try {
   throw err;
 }
 
+// The single sign-in is account.html (Supabase Auth); it returns here after
+// sign-in (?next=./). No second embedded login form on the home page.
+const LOGIN_URL = 'account.html?next=./';
+
 function signedOutView() {
   return `<div class="card" id="dba-signin-card">
-    <h2>Войдите, чтобы увидеть каталоги</h2>
-    <p class="mut">Каталоги упражнений и продуктов доступны после входа в аккаунт.</p>
-    <form id="dba-signin-form" class="row">
-      <input id="dba-signin-email" type="email" placeholder="E-mail" autocomplete="email" required>
-      <input id="dba-signin-password" type="password" placeholder="Пароль" autocomplete="current-password" required>
-      <button class="pri" id="dba-signin-btn" type="submit">Войти</button>
-    </form>
-    <p class="mut" id="dba-signin-msg"></p>
-    <p class="mut">Нет аккаунта? <a href="account.html">Регистрация</a></p>
+    <p>Каталоги упражнений и продуктов открываются после входа в аккаунт DBA — тот же вход открывает и приложение.</p>
+    <p><a class="btnlink" id="dba-signin-link" href="${LOGIN_URL}">Войти</a></p>
+    <p class="mut">Нет аккаунта? <a href="${LOGIN_URL}">Регистрация</a></p>
   </div>`;
 }
 
@@ -46,10 +44,10 @@ async function render() {
   if (seq !== renderSeq) return;
 
   if (!session) {
-    setAuthState('signed-out', '<a href="account.html" id="dba-auth-link">Войти / регистрация</a>');
+    setAuthState('signed-out', `<a href="${LOGIN_URL}" id="dba-auth-link">Войти / регистрация</a>`);
     section.dataset.state = 'signed-out';
     $('dba-catalogue-body').innerHTML = signedOutView();
-    $('dba-signin-form').addEventListener('submit', onSignIn);
+    win().dbaSetSessionUser?.(null);
     return;
   }
 
@@ -57,6 +55,8 @@ async function render() {
   if (seq !== renderSeq) return;
   isTrainer = profile?.account_role === 'trainer';
   const name = profile?.full_name || session.user.email;
+  // Same session opens the app (prototype areas by account role).
+  win().dbaSetSessionUser?.({ id: session.user.id, role: profile?.account_role, name });
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
     + ' <button id="dba-signout-btn" type="button">Выйти</button>');
@@ -354,19 +354,6 @@ function onCatalogueInput(e) {
   }
 }
 
-async function onSignIn(e) {
-  e.preventDefault();
-  const btn = $('dba-signin-btn');
-  btn.disabled = true;
-  try {
-    await dba.auth.signIn({ email: $('dba-signin-email').value.trim(), password: $('dba-signin-password').value });
-    await render();
-  } catch (err) {
-    $('dba-signin-msg').textContent = 'Ошибка входа: ' + (err?.message || err);
-    btn.disabled = false;
-  }
-}
-
 $('dba-catalogue-body').addEventListener('click', onCatalogueClick);
 $('dba-catalogue-body').addEventListener('input', onCatalogueInput);
 $('dba-catalogue-body').addEventListener('change', (e) => { if (/** @type {HTMLElement} */ (e.target).matches?.('[data-fav-muscle]')) onCatalogueInput(e); });
@@ -375,6 +362,9 @@ $('dba-catalogue-body').addEventListener('submit', (e) => {
   if (id === 'dba-build-form') onBuild(e);
   else if (id === 'dba-own-form') onOwnSave(e);
 });
+
+// «Выйти» in the app menu signs out of Supabase (one session for app + catalogues).
+win().dbaSignOut = () => dba.auth.signOut().catch(() => {}).finally(render);
 
 // Re-render when the session changes (also in other tabs). Defer work out of
 // the auth callback, as recommended by supabase-js.

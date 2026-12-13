@@ -45,6 +45,7 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-ac-error{color:#a33}
 @media(pointer:coarse){.dba-ac-opt{min-height:52px}.dba-ac-badge{width:36px;height:36px}}
 @media(max-width:600px){main{padding:10px}h1{font-size:21px}.hero h1{font-size:24px}}
+.btnlink{display:inline-block;background:#b7e33c;border:1px solid #9fc92e;border-radius:10px;padding:8px 14px;font-weight:700;color:#172012;text-decoration:none}
 #dba-auth{display:flex;gap:8px;align-items:center;font-size:13px}#dba-auth button{padding:5px 10px;font-size:13px}
 #dba-catalogue{max-width:980px;margin:auto;padding:0 14px 24px;border-top:1px solid #e2e6dc}
 .dba-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:16px}
@@ -121,10 +122,8 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 <section id="dba-catalogue" data-state="loading"><h1>Каталоги DBA <span class="mut">(Supabase)</span></h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
 const KEY='dba-test-v3';
-const ACCOUNTS={
- club:{login:'club',pass:'club123',role:'club',name:'GEE GYM'},
- trainer:{login:'trainer',pass:'trainer123',role:'trainer',name:'тренер Данил'},
- client:{login:'client',pass:'client123',role:'client',name:'Клиент Алексей'}};
+// Единственный вход — Supabase (account.html): он открывает и приложение, и каталоги.
+const LOGIN_URL='account.html?next=./';
 const LIBRARY=[
  {id:'lib1',title:'Готовая · Ноги и спина',exercises:[['Приседания','4×10 · 60 кг'],['Тяга верхнего блока','4×12 · 50 кг'],['Жим ногами','3×12 · 120 кг']]},
  {id:'lib2',title:'Готовая · Грудь и руки',exercises:[['Жим лёжа','4×10 · 70 кг'],['Тяга гантели','3×12 · 24 кг'],['Трицепс на блоке','3×15 · 30 кг']]},
@@ -174,25 +173,24 @@ function go(v){view=v;render()}
 function goTrainer(pg){trainerPage=pg;view='app';if(pg==='workouts'||pg==='packages'){workoutMode='list';editWorkoutId=null;workoutDraft=null;packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null}render()}
 function nav(){$('nav').innerHTML=user
  ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?[['profile','Мой профиль'],['clients','Мои подопечные'],['workouts','Мои тренировки'],['packages','Мои пакеты']].map(([k,n])=>`<button class="${view==='app'&&trainerPage===k?'on':''}" onclick="goTrainer('${k}')">${n}</button>`).join(''):''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
- :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="go('login')">Войти</button>`}
+ :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="goLogin()">Войти</button>`}
 function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
  <p>DBA — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
- <div class="row"><button class="pri" onclick="go('login')">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
+ <div class="row"><button class="pri" onclick="goLogin()">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
  <div class="grid">
  <div class="card"><h2>🏋️ Тренерам</h2><p>Заполните свой профиль, создавайте свои тренировки и пакеты из них, приглашайте клиентов, смотрите их анкету и статистику и присоединяйте им готовый пакет или кастомную тренировку. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
  <div class="card"><h2>💪 Клиентам</h2><p>Ваши тренировки, пакет занятий и план КБЖУ — в одном месте. Отмечайте факт выполнения, отвечайте на короткую анкету после тренировки и следите за прогрессом по неделям.</p></div>
- <div class="card"><h2>🏢 Клубам</h2><p>Карточка клуба с локацией и контактами, приглашение тренеров с их подтверждением, витрина тренеров и предложений. Клиенты находят клуб по названию, городу, району, региону и стране.</p></div></div>
- ${loginCard()}`}
-function loginCard(){return `<div class="card"><h2>Вход по логину и паролю</h2>
- <div class="row"><label>Логин<input id="liLogin" placeholder="trainer" autocomplete="username"></label>
- <label>Пароль<input id="liPass" type="password" placeholder="••••••••" autocomplete="current-password"></label></div>
- <button class="pri" onclick="login()">Войти</button>
- <p class="mut">Тестовые аккаунты: клуб <code>club / club123</code> · тренер <code>trainer / trainer123</code> · клиент <code>client / client123</code></p></div>`}
-function login(){const l=$('liLogin').value.trim().toLowerCase(),p=$('liPass').value;
- const a=Object.values(ACCOUNTS).find(a=>a.login===l&&a.pass===p);
- if(!a)return toast('Неверный логин или пароль');
- user=a;view='app';trainerPage='profile';render();toast('Добро пожаловать, '+a.name)}
-function logout(){user=null;view='home';render()}
+ <div class="card"><h2>🏢 Клубам</h2><p>Карточка клуба с локацией и контактами, приглашение тренеров с их подтверждением, витрина тренеров и предложений. Клиенты находят клуб по названию, городу, району, региону и стране.</p></div></div>`}
+// Единый вход: страница аккаунта Supabase, после входа — назад в приложение.
+function goLogin(){location.href=LOGIN_URL}
+// Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
+// из профиля аккаунта; null — сессии нет (выход).
+function dbaSetSessionUser(p){
+ if(!p){if(user){user=null;view='home';render()}return}
+ const role=['club','trainer','client'].includes(p.role)?p.role:'client';
+ if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name){user.name=p.name;nav()}return}
+ user={id:p.id,role,name:p.name};if(view!=='app'){view='app';trainerPage='profile'}render()}
+function logout(){user=null;view='home';render();window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:10px">Тренеры клуба</h3>
@@ -327,7 +325,7 @@ function pickFavouriteExercise(ex){if(!workoutDraft)return false;
  return pickCatalogExercise(i,ex,{noFocus:true})}
 // Trainer's constructor workouts, used to rank favourites by real use.
 function dbaLocalWorkouts(){return S.trainerWorkouts}
-Object.assign(window,{workoutHasExercise,pickCatalogExercise,pickFavouriteExercise,dbaLocalWorkouts});
+Object.assign(window,{workoutHasExercise,pickCatalogExercise,pickFavouriteExercise,dbaLocalWorkouts,dbaSetSessionUser});
 function addExerciseBlock(){workoutDraft.exercises.push(blankExercise());render()}
 function removeExerciseBlock(i){workoutDraft.exercises.splice(i,1);
  if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render()}
@@ -550,8 +548,7 @@ function finish(id){const w=S.workouts.find(x=>x.id===id);
 function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
 function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
 function render(){nav();
- $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():view==='login'?`<h1>Вход в DBA</h1>${loginCard()}`
- :user?{club,trainer,client}[user.role]():home()}
+ $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():user?{club,trainer,client}[user.role]():home()}
 render();
 </script>
 <script src="supabase-config.js"></script>

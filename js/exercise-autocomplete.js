@@ -114,14 +114,8 @@ function choose(i) {
 
 function onBoxClick(e) {
   const t = /** @type {HTMLElement} */ (e.target);
-  if (t.closest('[data-ac-signin]')) {
-    e.preventDefault();
-    close();
-    const form = document.getElementById('dba-signin-email') || document.getElementById('dba-catalogue');
-    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (form instanceof HTMLInputElement) form.focus({ preventScroll: true });
-    return;
-  }
+  // The link goes to the single sign-in page (account.html), nothing else to do.
+  if (t.closest('[data-ac-signin]')) return;
   const opt = /** @type {HTMLElement | null} */ (t.closest('.dba-ac-opt'));
   if (opt) choose(Number(opt.dataset.index));
 }
