@@ -65,9 +65,10 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M05 — Workout programs & templates
 - **Purpose:** Exercise catalogue, trainer's reusable workouts ("constructor" blocks), multi-week programs.
-- **Key entities:** `exercises` (global + custom), `workout_templates`, `workout_template_exercises`, `workout_plans`; RPC `create_session_from_template`.
+- **Key entities:** `exercises` (global + custom), `workout_templates`, `workout_template_exercises`, `workout_plans`, `favorite_exercises`; RPC `create_session_from_template`.
 - **Dependencies:** M04.
 - **Status:** Schema+API (`js/supabase/workouts.js`); Prototype UI (workout constructor).
+- **«Избранные упражнения» (2026-12-13):** the former «Черновик упражнений» is the trainer's list of favourite exercises (owner decision). Table `favorite_exercises` (owner-only RLS, trainers only; draft items migrated in), RPCs `set_favorite_exercise` (★ on catalogue cards), `list_favorite_exercises` (with `use_count` = placements in the trainer's saved workouts; UI adds constructor workouts and sorts most used first), `build_workout_from_exercises` (build from ticked favourites; favourites unchanged). Panel and the constructor both show favourites with quick name search and a muscle-group filter; the constructor shows them first.
 - **Acceptance criteria:**
   - Templates are private to the trainer who owns them.
   - A template can be assigned only to an active client; assignment creates a planned session with exercises and target sets.

@@ -47,18 +47,18 @@ test('exerciseCard shows the original English name and source when present', () 
   assert.doesNotMatch(exerciseCard({ id: 'e4', name: 'Arc Trainer', name_en: 'Arc Trainer' }), /lang="en"/);
 });
 
-test('exerciseCard shows the «+» button only when addable, with Russian label', async () => {
-  const { addButton } = await import('../js/supabase/catalogue-cards.js');
+test('exerciseCard shows the ★ (favourites) button only when favable, with Russian label', async () => {
+  const { favStarButton } = await import('../js/supabase/catalogue-cards.js');
   const ex = { id: 'e9', name: 'Тяга <Пендлея>' };
-  assert.doesNotMatch(exerciseCard(ex), /dba-add/);
-  assert.doesNotMatch(exerciseCard(ex, /** @type {any} */ (3)), /dba-add/); // Array.map index is not an option bag
-  const plus = exerciseCard(ex, { addable: true });
-  assert.match(plus, /class="dba-card dba-card--add"/);
-  assert.match(plus, /<button type="button" class="dba-add" data-add-exercise="e9"/);
-  assert.match(plus, /aria-pressed="false" aria-label="Добавить в тренировку: Тяга &lt;Пендлея&gt;" title="Добавить в тренировку"/);
-  assert.match(plus, /<path d="M12 5v14M5 12h14"\/>/);
-  const added = addButton(ex, true);
-  assert.match(added, /aria-pressed="true" aria-label="Добавлено в тренировку: Тяга &lt;Пендлея&gt;"/);
-  assert.match(added, /<path d="M5 12.5l4.5 4.5L19 7.5"\/>/);
-  assert.doesNotMatch(foodCard({ id: 'f', name: 'X', calories_per_100g: 1, protein_per_100g: 1, fat_per_100g: 1, carbs_per_100g: 1 }), /dba-add/);
+  assert.doesNotMatch(exerciseCard(ex), /dba-fav/);
+  assert.doesNotMatch(exerciseCard(ex, /** @type {any} */ (3)), /dba-fav/); // Array.map index is not an option bag
+  const star = exerciseCard(ex, { favable: true });
+  assert.match(star, /class="dba-card dba-card--fav"/);
+  assert.match(star, /<button type="button" class="dba-fav" data-fav-exercise="e9"/);
+  assert.match(star, /aria-pressed="false" aria-label="Добавить в избранное: Тяга &lt;Пендлея&gt;" title="Добавить в избранное"/);
+  const on = exerciseCard(ex, { favable: true, favorite: true });
+  assert.match(on, /aria-pressed="true" aria-label="Убрать из избранного: Тяга &lt;Пендлея&gt;" title="Убрать из избранного"/);
+  assert.equal(favStarButton(ex, true), on.match(/<button[^]*<\/button>/)?.[0]);
+  assert.doesNotMatch(star, /dba-add|Добавить в тренировку/);
+  assert.doesNotMatch(foodCard({ id: 'f', name: 'X', calories_per_100g: 1, protein_per_100g: 1, fat_per_100g: 1, carbs_per_100g: 1 }), /dba-fav/);
 });
