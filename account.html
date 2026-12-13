@@ -12,7 +12,7 @@ button.pri{background:#b7e33c;border-color:#9fc92e;font-weight:700}.grid{display
 #status{padding:8px 12px;border-radius:10px;background:#eef6d8}#status.err{background:#fde8e4}[hidden]{display:none!important}
 table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #edf0e8}
 </style></head><body>
-<header><div class="bar"><div class="logo">DBA <span>· аккаунт</span></div><a href="./">← к тестовому приложению</a></div></header>
+<header><div class="bar"><div class="logo">DBA <span>· аккаунт</span></div><a href="./">← в приложение</a></div></header>
 <main>
   <p id="status" data-state="loading">Подключение к Supabase…</p>
 
@@ -57,6 +57,10 @@ table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const roles = { client: 'клиент', trainer: 'тренер', club: 'клуб' };
+// ?next=./ — after signing in here, return to the app (the single DBA sign-in).
+const next = new URLSearchParams(location.search).get('next');
+const nextUrl = next === './' || next === 'index.html' ? next : null;
+function goNext() { if (nextUrl) location.replace(nextUrl); }
 function setStatus(text, state) { const s = $('status'); s.textContent = text; s.dataset.state = state; s.classList.toggle('err', state === 'error'); }
 
 let dba;
@@ -85,7 +89,7 @@ async function render() {
 
 $('signin-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  try { await dba.auth.signIn({ email: $('signin-email').value.trim(), password: $('signin-password').value }); await render(); }
+  try { await dba.auth.signIn({ email: $('signin-email').value.trim(), password: $('signin-password').value }); if (nextUrl) return goNext(); await render(); }
   catch (err) { setStatus('Ошибка входа: ' + err.message, 'error'); }
 });
 $('signup-form').addEventListener('submit', async (e) => {
@@ -96,7 +100,7 @@ $('signup-form').addEventListener('submit', async (e) => {
       fullName: $('signup-name').value.trim(), accountRole: $('signup-role').value,
       redirectTo: location.href.split('#')[0],
     });
-    if (res.session) await render();
+    if (res.session) { if (nextUrl) return goNext(); await render(); }
     else setStatus('Почти готово: подтвердите e-mail по ссылке из письма, затем войдите.', 'confirm-email');
   } catch (err) { setStatus('Ошибка регистрации: ' + err.message, 'error'); }
 });

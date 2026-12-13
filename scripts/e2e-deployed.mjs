@@ -3,8 +3,9 @@
 //   account.html sign-in, profile and catalogue counts;
 //   the home page (index.html) recognising that same session (shared sign-in),
 //   rendering the exercise/food catalogue cards from the database;
-//   sign-out from the home page (also signs out account.html), sign-in from the
-//   home page form (also signs in account.html); then deletes the user.
+//   sign-out from the home page (also signs out account.html); the single
+//   sign-in (home «Войти» -> account.html -> back home with catalogue AND app
+//   open); no prototype login / test credentials on the page; then deletes the user.
 //
 // Env: DEPLOYED_URL, SUPABASE_URL, SUPABASE_ADMIN_KEY (masked, CI only).
 import { chromium } from 'playwright';
@@ -95,6 +96,14 @@ try {
   await homeReady();
   check('home page recognises the account.html session', (await page.getAttribute('#dba-catalogue', 'data-state')) === 'ready'
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
+  const noPrototypeLogin = async () => {
+    const html = await page.content();             // full HTML incl. inline script source
+    const text = await page.innerText('body');
+    return !/club123|trainer123|client123|Тестовые аккаунты/.test(html) && !/Вход по логину и паролю|Демо-вход/.test(text)
+      && (await page.locator('#liLogin, #liPass, #demo-login, #dba-signin-form').count()) === 0;
+  };
+  check('home: no prototype login / test credentials in the page (signed in)', await noPrototypeLogin());
+  check('home: the same session opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
   const authText = (await page.textContent('#dba-auth')) || '';
   check('home header shows name and email', authText.includes(name) && authText.includes(email));
   let c = await countCards();
@@ -257,20 +266,40 @@ try {
   await page.click('#dba-signout-btn');
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   c = await countCards();
-  check('sign-out from home: sign-in prompt, no cards', c.ex + c.food === 0 && (await page.isVisible('#dba-signin-form')));
+  check('sign-out from home: link to the single sign-in, no second form, no cards', c.ex + c.food === 0
+    && (await page.getAttribute('#dba-signin-link', 'href')) === 'account.html?next=./' && (await page.locator('#dba-catalogue form, #dba-catalogue input[type="password"]').count()) === 0);
   check('home header shows sign-in link', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
+  check('sign-out from home also leaves the app', (await page.locator('#nav button', { hasText: 'О приложении' }).count()) === 1);
+  check('home: no prototype login / test credentials in the page (signed out)', await noPrototypeLogin());
+  const loginTargets = [await page.getAttribute('#dba-auth-link', 'href'), await page.getAttribute('#dba-signin-link', 'href')];
+  for (const sel of ['#nav button.pri:text-is("Войти")', '.hero button.pri:text-is("Войти в приложение")']) {
+    await page.click(sel);
+    await page.waitForURL(/account\.html/, { timeout: 15000 });
+    loginTargets.push(page.url().slice(page.url().lastIndexOf('/') + 1));
+    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
+  }
+  check('header, hero and catalogue «Войти» all lead to the single Supabase sign-in', loginTargets.every((t) => t === 'account.html?next=./'), loginTargets.join(' | '));
   await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#status[data-state="signed-out"], #status[data-state="signed-in"], #status[data-state="error"]', { timeout: 30000 });
   check('sign-out from home also signs out account.html', (await page.getAttribute('#status', 'data-state')) === 'signed-out');
 
-  await page.goto(home, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
-  await page.fill('#dba-signin-email', email);
-  await page.fill('#dba-signin-password', password);
-  await page.click('#dba-signin-btn');
-  await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 30000 });
+  // The single sign-in: home «Войти» -> account.html -> back to the home page.
+  const signInFromHome = async () => {
+    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
+    await page.click('#nav button.pri:text-is("Войти")');
+    await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 30000 });
+    await page.fill('#signin-email', email);
+    await page.fill('#signin-password', password);
+    await page.click('#signin-btn');
+    await page.waitForURL((u) => !u.pathname.endsWith('account.html'), { timeout: 30000 });
+    await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 30000 });
+  };
+  await signInFromHome();
   c = await countCards();
-  check(`sign-in from home page form -> cards ${PAGE} / 14`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
+  check(`single sign-in returns home with catalogue cards ${PAGE} / 14 (no second login)`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
+  check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
   await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#status[data-state="signed-in"], #status[data-state="signed-out"], #status[data-state="error"]', { timeout: 30000 });
   check('home sign-in also signs in account.html', (await page.getAttribute('#status', 'data-state')) === 'signed-in');
@@ -278,11 +307,8 @@ try {
   await page.click('#signout-btn');
   await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 15000 });
   check('sign-out from account.html', true);
-  // --- Prototype trainer area: sticky menu only (duplicate tiles removed) --
-  await page.goto(home, { waitUntil: 'domcontentloaded' });
-  await page.fill('#liLogin', 'trainer');
-  await page.fill('#liPass', 'trainer123');
-  await page.click('#app button:text-is("Войти")');
+  // --- Trainer area (opened by the Supabase trainer account): sticky menu ---
+  await signInFromHome();
   const SECTIONS = [['Мой профиль', 'Мой профиль'], ['Мои подопечные', 'Мои подопечные'], ['Мои тренировки', 'Мои тренировки'], ['Мои пакеты', 'Мои пакеты']];
   await page.waitForSelector('#nav button:has-text("Мой профиль")', { timeout: 15000 });
   const appButtons = (await page.locator('#app button').allTextContents()).map((t) => t.trim());
@@ -297,21 +323,15 @@ try {
   }
   {
   // --- Exercise-name autocomplete in the workout constructor -------------
-  // Supabase is signed out here (account.html sign-out above): hint, no errors.
   await page.locator('#nav button', { hasText: 'Мои тренировки' }).click();
   await page.locator('.createPlaque').click();
   const acInput = (i) => page.locator('[data-exercise-autocomplete]').nth(i);
   const acType = async (i, text) => { await acInput(i).click(); await acInput(i).fill(''); await page.keyboard.type(text, { delay: 40 }); };
   const acState = () => page.waitForSelector('.dba-ac[data-state="results"], .dba-ac[data-state="empty"], .dba-ac[data-state="error"], .dba-ac[data-state="signin"]', { timeout: 20000 }).then((h) => h.getAttribute('data-state'));
   await acType(0, 'присед');
-  check('autocomplete signed out: sign-in hint', (await acState()) === 'signin' && /после входа/.test(await page.textContent('.dba-ac')));
+  await acState();
   await page.keyboard.press('Escape');
   check('autocomplete: Esc closes the dropdown', (await page.locator('.dba-ac').count()) === 0);
-  await page.fill('#dba-signin-email', email);
-  await page.fill('#dba-signin-password', password);
-  await page.click('#dba-signin-btn');
-  await page.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
-  check('constructor kept after signing in on the same page', (await page.locator('[data-exercise-autocomplete]').count()) === 1);
   await page.waitForSelector('[data-fav-picker][data-state="ready"], [data-fav-picker][data-state="unavailable"], [data-fav-picker][data-state="error"]', { timeout: 20000 });
   const favState = await page.getAttribute('[data-fav-picker]', 'data-state');
   check('constructor shows «Избранные упражнения» first', favState === (truth.fav ? 'ready' : 'unavailable'), favState);
@@ -379,11 +399,13 @@ try {
   await page.waitForTimeout(400);
   const listText = (await page.textContent('#app')) || '';
   check('saved workout lists the picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName) && (!truth.own || listText.includes(ownName)));
-  await page.click('#dba-signout-btn').catch(() => {});
   }
 
+  // «Выйти» in the app menu signs out of the single Supabase session too.
   await page.click('#nav button:has-text("Выйти")');
   await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
+  await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
+  check('app «Выйти» signs out of Supabase (catalogue locked again)', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
 
   // Before the catalogue/draft migrations are deployed, the search retry and the
   // draft lookup log a 400 in the browser; after them, no errors at all.

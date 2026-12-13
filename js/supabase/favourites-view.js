@@ -187,7 +187,7 @@ export function favPickerHtml(p) {
   const note = (/** @type {string} */ t) => `${head}<p class="mut" data-fav-state="${p.state}">${t}</p>`;
   switch (p.state) {
     case 'loading': return note('Загрузка…');
-    case 'signin': return note('Войдите аккаунтом тренера (форма «Каталоги DBA» ниже), чтобы видеть свои избранные упражнения.');
+    case 'signin': return note('Войдите аккаунтом тренера (кнопка «Войти» вверху страницы), чтобы видеть свои избранные упражнения.');
     case 'trainer-only': return note('Избранные упражнения есть только у аккаунта тренера.');
     case 'unavailable': return note('Избранные упражнения появятся после обновления сервера.');
     case 'error': return note(`Не удалось загрузить избранное: ${esc(p.error || '')}`);
