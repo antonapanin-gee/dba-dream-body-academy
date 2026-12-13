@@ -97,10 +97,10 @@ try {
   check('home page recognises the account.html session', (await page.getAttribute('#dba-catalogue', 'data-state')) === 'ready'
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
   const noPrototypeLogin = async () => {
+    // Only the Supabase sign-in on account.html: no login form or password field here.
     const html = await page.content();             // full HTML incl. inline script source
-    const text = await page.innerText('body');
-    return !/club123|trainer123|client123|Тестовые аккаунты/.test(html) && !/Вход по логину и паролю|Демо-вход/.test(text)
-      && (await page.locator('#liLogin, #liPass, #demo-login, #dba-signin-form').count()) === 0;
+    return !/Тестовые аккаунты|Вход по логину и паролю/.test(html)
+      && (await page.locator('input[type="password"], #dba-signin-form').count()) === 0;
   };
   check('home: no prototype login / test credentials in the page (signed in)', await noPrototypeLogin());
   check('home: the same session opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);

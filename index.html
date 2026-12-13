@@ -123,13 +123,7 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 <script>
 const KEY='dba-test-v3';
 // Единственный вход — Supabase (account.html): он открывает и приложение, и каталоги.
-// Прототипный вход по логину/паролю — только демо-режим для локальной разработки
-// (localhost + ?demo=1); демо-аккаунты грузятся из js/demo-accounts.js и на
-// продакшене не загружаются и не показываются.
 const LOGIN_URL='account.html?next=./';
-const DEMO_LOGIN=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
-let ACCOUNTS={};
-if(DEMO_LOGIN)import('./js/demo-accounts.js').then(m=>{ACCOUNTS=m.DEMO_ACCOUNTS;render()}).catch(()=>{});
 const LIBRARY=[
  {id:'lib1',title:'Готовая · Ноги и спина',exercises:[['Приседания','4×10 · 60 кг'],['Тяга верхнего блока','4×12 · 50 кг'],['Жим ногами','3×12 · 120 кг']]},
  {id:'lib2',title:'Готовая · Грудь и руки',exercises:[['Жим лёжа','4×10 · 70 кг'],['Тяга гантели','3×12 · 24 кг'],['Трицепс на блоке','3×15 · 30 кг']]},
@@ -186,28 +180,17 @@ function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
  <div class="grid">
  <div class="card"><h2>🏋️ Тренерам</h2><p>Заполните свой профиль, создавайте свои тренировки и пакеты из них, приглашайте клиентов, смотрите их анкету и статистику и присоединяйте им готовый пакет или кастомную тренировку. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
  <div class="card"><h2>💪 Клиентам</h2><p>Ваши тренировки, пакет занятий и план КБЖУ — в одном месте. Отмечайте факт выполнения, отвечайте на короткую анкету после тренировки и следите за прогрессом по неделям.</p></div>
- <div class="card"><h2>🏢 Клубам</h2><p>Карточка клуба с локацией и контактами, приглашение тренеров с их подтверждением, витрина тренеров и предложений. Клиенты находят клуб по названию, городу, району, региону и стране.</p></div></div>
- ${DEMO_LOGIN?loginCard():''}`}
+ <div class="card"><h2>🏢 Клубам</h2><p>Карточка клуба с локацией и контактами, приглашение тренеров с их подтверждением, витрина тренеров и предложений. Клиенты находят клуб по названию, городу, району, региону и стране.</p></div></div>`}
 // Единый вход: страница аккаунта Supabase, после входа — назад в приложение.
 function goLogin(){location.href=LOGIN_URL}
-// Демо-вход (только DEMO_LOGIN, см. выше); на продакшене не рендерится.
-function loginCard(){if(!DEMO_LOGIN)return '';return `<div class="card" id="demo-login"><h2>Демо-вход (локальная разработка)</h2>
- <div class="row"><label>Логин<input id="liLogin" placeholder="trainer" autocomplete="username"></label>
- <label>Пароль<input id="liPass" type="password" placeholder="••••••••" autocomplete="current-password"></label></div>
- <button class="pri" onclick="login()">Войти</button>
- <p class="mut">Демо-аккаунты: ${Object.values(ACCOUNTS).map(a=>`<code>${esc(a.login)} / ${esc(a.pass)}</code>`).join(' · ')}</p></div>`}
-function login(){if(!DEMO_LOGIN)return goLogin();const l=$('liLogin').value.trim().toLowerCase(),p=$('liPass').value;
- const a=Object.values(ACCOUNTS).find(a=>a.login===l&&a.pass===p);
- if(!a)return toast('Неверный логин или пароль');
- user={...a,demo:true};view='app';trainerPage='profile';render();toast('Добро пожаловать, '+a.name)}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
-// из профиля аккаунта; null — сессии нет (выход). Демо-вход имеет приоритет.
-function dbaSetSessionUser(p){if(user&&user.demo)return;
+// из профиля аккаунта; null — сессии нет (выход).
+function dbaSetSessionUser(p){
  if(!p){if(user){user=null;view='home';render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name){user.name=p.name;nav()}return}
  user={id:p.id,role,name:p.name};if(view!=='app'){view='app';trainerPage='profile'}render()}
-function logout(){const demo=user&&user.demo;user=null;view='home';render();if(!demo)window.dbaSignOut?.()}
+function logout(){user=null;view='home';render();window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:10px">Тренеры клуба</h3>
@@ -565,8 +548,7 @@ function finish(id){const w=S.workouts.find(x=>x.id===id);
 function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
 function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
 function render(){nav();
- $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():view==='login'&&DEMO_LOGIN?`<h1>Вход в DBA</h1>${loginCard()}`
- :user?{club,trainer,client}[user.role]():home()}
+ $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():user?{club,trainer,client}[user.role]():home()}
 render();
 </script>
 <script src="supabase-config.js"></script>
