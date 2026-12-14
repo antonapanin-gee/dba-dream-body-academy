@@ -86,3 +86,8 @@ enabled = false
 [edge_runtime]
 enabled = true
 policy = "per_worker"
+
+[functions.accept-invite]
+# The invitation token is the credential for first-time acceptance. The
+# function validates an optional user JWT itself before creating a link.
+verify_jwt = false

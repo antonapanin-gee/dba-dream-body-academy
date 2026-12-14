@@ -151,7 +151,7 @@ trainerWorkouts:[
 packageTemplates:[{id:'pt1',name:'Пакет две недели · тренировка ног',workoutIds:['tw1','tw1','tw3']}],
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
-let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null;
+let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
 // Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
@@ -188,8 +188,8 @@ function goLogin(){location.href=LOGIN_URL}
 function dbaSetSessionUser(p){
  if(!p){if(user){user=null;view='home';render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
- if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name){user.name=p.name;nav()}return}
- user={id:p.id,role,name:p.name};if(view!=='app'){view='app';trainerPage='profile'}render()}
+ if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name||user.email!==p.email){user.name=p.name;user.email=p.email;nav()}return}
+ user={id:p.id,role,name:p.name,email:p.email};if(view!=='app'){view='app';trainerPage='profile'}render()}
 function logout(){user=null;view='home';render();window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
@@ -237,14 +237,12 @@ function trainerClients(u,pend){return `
  <div class="grid"><div class="card"><h2>Мои подопечные</h2>
  ${S.clients.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><div class="mut">${esc(x.goal)}</div></span>
  <button class="${u&&x.id===u.id?'on':''}" onclick="selClient='${x.id}';render()">Открыть</button></div>`).join('')}
- ${S.clientInvites.length?`<h3 style="margin-top:10px">Приглашения клиентам</h3>${S.clientInvites.map(i=>`<div>${esc(i.name)} (${esc(i.contact)}) — ${esc(i.status)}</div>`).join('')}`:''}
  </div>
  <div class="card"><h2>Пригласить клиента</h2>
- <label>Имя клиента</label><input id="ciName" placeholder="Например, Мария">
- <label>Email или телефон</label><input id="ciContact" placeholder="maria@mail.com">
- <label>Цель</label><input id="ciGoal" placeholder="Набрать мышцы / снизить вес">
- <button class="pri" onclick="inviteClient()">Пригласить клиента</button>
- <div class="mut">Клиент получит приглашение и после регистрации появится в вашем списке.</div></div></div>
+ <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
+ <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
+ <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
+ <div id="ci-result" aria-live="polite"></div></div></div>
  ${u?`<h2>Карточка клиента · ${esc(u.name)}</h2>${clientStats(u)}
  <div class="grid"><div class="card"><h2>План КБЖУ клиента</h2><div class="row">
  ${['k','p','f','c'].map(x=>`<label>${{k:'Ккал',p:'Белки',f:'Жиры',c:'Углеводы'}[x]}<input id="plan_${x}" type="number" value="${S.kbju.plan[x]}"></label>`).join('')}</div>
@@ -508,12 +506,66 @@ function trainer(){const pend=S.trainers.filter(t=>t.status==='invited');
  if(u)selClient=u.id;
  const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(u,pend);
  return `<h1>Тренер · ${esc(S.trainerProfile.name)}</h1>${page}`}
-function inviteClient(){const n=$('ciName').value.trim(),c=$('ciContact').value.trim();
- if(!n||!c)return toast('Нужны имя и контакт клиента');
- S.clientInvites.push({name:n,contact:c,goal:$('ciGoal').value,status:'приглашение отправлено'});
- const u={id:'u'+Date.now(),name:n,goal:$('ciGoal').value||'Цель уточняется',trainerId:'t1',
-  quiz:{age:'—',height:'—',weight:'—',target:'—',activity:'анкета после регистрации',food:'—',injuries:'—',exp:'—'}};
- S.clients.push(u);selClient=u.id;save();render();toast('Клиент приглашён и добавлен в список')}
+async function inviteClient(){
+ const email=$('ciContact').value.trim(),button=$('ci-submit'),result=$('ci-result');
+ if(!email){$('ciContact').focus();return toast('Введите email клиента')}
+ if(typeof window.dbaSendClientInvite!=='function')return toast('Сервис приглашений пока недоступен');
+ button.disabled=true;result.textContent='Создаём приглашение…';pendingInviteLink='';
+ try{
+  const invitation=await window.dbaSendClientInvite(email);
+  pendingInviteLink=invitation.invite_url;
+  result.innerHTML=`<div class="card">${invitation.email_status==='sent'
+   ?'Письмо отправлено. Эту же ссылку можно отправить клиенту отдельно.'
+   :'Письмо не отправлено. Скопируйте ссылку и отправьте её клиенту отдельно.'}
+   ${invitation.delivery_recorded===false?'<p class="mut">Не удалось сохранить статус доставки.</p>':''}
+   <p><button type="button" class="pri" onclick="copyClientInviteLink()">Скопировать ссылку-приглашение</button></p></div>`;
+  toast(invitation.email_status==='sent'?'Приглашение отправлено':'Письмо не отправлено — ссылка готова');
+ }catch(error){result.textContent='Не удалось создать приглашение: '+(error?.message||error);toast('Не удалось создать приглашение')}
+ finally{button.disabled=false}
+}
+async function copyClientInviteLink(){
+ if(!pendingInviteLink)return toast('Сначала создайте приглашение');
+ try{
+  let copied=false;
+  if(navigator.clipboard?.writeText){
+   try{await navigator.clipboard.writeText(pendingInviteLink);copied=true}catch{}
+  }
+  if(!copied){
+   const field=document.createElement('textarea');field.value=pendingInviteLink;field.setAttribute('readonly','');
+   field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();
+   copied=document.execCommand('copy');field.remove();
+   if(!copied)throw new Error('Clipboard access is unavailable');
+  }
+  toast('Ссылка-приглашение скопирована');
+ }catch(error){toast('Не удалось скопировать ссылку: '+(error?.message||error))}
+}
+function inviteAcceptance(token){
+ if(!/^[0-9a-f]{64}$/.test(token))return '<div class="card"><h1>Ссылка недействительна</h1><p>Проверьте ссылку или попросите тренера отправить приглашение заново.</p></div>';
+ if(user&&user.role!=='client')return '<div class="card"><h1>Приглашение клиенту</h1><p>Выйдите из аккаунта и откройте ссылку, войдя как клиент.</p></div>';
+ return `<div class="card"><h1>Приглашение от тренера</h1>
+  <p>Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.</p>
+  <form onsubmit="acceptClientInvite(event)">
+   ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
+   <label for="invite-password">Пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
+   <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name">`}
+   <button class="pri" id="invite-accept" type="submit">Принять приглашение</button>
+   <p class="mut" id="invite-error" aria-live="polite"></p>
+  </form></div>`;
+}
+async function acceptClientInvite(event){
+ event.preventDefault();
+ const token=new URLSearchParams(location.search).get('invite')||'',button=$('invite-accept'),error=$('invite-error');
+ const payload={token};
+ if(!user){payload.email=$('invite-email').value.trim();payload.password=$('invite-password').value;payload.full_name=$('invite-name').value.trim()}
+ button.disabled=true;error.textContent='';
+ try{
+  if(typeof window.dbaAcceptClientInvite!=='function')throw new Error('Сервис приглашений пока недоступен');
+  await window.dbaAcceptClientInvite(payload);
+  history.replaceState(null,'',location.pathname+location.hash);
+  view='app';toast('Приглашение принято');render();
+ }catch(err){error.textContent=err?.message||String(err)}
+ finally{if($('invite-accept'))$('invite-accept').disabled=false}
+}
 function accept(id){const t=S.trainers.find(x=>x.id===id);t.status='active';
  const i=S.invites.find(x=>x.name===t.name);if(i)i.status='подтверждено тренером';save();render();toast('Тренер добавлен в клуб')}
 function savePlan(){['k','p','f','c'].forEach(x=>S.kbju.plan[x]=+$('plan_'+x).value||0);save();toast('План КБЖУ сохранён')}
@@ -548,7 +600,8 @@ function finish(id){const w=S.workouts.find(x=>x.id===id);
 function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
 function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
 function render(){nav();
- $('app').innerHTML=view==='home'?home():view==='catalog'?catalog():user?{club,trainer,client}[user.role]():home()}
+ const invite=new URLSearchParams(location.search).get('invite');
+ $('app').innerHTML=invite?inviteAcceptance(invite):view==='home'?home():view==='catalog'?catalog():user?{club,trainer,client}[user.role]():home()}
 render();
 </script>
 <script src="supabase-config.js"></script>
