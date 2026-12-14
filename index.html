@@ -213,6 +213,7 @@ function routeFromHash(){
  if(page==='workouts'&&id==='new'&&parts.length===2)return{type:'workout-new',key:'workout-new'};
  if(page==='workouts'&&id&&parts.length===2)return{type:'workout-edit',id,key:'workout-edit:'+id};
  if(page==='packages'&&parts.length===1)return{type:'packages',key:'packages'};
+ if(page==='packages'&&id==='new'&&parts.length===2)return{type:'package-new',key:'packages:new'};
  if(page==='packages'&&id&&parts.length===2)return{type:'package',id,key:'package:'+id};
  if(page==='packages'&&id&&sub==='edit'&&parts.length===3)return{type:'package-edit',id,key:'package-edit:'+id};
  if(page==='packages'&&id&&sub==='edit'&&extra==='workouts'&&detail!==undefined&&parts.length===5&&/^\d+$/.test(detail))
@@ -558,16 +559,20 @@ function trainerPackages(){const t=S.packageTemplates.find(x=>x.id===openPackage
  if(packageMode==='edit'&&packageDraft)return packageEditor();
  if(packageMode==='open'&&t)return packageView(t);
  packageMode='list';openPackageId=null;
- return `<div class="card"><h2>Мои пакеты</h2>
+ return `<button class="createPlaque" onclick="navigate('/packages/new')">＋ Создать пакет</button>
+ <div class="card"><h2>Мои пакеты</h2>
  <div class="mut">Нажмите на пакет, чтобы открыть его. Неактивный пакет нельзя назначить клиенту, но можно редактировать и дублировать.</div>
- ${S.packageTemplates.length?`<div class="pkgGrid">${S.packageTemplates.map(pkgTile).join('')}</div>`:'<div class="mut">Пакетов пока нет</div>'}</div>
- <div class="card"><h2>Создать пакет</h2>
- <label>Название пакета</label><input id="ptName" placeholder="Например, Пакет две недели тренировка ног">
+ ${S.packageTemplates.length?`<div class="pkgGrid">${S.packageTemplates.map(pkgTile).join('')}</div>`:'<div class="mut">Пакетов пока нет</div>'}</div>`;
+}
+function trainerPackageCreate(){return `<h1>Создать пакет</h1><div class="card"><button onclick="cancelPackageCreate()">← Мои пакеты</button>
+ ${S.trainerWorkouts.length?`<label>Название пакета</label><input id="pkgNewName" placeholder="Например, Пакет две недели тренировка ног">
  <label>Добавьте тренировки в пакет</label>
- ${S.trainerWorkouts.map(w=>`<div class="row"><span><b>${esc(w.title)}</b><div class="mut">${w.exercises.map(e=>esc(parseExercise(e).name)).join(', ')}</div></span>
+ ${S.trainerWorkouts.map(w=>`<div class="row"><span><b>${esc(w.title)}</b></span>
  <label style="flex:0 0 130px">Сколько раз<input id="pt_${w.id}" type="number" min="0" value="0"></label></div>`).join('')}
- <button class="pri" onclick="addPackageTemplate()">Сохранить пакет</button>
- <div class="mut">Сначала создайте тренировки в разделе «Мои тренировки», потом соберите из них пакет. Готовый пакет присоединяется клиенту в «Моих подопечных».</div></div>`}
+ <div class="row"><button class="pri" onclick="createPackageTemplate()">Создать пакет</button>
+ <button onclick="cancelPackageCreate()" style="flex:0 0 auto">Отмена</button></div>`
+ :'<p class="mut">Сначала создайте тренировку в разделе «Мои тренировки», затем добавьте её в пакет.</p><a class="btnlink" href="#/workouts/new">Создать тренировку</a>'}
+ </div>`}
 function packageView(t){const ids=pkgClientIds(t),on=pkgActive(t);
  const names=ids.map(id=>(S.clients.find(c=>c.id===id)||{}).name).filter(Boolean);
  return `<div class="card"><button onclick="backToPackages()">← Мои пакеты</button>
@@ -655,10 +660,14 @@ function savePackageWorkout(){const t=S.packageTemplates.find(x=>x.id===openPack
   workoutIds[packageWorkoutIdx]=nw.id;toast('Тренировка «'+title+'» изменена только в этом пакете')}
  else{w.title=title;w.exercises=ex;toast('Тренировка «'+title+'» обновлена')}
  if(editingDraft)persistPackageDraft();else save();if(editingDraft)backToPackageEdit();else backToPackage()}
-function addPackageTemplate(){const n=$('ptName').value.trim();if(!n)return toast('Введите название пакета');
+function packageCreateDirty(){const name=$('pkgNewName');if(name&&name.value.trim())return true;
+ return S.trainerWorkouts.some(w=>{const input=$('pt_'+w.id);return input&&(+input.value||0)>0})}
+function cancelPackageCreate(){if(packageCreateDirty()&&!confirm('Отменить создание пакета и удалить введённые данные?'))return;
+ navigate('/packages')}
+function createPackageTemplate(){const n=$('pkgNewName').value.trim();if(!n)return toast('Введите название пакета');
  const ids=[];S.trainerWorkouts.forEach(w=>{const c=Math.max(0,+$('pt_'+w.id).value||0);for(let i=0;i<c;i++)ids.push(w.id)});
  if(!ids.length)return toast('Добавьте в пакет хотя бы одну тренировку');
- S.packageTemplates.unshift({id:'pt'+Date.now(),name:n,workoutIds:ids});save();render();
+ const item={id:'pt'+Date.now(),name:n,workoutIds:ids};S.packageTemplates.unshift(item);save();openPackage(item.id);
  toast('Пакет «'+n+'» сохранён в «Мои пакеты»')}
 function attachPackage(){const t=S.packageTemplates.find(x=>x.id===$('pkTpl').value);if(!t)return toast('Нет активных пакетов для назначения');
  if(!pkgActive(t))return toast('Пакет «'+t.name+'» не активен — его нельзя назначить клиенту');
@@ -829,7 +838,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','trainee','workouts','workout-new','workout-edit','packages','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','trainee','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -846,6 +855,7 @@ function routeContent(route){
   case'trainees':return `<h1>Мои подопечные</h1>${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
+  case'package-new':return trainerPackageCreate();
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
    return `<h1>Мои пакеты</h1>${trainerPackages()}`;
   case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;

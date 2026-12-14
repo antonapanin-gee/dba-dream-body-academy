@@ -80,13 +80,21 @@ test('constructor picker: states, sorted buttons, already-added mark', () => {
   assert.match(favPickerHtml({ state: 'signin' }), /Войдите аккаунтом тренера/);
   assert.match(favPickerHtml({ state: 'unavailable' }), /после обновления сервера/);
   assert.match(favPickerHtml({ state: 'error', error: '<x>' }), /&lt;x&gt;/);
-  const html = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), inWorkout: (f) => (f.id === 'a' ? 2 : 0) });
+  const defaultHtml = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS) });
+  assert.match(defaultHtml, /<option value="">Выберите группу мышц<\/option>/);
+  assert.match(defaultHtml, /Выберите группу мышц, чтобы увидеть избранные упражнения/);
+  assert.doesNotMatch(defaultHtml, /data-favpick=/);
+  const html = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'грудь',
+    inWorkout: (f) => (f.id === 'a' ? 2 : 0) });
   assert.match(html, /Избранные упражнения <span class="tag">4</);
   const ids = [...html.matchAll(/data-favpick="(\w)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['b', 'a', 'd', 'c']);
+  assert.deepEqual(ids, ['a']);
   assert.match(html, /class="dba-favpick-item is-added" data-favpick="a" title="Уже в тренировке \(упражнение 2\)"/);
-  assert.match(html, /aria-label="Добавить в тренировку: Приседания"/);
+  assert.match(html, /aria-label="Уже в тренировке \(упражнение 2\): Жим лёжа"/);
   assert.match(html, /id="dba-favpick-search"/);
+  const searched = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), query: 'жим' });
+  assert.deepEqual([...searched.matchAll(/data-favpick="(\w)"/g)].map((m) => m[1]), ['a', 'c']);
+  assert.match(searched, /грудь, трицепс/);
   assert.match(favPickerHtml({ state: 'ready', items: [] }), /data-fav-state="empty"/);
   assert.match(favPickerHtml({ state: 'ready', items: FAVS, query: 'zzz' }), /Ничего не найдено в избранном/);
 });

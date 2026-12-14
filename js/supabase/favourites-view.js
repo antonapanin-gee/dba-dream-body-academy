@@ -79,12 +79,12 @@ export function filterFavourites(items, { query = '', muscle = '' } = {}) {
 
 /**
  * Search box + muscle-group select. `prefix` keeps ids unique per place.
- * @param {{ prefix: string, query?: string, muscle?: string, groups: string[] }} p
+ * @param {{ prefix: string, query?: string, muscle?: string, groups: string[], emptyLabel?: string }} p
  */
-export function favFiltersHtml({ prefix, query = '', muscle = '', groups }) {
+export function favFiltersHtml({ prefix, query = '', muscle = '', groups, emptyLabel = 'Все группы мышц' }) {
   return `<div class="dba-fav-filters">`
     + `<input type="search" id="${prefix}-search" data-fav-search value="${esc(query)}" placeholder="Быстрый поиск по названию" autocomplete="off" aria-label="Поиск в избранных упражнениях">`
-    + `<select id="${prefix}-muscle" data-fav-muscle aria-label="Группа мышц"><option value="">Все группы мышц</option>`
+    + `<select id="${prefix}-muscle" data-fav-muscle aria-label="Группа мышц"><option value="">${esc(emptyLabel)}</option>`
     + groups.map((g) => `<option value="${esc(g)}"${g === muscle ? ' selected' : ''}>${esc(g)}</option>`).join('')
     + '</select></div>';
 }
@@ -161,10 +161,12 @@ export function favPanelHtml(p) {
 
 /**
  * The picker rows at the top of the workout constructor.
- * @param {{ items: Favourite[], shown: Favourite[], inWorkout: (f: Favourite) => number }} p
+ * @param {{ items: Favourite[], shown: Favourite[], inWorkout: (f: Favourite) => number, query?: string, muscle?: string }} p
  */
-export function favPickerResultsHtml({ items, shown, inWorkout }) {
+export function favPickerResultsHtml({ items, shown, inWorkout, query = '', muscle = '' }) {
   if (!items.length) return `<p class="mut" data-fav-state="empty">${EMPTY_HINT}</p>`;
+  if (!normName(query) && !muscle) return '<p class="mut" data-fav-state="select-muscle">Выберите группу мышц, чтобы увидеть избранные упражнения.</p>';
+  if (!shown.length && muscle && !normName(query)) return '<p class="mut" data-fav-state="group-empty">В этой группе пока нет избранных упражнений.</p>';
   if (!shown.length) return '<p class="mut" data-fav-state="nomatch">Ничего не найдено в избранном.</p>';
   return shown.map((f) => {
     const n = inWorkout(f);
@@ -196,9 +198,10 @@ export function favPickerHtml(p) {
       const shown = filterFavourites(items, p);
       const inWorkout = p.inWorkout || (() => 0);
       return head
-        + (items.length ? '<p class="mut">Нажмите на упражнение — оно встанет в тренировку. Сверху — те, что вы используете чаще всего.</p>'
-          + favFiltersHtml({ prefix: 'dba-favpick', query: p.query, muscle: p.muscle, groups: muscleGroups(items) }) : '')
-        + `<div class="dba-favpick-list" id="dba-favpick-results" data-fav-state="${items.length ? 'ready' : 'empty'}">${favPickerResultsHtml({ items, shown, inWorkout })}</div>`;
+        + (items.length ? '<p class="mut">Нажмите на упражнение — оно встанет в тренировку. Сверху — те, что вы используете чаще всего.</p>' : '')
+        + favFiltersHtml({ prefix: 'dba-favpick', query: p.query, muscle: p.muscle,
+          groups: muscleGroups(items), emptyLabel: 'Выберите группу мышц' })
+        + `<div class="dba-favpick-list" id="dba-favpick-results" data-fav-state="${items.length ? 'ready' : 'empty'}">${favPickerResultsHtml({ items, shown, inWorkout, query: p.query, muscle: p.muscle })}</div>`;
     }
   }
 }
