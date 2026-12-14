@@ -27,7 +27,8 @@ function paint() {
 /** Only the rows (keeps focus in the search box while typing). */
 function paintResults() {
   const box = document.getElementById('dba-favpick-results');
-  if (box) box.innerHTML = favPickerResultsHtml({ items: st.items, shown: filterFavourites(ranked(), st), inWorkout });
+  if (box) box.innerHTML = favPickerResultsHtml({ items: st.items, shown: filterFavourites(ranked(), st), inWorkout,
+    query: st.query, muscle: st.muscle });
 }
 
 async function load() {
@@ -59,6 +60,7 @@ let present = false;
 function onAppRender() {
   const h = host();
   if (!h) { present = false; return; }
+  if (!present) { st.query = ''; st.muscle = ''; }
   paint();
   if (!present) { present = true; load(); }
 }
