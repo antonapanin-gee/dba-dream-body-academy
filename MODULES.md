@@ -1,4 +1,4 @@
-# DBA — Dream Body Academy: module map (DBA-M01 … DBA-M14)
+# DBA — Dream Body Academy: module map (DBA-M01 … DBA-M15)
 
 Backend: Supabase project **dba-dream-body-academy** (ref `yhojzgomqmqvudcmnnob`).
 Frontend: static `index.html` (GitHub Pages) + ES modules in `js/supabase/`.
@@ -62,6 +62,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - Ending a link immediately revokes the trainer's access.
   - At most one open (pending/active) link per trainer–client pair.
 - Trainers see active clients and pending invitations from Supabase; pending invitations can be resent once per 24 hours or have their original link copied without sending another email.
+- In the prototype, the trainer's list is the `#/trainees` page and each active client opens a deep-linkable `#/trainees/<client-id>` page; navigation is provided by DBA-M15.
 - **[ASSUMPTION]** When a club admin pairs a trainer with a client, the client confirms (the trainer is assumed to agree as club staff).
 
 ## DBA-M05 — Workout programs & templates
@@ -70,6 +71,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Dependencies:** M04.
 - **Status:** Schema+API (`js/supabase/workouts.js`); Prototype UI (workout constructor).
 - **«Избранные упражнения» (2026-12-13):** the former «Черновик упражнений» is the trainer's list of favourite exercises (owner decision). Table `favorite_exercises` (owner-only RLS, trainers only; draft items migrated in), RPCs `set_favorite_exercise` (★ on catalogue cards), `list_favorite_exercises` (with `use_count` = placements in the trainer's saved workouts; UI adds constructor workouts and sorts most used first), `build_workout_from_exercises` (build from ticked favourites; favourites unchanged). Panel and the constructor both show favourites with quick name search and a muscle-group filter; the constructor shows them first.
+- The prototype's trainer workout list and editor use `#/workouts`, `#/workouts/new` and `#/workouts/<workout-id>`; packages use `#/packages` and deep-linked package detail/edit/workout pages. `#/favorites` opens the catalogue's trainer favourites view. Route ownership stays with DBA-M15; workout and package content stays with M05.
 - **Acceptance criteria:**
   - Templates are private to the trainer who owns them.
   - A template can be assigned only to an active client; assignment creates a planned session with exercises and target sets.
@@ -156,3 +158,16 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Dependencies:** all.
 - **Status:** Planned.
 - **Acceptance criteria:** club dashboards show only aggregates for their own club (no access to chats, diaries or workout logs); platform admin actions are audited.
+
+## DBA-M15 — App shell & navigation
+- **Purpose:** Shared application shell, page routing, deep links, and navigation between feature-owned pages.
+- **Key entities:** Hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/trainees/<client-id>`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue`, `#/account`, `#/client`, `#/club`); right-side navigation drawer; shared CSS spacing tokens.
+- **Dependencies:** M01–M05 (routes connect their screens; feature data and behavior remain owned by those modules).
+- **Status:** Prototype UI (`index.html`); static-hosting-compatible hash router.
+- **Acceptance criteria:**
+  - Main screens and existing detail/edit screens have route-backed URLs; direct links, refresh, browser back and forward resolve to the same page.
+  - Unknown paths show a not-found page; trainee detail pages are separate from the trainee list.
+  - A compact hamburger is the only persistent app navigation control. It opens the same right-side drawer on desktop and mobile, with backdrop, Escape, close-button and destination closing; focus returns to the trigger and background scrolling is locked while open.
+  - The drawer contains the app identity, account entry and role-appropriate destinations.
+  - One shared CSS spacing scale is applied to app screens, including the account page, without changing the existing visual language.
+- **Route boundary:** M15 determines how screens are reached; it does not own screen content, Supabase permissions, or feature behavior.
