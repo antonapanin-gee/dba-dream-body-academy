@@ -366,6 +366,11 @@ $('dba-catalogue-body').addEventListener('submit', (e) => {
 // «Выйти» in the app menu signs out of Supabase (one session for app + catalogues).
 win().dbaSignOut = () => dba.auth.signOut().catch(() => {}).finally(render);
 win().dbaSendClientInvite = (email) => dba.accounts.sendClientInvite(email);
+win().dbaListTrainerData = () => Promise.all([
+  dba.accounts.listMyClients(),
+  dba.accounts.listMyClientInvitations(),
+]);
+win().dbaCopyClientInviteLink = (invitationId) => dba.accounts.getClientInviteLink(invitationId);
 win().dbaAcceptClientInvite = async (invitation) => {
   const result = await dba.accounts.acceptClientInvite(invitation);
   if (result.session) {

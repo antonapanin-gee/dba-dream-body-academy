@@ -152,6 +152,7 @@ packageTemplates:[{id:'pt1',name:'Пакет две недели · тренир
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
 let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
+let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
 // Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
@@ -186,11 +187,26 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){if(user){user=null;view='home';render()}return}
+ if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};view='home';render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name||user.email!==p.email){user.name=p.name;user.email=p.email;nav()}return}
- user={id:p.id,role,name:p.name,email:p.email};if(view!=='app'){view='app';trainerPage='profile'}render()}
-function logout(){user=null;view='home';render();window.dbaSignOut?.()}
+ user={id:p.id,role,name:p.name,email:p.email};if(view!=='app'){view='app';trainerPage='profile'}render();
+ if(role==='trainer')refreshTrainerData()}
+async function refreshTrainerData(){
+ if(!user||user.role!=='trainer')return;
+ const seq=++trainerDataSeq;trainerData={status:'loading',clients:[],invitations:[],error:''};render();
+ try{
+  if(typeof window.dbaListTrainerData!=='function')throw new Error('Сервис списка подопечных пока недоступен');
+  const [clients,invitations]=await window.dbaListTrainerData();
+  if(seq!==trainerDataSeq)return;
+  trainerData={status:'ready',clients,invitations,error:''};
+ }catch(error){
+  if(seq!==trainerDataSeq)return;
+  trainerData={status:'error',clients:[],invitations:[],error:error?.message||String(error)};
+ }
+ render()}
+window.dbaRefreshTrainerData=refreshTrainerData;
+function logout(){trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;view='home';render();window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:10px">Тренеры клуба</h3>
@@ -232,11 +248,48 @@ function clientStats(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.sta
  <div>Травмы/ограничения: ${esc(u.quiz.injuries)}</div><div>Опыт: ${esc(u.quiz.exp)}</div></div></div>`}
 function clientSelect(){return `<label>Подопечный</label><select onchange="selClient=this.value;render()">
  ${S.clients.map(x=>`<option value="${x.id}" ${x.id===selClient?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`}
-function trainerClients(u,pend){return `
+const INVITE_COOLDOWN_MS=24*60*60*1000;
+function inviteCooldown(invitation){const sent=Date.parse(invitation.last_invited_at||'');return Number.isFinite(sent)?Math.max(0,sent+INVITE_COOLDOWN_MS-Date.now()):0}
+function cooldownLabel(ms){const minutes=Math.ceil(ms/60000);return minutes<60?`${minutes} мин`:`${Math.floor(minutes/60)} ч${minutes%60?` ${minutes%60} мин`:''}`}
+function inviteDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'':new Intl.DateTimeFormat(navigator.language||'ru-RU',{dateStyle:'medium'}).format(date)}
+function updateInviteCooldownLabels(){
+ trainerData.invitations.forEach(invitation=>{
+  const wait=inviteCooldown(invitation),button=$(`repeat-invite-${invitation.id}`),label=$(`invite-cooldown-${invitation.id}`);
+  if(button)button.disabled=wait>0||busyInvitationId===invitation.id;
+  if(label){label.textContent=wait?`Повторное приглашение будет доступно через ${cooldownLabel(wait)}`:'';label.hidden=!wait}
+ })}
+function scheduleCooldownRefresh(){
+ clearTimeout(cooldownTimer);
+ if(!user||user.role!=='trainer'||trainerPage!=='clients'||trainerData.status!=='ready')return;
+ const waits=trainerData.invitations.map(inviteCooldown).filter(ms=>ms>0);
+ if(waits.length)cooldownTimer=setTimeout(()=>{updateInviteCooldownLabels();scheduleCooldownRefresh()},Math.min(60000,...waits))}
+function trainerClients(u,pend){scheduleCooldownRefresh();return `
  ${pend.length?`<div class="card"><h2>Приглашения от клубов</h2>${pend.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> приглашён в GEE GYM</span><button class="pri" onclick="accept('${t.id}')">Подтвердить</button></div>`).join('')}</div>`:''}
  <div class="grid"><div class="card"><h2>Мои подопечные</h2>
- ${S.clients.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><div class="mut">${esc(x.goal)}</div></span>
- <button class="${u&&x.id===u.id?'on':''}" onclick="selClient='${x.id}';render()">Открыть</button></div>`).join('')}
+ <h3>Активные</h3>
+ ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка подопечных…</div>':''}
+ ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить подопечных: ${esc(trainerData.error)}</div>`:''}
+ ${trainerData.status==='ready'&&trainerData.clients.length?trainerData.clients.map(link=>`<div class="card">
+  <b>${esc(link.client?.full_name||'Клиент')}</b>
+  ${link.started_at?`<div class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</div>`:''}
+ </div>`).join(''):trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
+ <h3>Ожидают ответа</h3>
+ ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка приглашений…</div>':''}
+ ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить приглашения: ${esc(trainerData.error)}</div>`:''}
+ ${trainerData.status==='ready'&&trainerData.invitations.length?trainerData.invitations.map(invitation=>{
+  const wait=inviteCooldown(invitation),expired=Date.parse(invitation.expires_at)<=Date.now(),date=inviteDate(invitation.last_invited_at||invitation.invited_at||invitation.created_at);
+  const inviteDateText=date?(invitation.delivery_status==='sent'?'Письмо отправлено: ':'Приглашение создано: ')+date:'Дата приглашения неизвестна';
+  return `<div class="card">
+   <b>${esc(invitation.email)}</b><span class="tag">Не активен</span>
+   <div class="mut">${esc(inviteDateText)}</div><div class="mut">Ответа нет</div>
+   <div class="row">
+    <button id="repeat-invite-${esc(invitation.id)}" class="pri" onclick="repeatClientInvitation('${esc(invitation.id)}')" ${wait||busyInvitationId===invitation.id?'disabled':''}>${busyInvitationId===invitation.id?'Отправляем…':'Повторить приглашение'}</button>
+    <button type="button" onclick="copyTraineeInviteLink('${esc(invitation.id)}')" ${!invitation.link_available||expired?'disabled':''}>Скопировать ссылку-приглашение</button>
+   </div>
+   <div id="invite-cooldown-${esc(invitation.id)}" class="mut" ${wait?'':'hidden'}>${wait?`Повторное приглашение будет доступно через ${cooldownLabel(wait)}`:''}</div>
+   ${!invitation.link_available?'<div class="mut">Ссылка для этого приглашения пока недоступна.</div>':''}
+   ${expired?'<div class="mut">Срок действия ссылки истёк.</div>':''}
+  </div>`}).join(''):trainerData.status==='ready'?'<div class="mut">Приглашений, ожидающих ответа, нет</div>':''}
  </div>
  <div class="card"><h2>Пригласить клиента</h2>
  <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
@@ -502,10 +555,8 @@ function addCustomWorkout(){const ex=$('cwEx').value.split('\n').filter(Boolean)
  S.workouts.unshift({id:'w'+Date.now(),clientId:selClient,title:$('cwTitle').value||'Кастомная тренировка',
   date:$('cwDate').value,status:'assigned',exercises:ex});save();render();toast('Кастомная тренировка добавлена клиенту')}
 function trainer(){const pend=S.trainers.filter(t=>t.status==='invited');
- const u=S.clients.find(x=>x.id===selClient)||S.clients[0];
- if(u)selClient=u.id;
- const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(u,pend);
- return `<h1>Тренер · ${esc(S.trainerProfile.name)}</h1>${page}`}
+ const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(null,pend);
+ return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${page}`}
 async function inviteClient(){
  const email=$('ciContact').value.trim(),button=$('ci-submit'),result=$('ci-result');
  if(!email){$('ciContact').focus();return toast('Введите email клиента')}
@@ -514,30 +565,59 @@ async function inviteClient(){
  try{
   const invitation=await window.dbaSendClientInvite(email);
   pendingInviteLink=invitation.invite_url;
-  result.innerHTML=`<div class="card">${invitation.email_status==='sent'
+  await refreshTrainerData();
+  const updatedResult=$('ci-result');
+  if(!updatedResult)return;
+  updatedResult.innerHTML=`<div class="card">${invitation.email_status==='sent'
    ?'Письмо отправлено. Эту же ссылку можно отправить клиенту отдельно.'
    :'Письмо не отправлено. Скопируйте ссылку и отправьте её клиенту отдельно.'}
    ${invitation.delivery_recorded===false?'<p class="mut">Не удалось сохранить статус доставки.</p>':''}
    <p><button type="button" class="pri" onclick="copyClientInviteLink()">Скопировать ссылку-приглашение</button></p></div>`;
   toast(invitation.email_status==='sent'?'Приглашение отправлено':'Письмо не отправлено — ссылка готова');
- }catch(error){result.textContent='Не удалось создать приглашение: '+(error?.message||error);toast('Не удалось создать приглашение')}
- finally{button.disabled=false}
+ }catch(error){if($('ci-result'))$('ci-result').textContent='Не удалось создать приглашение: '+(error?.message||error);toast('Не удалось создать приглашение')}
+ finally{if($('ci-submit'))$('ci-submit').disabled=false}
+}
+async function repeatClientInvitation(invitationId){
+ const invitation=trainerData.invitations.find(item=>item.id===invitationId);
+ if(!invitation||busyInvitationId)return;
+ const remaining=inviteCooldown(invitation);
+ if(remaining)return toast(`Повторное приглашение будет доступно через ${cooldownLabel(remaining)}`);
+ if(typeof window.dbaSendClientInvite!=='function')return toast('Сервис приглашений пока недоступен');
+ busyInvitationId=invitationId;render();
+ try{
+  const result=await window.dbaSendClientInvite(invitation.email);
+  const date=inviteDate(new Date().toISOString());
+  toast(result.email_status==='sent'?`Приглашение отправлено повторно: ${date}`:`Ссылка обновлена, но письмо не отправлено: ${date}`);
+  await refreshTrainerData();
+ }catch(error){toast(error?.message||'Не удалось повторить приглашение')}
+ finally{busyInvitationId='';render()}
+}
+async function writeClientInviteLink(inviteUrl){
+ if(!inviteUrl)throw new Error('Сначала создайте приглашение');
+ let copied=false;
+ if(navigator.clipboard?.writeText){
+  try{await navigator.clipboard.writeText(inviteUrl);copied=true}catch{}
+ }
+ if(!copied){
+  const field=document.createElement('textarea');field.value=inviteUrl;field.setAttribute('readonly','');
+  field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();
+  copied=document.execCommand('copy');field.remove();
+  if(!copied)throw new Error('Не удалось получить доступ к буферу обмена');
+ }
 }
 async function copyClientInviteLink(){
- if(!pendingInviteLink)return toast('Сначала создайте приглашение');
  try{
-  let copied=false;
-  if(navigator.clipboard?.writeText){
-   try{await navigator.clipboard.writeText(pendingInviteLink);copied=true}catch{}
-  }
-  if(!copied){
-   const field=document.createElement('textarea');field.value=pendingInviteLink;field.setAttribute('readonly','');
-   field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();
-   copied=document.execCommand('copy');field.remove();
-   if(!copied)throw new Error('Clipboard access is unavailable');
-  }
+  await writeClientInviteLink(pendingInviteLink);
   toast('Ссылка-приглашение скопирована');
- }catch(error){toast('Не удалось скопировать ссылку: '+(error?.message||error))}
+ }catch(error){toast(error?.message||'Не удалось скопировать ссылку')}
+}
+async function copyTraineeInviteLink(invitationId){
+ if(typeof window.dbaCopyClientInviteLink!=='function')return toast('Сервис приглашений пока недоступен');
+ try{
+  const result=await window.dbaCopyClientInviteLink(invitationId);
+  await writeClientInviteLink(result.invite_url);
+  toast('Ссылка-приглашение скопирована');
+ }catch(error){toast(error?.message||'Не удалось скопировать ссылку')}
 }
 function inviteAcceptance(token){
  if(!/^[0-9a-f]{64}$/.test(token))return '<div class="card"><h1>Ссылка недействительна</h1><p>Проверьте ссылку или попросите тренера отправить приглашение заново.</p></div>';

@@ -73,7 +73,17 @@ export async function listMyClients(sb) {
   const uid = await me(sb);
   return unwrap(await sb.from('trainer_clients')
     .select('id, status, started_at, client:profiles!trainer_clients_client_id_fkey(id, full_name, avatar_url)')
-    .eq('trainer_id', uid).eq('status', 'active'));
+    .eq('trainer_id', uid).eq('status', 'active')
+    .order('started_at', { ascending: false }));
+}
+
+/** Trainer's pending invitation metadata; token material is never selected. @param {any} sb */
+export async function listMyClientInvitations(sb) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('client_invitations')
+    .select('id, email, status, invited_at, last_invited_at, invite_count, expires_at, delivery_status, created_at, link_available')
+    .eq('invited_by', uid).eq('status', 'pending')
+    .order('last_invited_at', { ascending: false }));
 }
 
 /**
@@ -83,6 +93,15 @@ export async function listMyClients(sb) {
  */
 export async function sendClientInvite(sb, email) {
   return invokeFunction(sb, 'send-invite', { email });
+}
+
+/**
+ * Retrieve the original pending invite link without sending another email.
+ * @param {any} sb
+ * @param {string} invitationId
+ */
+export async function getClientInviteLink(sb, invitationId) {
+  return invokeFunction(sb, 'send-invite', { action: 'copy-link', invitation_id: invitationId });
 }
 
 /**

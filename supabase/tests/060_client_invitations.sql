@@ -12,6 +12,7 @@ select tests.ok(
   'trainer initially sees no invitations'
 );
 select tests.fails('select token_hash from public.client_invitations', 'trainer cannot read token hashes');
+select tests.fails('select token_ciphertext from public.client_invitations', 'trainer cannot read encrypted tokens');
 insert into public.client_invitations (invited_by, email, token_hash, expires_at)
   values ('00000000-0000-0000-0000-000000000002', 'manual@test.local', repeat('e', 64), now() + interval '7 days');
 select tests.fails(
@@ -20,7 +21,8 @@ select tests.fails(
 );
 select tests.fails(
   $$select public.issue_client_invitation(
-    '00000000-0000-0000-0000-000000000002', 'client2@test.local', repeat('a', 64)
+    '00000000-0000-0000-0000-000000000002', 'client2@test.local',
+    repeat('a', 64), repeat('f', 96), repeat('0', 24)
   )$$,
   'authenticated trainer cannot invoke the service-role issue RPC'
 );
@@ -38,7 +40,8 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
 set role service_role;
 select public.issue_client_invitation(
-  '00000000-0000-0000-0000-000000000002', 'client2@test.local', repeat('a', 64)
+  '00000000-0000-0000-0000-000000000002', 'client2@test.local',
+  repeat('a', 64), repeat('f', 96), repeat('0', 24)
 );
 select public.record_client_invitation_delivery(
   (select id from public.client_invitations
@@ -47,15 +50,34 @@ select public.record_client_invitation_delivery(
   'failed',
   'smtp_unavailable'
 );
+select tests.fails(
+  $$select public.issue_client_invitation(
+    '00000000-0000-0000-0000-000000000002', 'client2@test.local',
+    repeat('b', 64), repeat('e', 96), repeat('1', 24)
+  )$$,
+  'resend is blocked during the 24-hour cooldown'
+);
+select tests.ok(
+  (select invite_count = 1 and token_hash = repeat('a', 64)
+   from public.client_invitations
+   where invited_by = '00000000-0000-0000-0000-000000000002'
+     and email = 'client2@test.local' and status = 'pending'),
+  'a blocked resend does not rotate the token or increment the count'
+);
+update public.client_invitations
+   set last_invited_at = now() - interval '25 hours'
+ where invited_by = '00000000-0000-0000-0000-000000000002'
+   and email = 'client2@test.local'
+   and status = 'pending';
 select last_invited_at as previous_invited_at
   from public.client_invitations
  where invited_by = '00000000-0000-0000-0000-000000000002'
    and email = 'client2@test.local'
    and status = 'pending'
 \gset
-select pg_sleep(0.01);
 select public.issue_client_invitation(
-  '00000000-0000-0000-0000-000000000002', 'client2@test.local', repeat('b', 64)
+  '00000000-0000-0000-0000-000000000002', 'client2@test.local',
+  repeat('b', 64), repeat('e', 96), repeat('1', 24)
 );
 select tests.ok(
   (select count(*) from public.client_invitations
@@ -69,6 +91,13 @@ select tests.ok(
    where invited_by = '00000000-0000-0000-0000-000000000002'
      and email = 'client2@test.local' and status = 'pending'),
   're-issuing rotates the token and increments its count'
+);
+select tests.ok(
+  (select token_ciphertext = repeat('e', 96) and token_iv = repeat('1', 24)
+   from public.client_invitations
+   where invited_by = '00000000-0000-0000-0000-000000000002'
+     and email = 'client2@test.local' and status = 'pending'),
+  're-issuing stores only the encrypted token material'
 );
 select tests.ok(
   (select last_invited_at > :'previous_invited_at'::timestamptz
@@ -130,6 +159,12 @@ select tests.ok(
   tests.count_rows('select id from public.client_invitations') = 2,
   'inviting trainer can read their invitation metadata'
 );
+select tests.ok(
+  (select link_available from public.client_invitations
+   where invited_by = '00000000-0000-0000-0000-000000000002'
+     and email = 'client2@test.local' and status = 'pending'),
+  'trainer can see whether the pending invitation link is available'
+);
 reset role;
 
 -- A valid token links the client and is idempotent on subsequent opens.
@@ -149,8 +184,9 @@ select tests.ok(
 );
 select tests.ok(
   (select status = 'accepted' and accepted_at is not null and trainer_client_id is not null
+          and token_ciphertext is null and token_iv is null and not link_available
    from public.client_invitations where token_hash = repeat('b', 64)),
-  'acceptance records its state and relationship'
+  'acceptance records its state and relationship and clears encrypted token material'
 );
 select tests.ok(
   public.accept_client_invitation(
