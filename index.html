@@ -1,36 +1,35 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DBA — Dream Body Academy</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
-header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e2e6dc;z-index:5}
-.bar{max-width:980px;margin:auto;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.logo{font-weight:900;font-size:22px}.logo span{color:#7aa600}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}button{border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit}
+*{box-sizing:border-box}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
+button{border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:var(--space-2) var(--space-3);cursor:pointer;font:inherit}
 button.on{background:#172012;color:#fff}button.pri{background:#b7e33c;border-color:#9fc92e;font-weight:700}
-main{max-width:980px;margin:auto;padding:14px}
-.card{background:#fff;border:1px solid #e2e6dc;border-radius:14px;padding:14px;margin:10px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-h1{font-size:26px;margin:8px 0}h2{font-size:18px;margin:6px 0 10px}h3{margin:4px 0}
-.mut{color:#68705f;font-size:13px}.tag{display:inline-block;background:#eef6d8;border-radius:99px;padding:2px 9px;font-size:12px;margin:2px}
-input,select,textarea{width:100%;padding:9px;border:1px solid #ccd4bf;border-radius:10px;margin:4px 0 10px;font:inherit;background:#fff}
-label{font-size:13px;color:#4c5544}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
-table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #edf0e8;text-align:left}
+main,#dba-catalogue{max-width:980px;margin:auto}
+main{padding:var(--space-8) var(--space-5) var(--space-6)}
+.card{background:#fff;border:1px solid #e2e6dc;border-radius:14px;padding:var(--space-5);margin:var(--space-4) 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-4)}
+h1{font-size:26px;margin:var(--space-3) 0}h2{font-size:18px;margin:var(--space-2) 0 var(--space-4)}h3{margin:var(--space-2) 0}
+.mut{color:#68705f;font-size:13px}.tag{display:inline-block;background:#eef6d8;border-radius:99px;padding:var(--space-1) var(--space-3);font-size:12px;margin:var(--space-1)}
+input,select,textarea{width:100%;padding:var(--space-3);border:1px solid #ccd4bf;border-radius:10px;margin:var(--space-2) 0 var(--space-4);font:inherit;background:#fff}
+label{font-size:13px;color:#4c5544}.row{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center}.row>*{flex:1}
+table{width:100%;border-collapse:collapse}td,th{padding:var(--space-2);border-bottom:1px solid #edf0e8;text-align:left}
 .bar2{height:12px;background:#edf0e8;border-radius:99px;overflow:hidden}.bar2 i{display:block;height:100%;background:#9fc92e}
-.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#172012;color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:9}
-.hero{background:#172012;color:#fff;border-radius:16px;padding:22px;margin:10px 0}.hero h1{font-size:30px}.hero .mut{color:#c9d4bb}
+.toast{position:fixed;bottom:var(--space-4);left:50%;transform:translateX(-50%);background:#172012;color:#fff;padding:var(--space-3) var(--space-4);border-radius:12px;display:none;z-index:9}
+.hero{background:#172012;color:#fff;border-radius:16px;padding:var(--space-6);margin:var(--space-4) 0}.hero h1{font-size:30px}.hero .mut{color:#c9d4bb}
 code{background:#eef6d8;padding:1px 6px;border-radius:6px}
-.createPlaque{display:block;width:100%;text-align:center;background:#b7e33c;border:2px solid #9fc92e;border-radius:14px;padding:18px;margin:10px 0;font-size:18px;font-weight:800}
-.workoutItem{display:block;width:100%;text-align:left;border:1px solid #e2e6dc;border-radius:12px;padding:12px;margin:8px 0;background:#fbfcfa}
+.createPlaque{display:block;width:100%;text-align:center;background:#b7e33c;border:2px solid #9fc92e;border-radius:14px;padding:var(--space-4);margin:var(--space-4) 0;font-size:18px;font-weight:800}
+.workoutItem{display:block;width:100%;text-align:left;border:1px solid #e2e6dc;border-radius:12px;padding:var(--space-3);margin:var(--space-2) 0;background:#fbfcfa}
 .workoutItem:hover{border-color:#9fc92e;background:#f4fae4}.workoutItem b{font-size:16px}
-.exBlock{border:1px solid #dfe6d2;border-left:5px solid #9fc92e;border-radius:12px;padding:12px;margin:10px 0;background:#fbfcfa}
-.exBlock h3{display:flex;align-items:center;gap:8px}.exNum{background:#172012;color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto}
-.exGrid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px}.exGrid label{margin:0}.exGrid input{margin-bottom:2px}
-.exTools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.exTools button{padding:6px 10px;font-size:13px}
-.addEx{display:block;width:100%;text-align:center;border:2px dashed #9fc92e;background:#f4fae4;border-radius:12px;padding:14px;margin:10px 0;font-weight:800}
+.exBlock{border:1px solid #dfe6d2;border-left:5px solid #9fc92e;border-radius:12px;padding:var(--space-3);margin:var(--space-4) 0;background:#fbfcfa}
+.exBlock h3{display:flex;align-items:center;gap:var(--space-2)}.exNum{background:#172012;color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto}
+.exGrid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:var(--space-2)}.exGrid label{margin:0}.exGrid input{margin-bottom:var(--space-1)}
+.exTools{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-2)}.exTools button{padding:var(--space-2) var(--space-3);font-size:13px}
+.addEx{display:block;width:100%;text-align:center;border:2px dashed #9fc92e;background:#f4fae4;border-radius:12px;padding:var(--space-4);margin:var(--space-4) 0;font-weight:800}
 @media(max-width:600px){.exGrid{grid-template-columns:1fr 1fr}.exGrid .exName{grid-column:1/-1}}
 .exName{position:relative}
-.dba-ac{position:absolute;left:0;right:0;top:100%;z-index:40;margin:2px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid #e2e6dc;border-radius:14px;box-shadow:0 12px 28px rgba(23,32,18,.16);max-height:min(50vh,420px);overflow:auto;overscroll-behavior:contain;font-weight:400;text-align:left}
-.dba-ac-opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 10px;border-radius:10px;cursor:pointer;color:#172012}
+.dba-ac{position:absolute;left:0;right:0;top:100%;z-index:40;margin:var(--space-1) 0 0;padding:var(--space-1);list-style:none;background:#fff;border:1px solid #e2e6dc;border-radius:14px;box-shadow:0 12px 28px rgba(23,32,18,.16);max-height:min(50vh,420px);overflow:auto;overscroll-behavior:contain;font-weight:400;text-align:left}
+.dba-ac-opt{display:flex;align-items:center;gap:var(--space-3);min-height:44px;padding:var(--space-2);border-radius:10px;cursor:pointer;color:#172012}
 .dba-ac-opt[aria-selected=true]{background:#f1f8e0}@media(hover:hover){.dba-ac-opt:hover{background:#f1f8e0}}
 .dba-ac-text{flex:1;min-width:0;display:flex;flex-direction:column}
 .dba-ac-name{font-weight:600;overflow-wrap:anywhere}
@@ -40,86 +39,112 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-ac-opt.is-added{cursor:default}.dba-ac-opt.is-added .dba-ac-badge{background:#172012;color:#b7e33c;font-size:15px}
 .dba-ac-opt.is-added .dba-ac-name{color:#68705f}
 .dba-ac-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.dba-ac-note{padding:10px;font-size:13px;color:#68705f}.dba-ac-note a{color:#172012;font-weight:600}
-.dba-ac-more{border-top:1px solid #e2e6dc;margin-top:4px;text-align:center}
+.dba-ac-note{padding:var(--space-3);font-size:13px;color:#68705f}.dba-ac-note a{color:#172012;font-weight:600}
+.dba-ac-more{border-top:1px solid #e2e6dc;margin-top:var(--space-1);text-align:center}
 .dba-ac-error{color:#a33}
 @media(pointer:coarse){.dba-ac-opt{min-height:52px}.dba-ac-badge{width:36px;height:36px}}
-@media(max-width:600px){main{padding:10px}h1{font-size:21px}.hero h1{font-size:24px}}
-.btnlink{display:inline-block;background:#b7e33c;border:1px solid #9fc92e;border-radius:10px;padding:8px 14px;font-weight:700;color:#172012;text-decoration:none}
-#dba-auth{display:flex;gap:8px;align-items:center;font-size:13px}#dba-auth button{padding:5px 10px;font-size:13px}
-#dba-catalogue{max-width:980px;margin:auto;padding:0 14px 24px;border-top:1px solid #e2e6dc}
-.dba-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:16px}
-.dba-card{background:#fff;border:1px solid #e2e6dc;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
-.dba-kbju{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+@media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}#dba-catalogue{padding:var(--space-8) var(--space-4) var(--space-5)}h1{font-size:21px}.hero h1{font-size:24px}}
+.btnlink{display:inline-block;background:#b7e33c;border:1px solid #9fc92e;border-radius:10px;padding:var(--space-2) var(--space-4);font-weight:700;color:#172012;text-decoration:none}
+#dba-auth{display:flex;gap:var(--space-2);align-items:center;font-size:13px}#dba-auth button{padding:var(--space-2) var(--space-3);font-size:13px}
+#dba-catalogue{padding:var(--space-5);padding-top:var(--space-8)}
+.dba-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--space-4);margin-bottom:var(--space-4)}
+.dba-card{background:#fff;border:1px solid #e2e6dc;border-radius:12px;padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+.dba-kbju{display:flex;gap:var(--space-3);flex-wrap:wrap;font-size:13px}
 .dba-card .mut{font-size:12px}#dba-exercise-more{display:block;margin:0 auto 12px}#dba-exercise-more[hidden]{display:none}
 #dba-exercise-cards[data-state="loading"]{opacity:.6}.dba-credit{margin:0 0 16px}
 .dba-desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .dba-card{position:relative}.dba-card--fav>b,.dba-card--fav>.mut[lang]{padding-right:46px}
-.dba-fav{position:absolute;top:10px;right:10px;width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #9fc92e;color:#172012;box-shadow:0 2px 6px rgba(23,32,18,.18);transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease}
+.dba-fav{position:absolute;top:var(--space-3);right:var(--space-3);width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #9fc92e;color:#172012;box-shadow:0 2px 6px rgba(23,32,18,.18);transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease}
 .dba-fav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.dba-fav[aria-pressed="true"] svg{fill:currentColor}
 .dba-fav:hover{background:#f1f8e0;transform:scale(1.08);box-shadow:0 4px 12px rgba(23,32,18,.24)}
 .dba-fav:active{transform:scale(.92)}.dba-fav:focus-visible{outline:3px solid #172012;outline-offset:2px}
 .dba-fav[aria-pressed="true"]{background:#172012;border-color:#172012;color:#b7e33c}.dba-fav[aria-pressed="true"]:hover{background:#2a3722}
 .dba-fav[aria-busy="true"]{opacity:.55;cursor:progress;transform:none}
 .dba-add--pop{animation:dba-pop .32s ease}@keyframes dba-pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-@media(pointer:coarse){.dba-fav{width:44px;height:44px;top:8px;right:8px}.dba-draft-remove{width:40px;height:40px}.dba-card--fav>b,.dba-card--fav>.mut[lang]{padding-right:52px}}
-.dba-tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.dba-tools .mut{margin:0}
-.dba-tool{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;font-weight:600}
+@media(pointer:coarse){.dba-fav{width:44px;height:44px;top:var(--space-2);right:var(--space-2)}.dba-draft-remove{width:40px;height:40px}.dba-card--fav>b,.dba-card--fav>.mut[lang]{padding-right:52px}}
+.dba-tools{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-2) 0 var(--space-4)}.dba-tools .mut{margin:0}
+.dba-tool{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:var(--space-2) var(--space-4);border-radius:999px;font-weight:600}
 .dba-tool.on{background:#172012;border-color:#172012;color:#fff}
 .dba-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#b7e33c;color:#172012;font-size:13px;font-weight:700}
 .dba-count--zero{background:#e2e6dc;color:#68705f}.dba-count--pop{animation:dba-pop .32s ease}
-.dba-draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dba-draft-close{min-height:36px;padding:4px 12px;font-size:13px}
-.dba-draft-main{flex:1;min-width:0;display:flex;flex-direction:column}.dba-draft-meta{font-size:12px;color:#172012;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.dba-draft-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.dba-draft-close{min-height:36px;padding:var(--space-1) var(--space-3);font-size:13px}
+.dba-draft-main{flex:1;min-width:0;display:flex;flex-direction:column}.dba-draft-meta{font-size:12px;color:#172012;display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-2);align-items:center}
 .dba-draft-target{font-weight:600}.dba-draft-note{overflow-wrap:anywhere}
-.dba-build-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.dba-build-actions button{min-height:44px}
-.dba-build{margin-top:10px;padding-top:10px;border-top:1px solid #edf0e8}.dba-build label,.dba-own label{display:block;font-size:13px;color:#68705f;margin:6px 0 2px}
+.dba-build-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)}.dba-build-actions button{min-height:44px}
+.dba-build{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid #edf0e8}.dba-build label,.dba-own label{display:block;font-size:13px;color:#68705f;margin:var(--space-2) 0 var(--space-1)}
 .dba-build input,.dba-own input,.dba-own textarea{width:100%;box-sizing:border-box}
-.dba-own h3{margin:0 0 4px}.dba-own-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.dba-own-msg{color:#9b2c16;font-size:13px;min-height:1em;margin:6px 0 0}
+.dba-own h3{margin:0 0 var(--space-1)}.dba-own-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.dba-own-msg{color:#9b2c16;font-size:13px;min-height:1em;margin:var(--space-2) 0 0}
 .dba-own-tag{background:#172012;color:#b7e33c}
-.dba-saved{margin-top:12px;padding-top:10px;border-top:1px solid #edf0e8}.dba-saved h4{margin:0 0 4px}
-.dba-saved ul{list-style:none;margin:0;padding:0}.dba-saved li{display:block;padding:6px 0;border-bottom:1px solid #edf0e8}.dba-saved li:last-child{border-bottom:0}
-.dba-saved--new{background:#f1f8e0;border-radius:8px;padding:6px 8px!important}
+.dba-saved{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid #edf0e8}.dba-saved h4{margin:0 0 var(--space-1)}
+.dba-saved ul{list-style:none;margin:0;padding:0}.dba-saved li{display:block;padding:var(--space-2) 0;border-bottom:1px solid #edf0e8}.dba-saved li:last-child{border-bottom:0}
+.dba-saved--new{background:#f1f8e0;border-radius:8px;padding:var(--space-2)!important}
 .dba-ac-own{display:inline-block;font-size:11px;font-weight:700;background:#172012;color:#b7e33c;border-radius:99px;padding:1px 7px;vertical-align:1px}
 @media(max-width:600px){.dba-tool{flex:1 1 100%;justify-content:center}}
-.dba-draft h3{display:flex;align-items:center;gap:6px;margin:0}.dba-draft ol{margin:8px 0 0;padding:0;list-style:none}
-.dba-draft li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #edf0e8}
-.dba-draft li:last-child{border-bottom:0}.dba-draft-num{color:#68705f;min-width:1.6em;text-align:right}.dba-draft-name{flex:1}.dba-draft p{margin:6px 0 0}
+.dba-draft h3{display:flex;align-items:center;gap:var(--space-2);margin:0}.dba-draft ol{margin:var(--space-2) 0 0;padding:0;list-style:none}
+.dba-draft li{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0;border-bottom:1px solid #edf0e8}
+.dba-draft li:last-child{border-bottom:0}.dba-draft-num{color:#68705f;min-width:1.6em;text-align:right}.dba-draft-name{flex:1}.dba-draft p{margin:var(--space-2) 0 0}
 .dba-draft-remove{width:30px;height:30px;padding:0;border-radius:50%;line-height:1;font-size:18px;color:#68705f;flex:0 0 auto}
 .dba-fav--row{position:static;flex:0 0 auto;width:34px;height:34px}.dba-fav--row svg{width:17px;height:17px}
-.dba-fav-filters{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.dba-fav-filters input{flex:2 1 200px;margin:0}.dba-fav-filters select{flex:1 1 160px;margin:0}
-.dba-fav-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer;color:#172012;font-size:15px}
+.dba-fav-filters{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-2) 0}.dba-fav-filters input{flex:2 1 200px;margin:0}.dba-fav-filters select{flex:1 1 160px;margin:0}
+.dba-fav-pick{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-3);cursor:pointer;color:#172012;font-size:15px}
 .dba-fav-pick input{width:22px;height:22px;margin:0;flex:0 0 auto;accent-color:#7aa600}
-.dba-fav-panel li{padding:6px 0}.dba-fav-panel li.is-picked{background:#f1f8e0;border-radius:8px}
+.dba-fav-panel li{padding:var(--space-2) 0}.dba-fav-panel li.is-picked{background:#f1f8e0;border-radius:8px}
 .dba-fav-uses{color:#68705f}
-.dba-favpick{border:1px solid #dfe6d2;border-left:5px solid #b7e33c;border-radius:12px;padding:12px;margin:12px 0;background:#fbfcfa}
-.dba-favpick h3{margin:0 0 4px}.dba-favpick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:330px;overflow:auto;overscroll-behavior:contain;margin-top:6px}
-.dba-favpick-item{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;padding:6px 8px 6px 10px;border-radius:10px;background:#fff}
+.dba-favpick{border:1px solid #dfe6d2;border-left:5px solid #b7e33c;border-radius:12px;padding:var(--space-3);margin:var(--space-3) 0;background:#fbfcfa}
+.dba-favpick h3{margin:0 0 var(--space-1)}.dba-favpick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--space-2);max-height:330px;overflow:auto;overscroll-behavior:contain;margin-top:var(--space-2)}
+.dba-favpick-item{display:flex;align-items:center;gap:var(--space-2);text-align:left;min-height:48px;padding:var(--space-2);border-radius:10px;background:#fff}
 .dba-favpick-item:hover{border-color:#9fc92e;background:#f1f8e0}.dba-favpick-item.is-added{cursor:default;color:#68705f}
 .dba-favpick-item.is-added .dba-ac-badge{background:#172012;color:#b7e33c;font-size:15px}
 /* DBA-M13 «Мои пакеты»: плитки пакетов */
-.pkgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}
-.pkgTile{border:1px solid #e2e6dc;border-left:5px solid #9fc92e;border-radius:14px;padding:14px;background:#fbfcfa;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.pkgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--space-4);margin-top:var(--space-4)}
+.pkgTile{border:1px solid #e2e6dc;border-left:5px solid #9fc92e;border-radius:14px;padding:var(--space-4);background:#fbfcfa;cursor:pointer;display:flex;flex-direction:column;gap:var(--space-2)}
 .pkgTile:hover{border-color:#9fc92e;background:#f4fae4}.pkgTile:focus-visible{outline:3px solid #172012;outline-offset:2px}
 .pkgTile.is-off{border-left-color:#ccd4bf;background:#f6f7f4}.pkgTile.is-off .pkgName{color:#68705f}
 .pkgName{font-size:20px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.pkgName--big{font-size:26px}
 .pkgSum{font-weight:600;color:#4c5544}.pkgTitles{overflow-wrap:anywhere}
-.pkgMeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
-.pkgActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}.pkgActions button{min-height:40px}
-.pkgToggle{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 12px 6px 6px;font-weight:600;color:#68705f}
+.pkgMeta{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-2) 0}
+.pkgActions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:auto;padding-top:var(--space-2)}.pkgActions button{min-height:40px}
+.pkgToggle{display:inline-flex;align-items:center;gap:var(--space-2);border-radius:999px;padding:var(--space-2) var(--space-3) var(--space-2) var(--space-2);font-weight:600;color:#68705f}
 .pkgKnob{width:34px;height:20px;border-radius:99px;background:#ccd4bf;position:relative;flex:0 0 auto;transition:background .15s}
 .pkgKnob::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(23,32,18,.3);transition:left .15s}
 .pkgToggle.is-on{color:#172012;border-color:#9fc92e;background:#f4fae4}.pkgToggle.is-on .pkgKnob{background:#7aa600}.pkgToggle.is-on .pkgKnob::after{left:16px}
-.pkgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-top:12px}
-.pkgWorkout{display:flex;align-items:center;gap:10px;border:1px solid #e2e6dc;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fbfcfa}
+.pkgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);flex-wrap:wrap;margin-top:var(--space-3)}
+.pkgWorkout{display:flex;align-items:center;gap:var(--space-3);border:1px solid #e2e6dc;border-radius:12px;padding:var(--space-3);margin:var(--space-2) 0;background:#fbfcfa}
 .pkgWorkoutMain{flex:1;min-width:0}.pkgWorkoutMain b{font-size:16px}.pkgWorkout>button{flex:0 0 auto;min-height:40px}
 @media(max-width:600px){.pkgName--big{font-size:22px}.pkgWorkout{flex-wrap:wrap}.pkgWorkout>button{width:100%}}
 .dba-draft-remove:hover{background:#fde8e4;border-color:#e9b8ad;color:#9b2c16}
+.menu-toggle{position:fixed;z-index:30;top:var(--space-3);right:var(--space-3);width:48px;height:48px;padding:0;border-radius:12px;display:grid;place-content:center;gap:5px;background:#fff;box-shadow:0 2px 8px rgba(23,32,18,.18)}
+.menu-toggle span{display:block;width:22px;height:2px;background:#172012;border-radius:2px}
+.drawer-backdrop{position:fixed;inset:0;z-index:40;border:0;border-radius:0;padding:0;background:rgba(23,32,18,.42);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+.drawer-backdrop.is-open{opacity:1;visibility:visible}
+.drawer{position:fixed;z-index:41;inset:0 0 0 auto;width:min(360px,100vw);padding:var(--space-5);overflow:auto;background:#fff;box-shadow:-12px 0 36px rgba(23,32,18,.2);transform:translateX(105%);visibility:hidden;transition:transform .22s ease,visibility .22s ease}
+.drawer.is-open{transform:translateX(0);visibility:visible}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
+.drawer-logo{font-size:20px;font-weight:900}.drawer-logo span{color:#7aa600}
+.drawer-close{width:44px;height:44px;padding:0;font-size:24px;line-height:1}
+.drawer nav{display:grid;gap:var(--space-2);margin-top:var(--space-4)}
+.drawer nav a{display:block;padding:var(--space-3) var(--space-4);border:1px solid #e2e6dc;border-radius:12px;color:#172012;text-decoration:none}
+.drawer nav a:hover,.drawer nav a[aria-current=page]{background:#f1f8e0;border-color:#9fc92e}
+.drawer nav button{min-height:48px;text-align:left}
+.drawer-account{padding:var(--space-4) 0;border-bottom:1px solid #e2e6dc}
+.drawer-account a{color:#172012}
+.trainee-link{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);margin:var(--space-3) 0;border:1px solid #e2e6dc;border-radius:12px;background:#fbfcfa;color:#172012;text-decoration:none}
+.trainee-link:hover{border-color:#9fc92e;background:#f4fae4}
+body.menu-open{overflow:hidden}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 </style></head><body>
-<header><div class="bar"><div class="logo">DBA <span>· Dream Body Academy</span></div><div id="dba-auth" data-state="loading" class="mut">Аккаунт…</div><nav id="nav"></nav></div></header>
+<button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
+<button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
+<aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
+ <div class="drawer-head"><div class="drawer-logo">DBA <span>· Dream Body Academy</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
+ <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
+ <nav id="nav" aria-label="Основные разделы"></nav>
+</aside>
 <main id="app"></main>
-<section id="dba-catalogue" data-state="loading"><h1>Каталоги DBA <span class="mut">(Supabase)</span></h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
+<section id="dba-catalogue" data-state="loading" hidden><h1>Каталоги DBA <span class="mut">(Supabase)</span></h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
 const KEY='dba-test-v3';
 // Единственный вход — Supabase (account.html): он открывает и приложение, и каталоги.
@@ -151,7 +176,7 @@ trainerWorkouts:[
 packageTemplates:[{id:'pt1',name:'Пакет две недели · тренировка ног',workoutIds:['tw1','tw1','tw3']}],
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
-let user=null, view='home', selClient='u1', trainerPage='profile', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
+let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
 let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
@@ -170,11 +195,79 @@ S.trainerWorkouts.forEach(w=>w.exercises=(w.exercises||[]).map(parseExercise));
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
-function go(v){view=v;render()}
-function goTrainer(pg){trainerPage=pg;view='app';if(pg==='workouts'||pg==='packages'){workoutMode='list';editWorkoutId=null;workoutDraft=null;packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null}render()}
-function nav(){$('nav').innerHTML=user
- ?`<span class="mut">Вы вошли: ${esc(user.name)}</span>${user.role==='trainer'?[['profile','Мой профиль'],['clients','Мои подопечные'],['workouts','Мои тренировки'],['packages','Мои пакеты']].map(([k,n])=>`<button class="${view==='app'&&trainerPage===k?'on':''}" onclick="goTrainer('${k}')">${n}</button>`).join(''):''}<button onclick="go('home')">Главная</button><button onclick="logout()">Выйти</button>`
- :`<button class="${view==='home'?'on':''}" onclick="go('home')">О приложении</button><button class="${view==='catalog'?'on':''}" onclick="go('catalog')">Каталог клубов</button><button class="pri" onclick="goLogin()">Войти</button>`}
+function routeFromHash(){
+ const invite=new URLSearchParams(location.search).get('invite');
+ if(invite)return{type:'invite',token:invite,key:'invite:'+invite};
+ const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
+ if(!parts.length)return{type:'home',key:'home'};
+ const [page,id,sub,extra]=parts;
+ if(page==='home'&&parts.length===1)return{type:'home',key:'home'};
+ if((page==='clubs'||page==='catalog')&&parts.length===1)return{type:'clubs',key:'clubs'};
+ if((page==='catalogue'||page==='favorites')&&parts.length===1)return{type:page,key:page};
+ if(page==='account'&&parts.length===1)return{type:'account',key:'account'};
+ if(page==='trainer'&&parts.length===1)return{type:'trainer',key:'trainer'};
+ if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
+ if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
+ if(page==='workouts'&&parts.length===1)return{type:'workouts',key:'workouts'};
+ if(page==='workouts'&&id==='new'&&parts.length===2)return{type:'workout-new',key:'workout-new'};
+ if(page==='workouts'&&id&&parts.length===2)return{type:'workout-edit',id,key:'workout-edit:'+id};
+ if(page==='packages'&&parts.length===1)return{type:'packages',key:'packages'};
+ if(page==='packages'&&id&&parts.length===2)return{type:'package',id,key:'package:'+id};
+ if(page==='packages'&&id&&sub==='edit'&&parts.length===3)return{type:'package-edit',id,key:'package-edit:'+id};
+ if(page==='packages'&&id&&sub==='workouts'&&extra!==undefined&&parts.length===4&&/^\d+$/.test(extra))
+  return{type:'package-workout',id,index:Number(extra),key:'package-workout:'+id+':'+extra};
+ if(page==='client'&&parts.length===1)return{type:'client',key:'client'};
+ if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
+ if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
+ return{type:'not-found',key:'not-found:'+location.hash};
+}
+function navigate(path,replace=false){
+ const hash='#'+path;
+ if(location.hash===hash){render();return}
+ if(replace)history.replaceState(null,'',location.pathname+location.search+hash);
+ else location.hash=path;
+}
+function go(v){navigate(v==='catalog'?'/clubs':'/'+v)}
+function goTrainer(pg){navigate(({profile:'/trainer',clients:'/trainees',workouts:'/workouts',packages:'/packages'})[pg]||'/trainer')}
+function nav(){
+ const destinations=[['#/home','О приложении'],['#/clubs','Каталог клубов']];
+ if(user?.role==='trainer')destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные'],['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения']);
+ if(user?.role==='client')destinations.push(['#/client','Мои тренировки']);
+ if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
+ destinations.push(['#/catalogue','Каталоги упражнений и КБЖУ']);
+ const current='#/'+routeFromHash().key.split(':')[0];
+ $('nav').innerHTML=destinations.map(([href,label])=>`<a href="${href}"${href===current?' aria-current="page"':''}>${label}</a>`).join('')
+  +`<a href="account.html?next=./">Аккаунт</a>${user?'<button type="button" onclick="logout()">Выйти</button>':'<button type="button" class="pri" onclick="goLogin()">Войти / регистрация</button>'}`;
+}
+function openMenu(){
+ const drawer=$('dba-drawer');
+ $('menu-toggle').setAttribute('aria-expanded','true');$('menu-toggle').setAttribute('aria-label','Закрыть меню');
+ drawer.setAttribute('aria-hidden','false');drawer.inert=false;drawer.classList.add('is-open');$('menu-backdrop').classList.add('is-open');
+ $('app').inert=true;$('dba-catalogue').inert=true;$('menu-toggle').tabIndex=-1;
+ document.body.classList.add('menu-open');$('menu-close').focus();
+}
+function closeMenu(returnFocus=true){
+ const drawer=$('dba-drawer');
+ $('menu-toggle').setAttribute('aria-expanded','false');$('menu-toggle').setAttribute('aria-label','Открыть меню');
+ drawer.setAttribute('aria-hidden','true');drawer.inert=true;drawer.classList.remove('is-open');$('menu-backdrop').classList.remove('is-open');
+ $('app').inert=false;$('dba-catalogue').inert=false;$('menu-toggle').removeAttribute('tabindex');
+ document.body.classList.remove('menu-open');
+ if(returnFocus)$('menu-toggle').focus();
+}
+$('menu-toggle').addEventListener('click',openMenu);
+$('menu-close').addEventListener('click',()=>closeMenu());
+$('menu-backdrop').addEventListener('click',()=>closeMenu());
+$('nav').addEventListener('click',event=>{if(event.target.closest('a'))closeMenu()});
+document.addEventListener('keydown',event=>{
+ if($('menu-toggle').getAttribute('aria-expanded')!=='true')return;
+ if(event.key==='Escape'){closeMenu();return}
+ if(event.key==='Tab'){
+  const items=[...$('dba-drawer').querySelectorAll('a[href],button:not([disabled])')];
+  const first=items[0],last=items[items.length-1];
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+ }
+});
 function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
  <p>DBA — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
  <div class="row"><button class="pri" onclick="goLogin()">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
@@ -187,10 +280,12 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};view='home';render()}return}
+ if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name||user.email!==p.email){user.name=p.name;user.email=p.email;nav()}return}
- user={id:p.id,role,name:p.name,email:p.email};if(view!=='app'){view='app';trainerPage='profile'}render();
+ user={id:p.id,role,name:p.name,email:p.email};
+ if(['home','account'].includes(routeFromHash().type))navigate(role==='trainer'?'/trainer':role==='client'?'/client':'/club');
+ else render();
  if(role==='trainer')refreshTrainerData()}
 async function refreshTrainerData(){
  if(!user||user.role!=='trainer')return;
@@ -206,10 +301,10 @@ async function refreshTrainerData(){
  }
  render()}
 window.dbaRefreshTrainerData=refreshTrainerData;
-function logout(){trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;view='home';render();window.dbaSignOut?.()}
+function logout(){trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
- <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:10px">Тренеры клуба</h3>
+ <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:var(--space-3)">Тренеры клуба</h3>
  ${tr.length?tr.map(t=>`<div><b>${esc(t.name)}</b> — ${esc(t.spec)} <span class="tag">${esc(t.price)}</span></div>`).join(''):'<div class="mut">Тренеров пока нет</div>'}</div>`}
 function catalog(){return `<h1>Найти клуб</h1><div class="card"><input id="q" placeholder="Название, город, район, регион или страна" oninput="filterClubs()"></div>
  <div id="clubs" class="grid">${S.clubs.map(clubCard).join('')}</div>`}
@@ -232,7 +327,7 @@ function invite(){const n=$('invName').value.trim();if(!n)return toast('Введ
  S.invites.push({name:n,status:'ожидает подтверждения тренера'});save();render();toast('Приглашение отправлено')}
 function regClub(){const n=$('ncName').value.trim(),city=$('ncCity').value.trim();if(!n||!city)return toast('Нужны название и город');
  S.clubs.push({id:'c'+Date.now(),name:n,city,district:$('ncDist').value,region:$('ncReg').value,country:$('ncCountry').value,contact:$('ncContact').value,about:'Новый клуб в DBA.'});
- save();view='catalog';render();toast('Клуб зарегистрирован и появился в каталоге')}
+ save();navigate('/clubs');toast('Клуб зарегистрирован и появился в каталоге')}
 function clientStats(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status==='done');
  const assigned=S.workouts.filter(w=>w.clientId===u.id&&w.status!=='done');
  const pk=S.packages.filter(p=>p.clientId===u.id);
@@ -260,19 +355,21 @@ function updateInviteCooldownLabels(){
  })}
 function scheduleCooldownRefresh(){
  clearTimeout(cooldownTimer);
- if(!user||user.role!=='trainer'||trainerPage!=='clients'||trainerData.status!=='ready')return;
+ if(!user||user.role!=='trainer'||routeFromHash().type!=='trainees'||trainerData.status!=='ready')return;
  const waits=trainerData.invitations.map(inviteCooldown).filter(ms=>ms>0);
  if(waits.length)cooldownTimer=setTimeout(()=>{updateInviteCooldownLabels();scheduleCooldownRefresh()},Math.min(60000,...waits))}
-function trainerClients(u,pend){scheduleCooldownRefresh();return `
+function trainerClients(pend){scheduleCooldownRefresh();return `
  ${pend.length?`<div class="card"><h2>Приглашения от клубов</h2>${pend.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> приглашён в GEE GYM</span><button class="pri" onclick="accept('${t.id}')">Подтвердить</button></div>`).join('')}</div>`:''}
  <div class="grid"><div class="card"><h2>Мои подопечные</h2>
  <h3>Активные</h3>
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка подопечных…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить подопечных: ${esc(trainerData.error)}</div>`:''}
- ${trainerData.status==='ready'&&trainerData.clients.length?trainerData.clients.map(link=>`<div class="card">
-  <b>${esc(link.client?.full_name||'Клиент')}</b>
-  ${link.started_at?`<div class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</div>`:''}
- </div>`).join(''):trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
+ ${trainerData.status==='ready'&&trainerData.clients.length?trainerData.clients.map(link=>{
+  const id=link.client?.id||link.client_id||link.id;
+  return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}">
+   <b>${esc(link.client?.full_name||'Клиент')}</b>
+   ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
+  </a>`}).join(''):trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
  <h3>Ожидают ответа</h3>
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка приглашений…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить приглашения: ${esc(trainerData.error)}</div>`:''}
@@ -296,24 +393,18 @@ function trainerClients(u,pend){scheduleCooldownRefresh();return `
  <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
  <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
  <div id="ci-result" aria-live="polite"></div></div></div>
- ${u?`<h2>Карточка клиента · ${esc(u.name)}</h2>${clientStats(u)}
- <div class="grid"><div class="card"><h2>План КБЖУ клиента</h2><div class="row">
- ${['k','p','f','c'].map(x=>`<label>${{k:'Ккал',p:'Белки',f:'Жиры',c:'Углеводы'}[x]}<input id="plan_${x}" type="number" value="${S.kbju.plan[x]}"></label>`).join('')}</div>
- <button class="pri" onclick="savePlan()">Сохранить план</button>
- <div class="mut">Факт клиента сегодня: ${S.kbju.fact.k} ккал · Б ${S.kbju.fact.p} · Ж ${S.kbju.fact.f} · У ${S.kbju.fact.c}</div></div>
- <div class="card"><h2>Присоединить пакет</h2>
- <label>Мой готовый пакет</label><select id="pkTpl">${S.packageTemplates.map(t=>`<option value="${t.id}" ${pkgActive(t)?'':'disabled'}>${esc(t.name)} — тренировок: ${t.workoutIds.length}${pkgActive(t)?'':' (не активен)'}</option>`).join('')}</select>
- <button class="pri" onclick="attachPackage()" ${S.packageTemplates.some(pkgActive)?'':'disabled'}>Присоединить пакет клиенту</button>
- ${S.packageTemplates.some(t=>!pkgActive(t))?'<div class="mut">Неактивные пакеты назначить нельзя — включите их в «Моих пакетах».</div>':''}
- <div class="mut">Пакеты клиента: ${S.packages.filter(p=>p.clientId===u.id).map(p=>esc(p.name)+' — осталось '+p.left+' из '+p.total).join('; ')||'нет'}</div></div></div>
- <div class="card"><h2>Добавить кастомную тренировку</h2>
- <label>Название</label><input id="cwTitle" value="Кастомная тренировка">
- <label>Дата</label><input id="cwDate" type="date" value="${new Date().toISOString().slice(0,10)}">
- <label>Упражнения, по одному в строке: название | план</label>
- <textarea id="cwEx" rows="4">Приседания | 4×10
-Жим ногами | 3×12</textarea>
- <button class="pri" onclick="addCustomWorkout()">Добавить клиенту</button></div>
- ${results(u)}`:''}`}
+ `}
+function trainerClientDetail(id){
+ if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка карточки клиента…</p></div>';
+ if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить карточку клиента: ${esc(trainerData.error)}</p></div>`;
+ const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
+ if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
+ const client=S.clients.find(item=>item.id===id);
+ return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
+ <h1>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</h1>
+ ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
+ ${client?`${clientStats(client)}${results(client)}`:'<div class="card"><p class="mut">Подробная анкета пока недоступна.</p></div>'}`;
+}
 function trainerProfile(){const pr=S.trainerProfile;
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
  ${pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}
@@ -341,13 +432,13 @@ function saveProfile(){S.trainerProfile={photo:$('prPhoto').value.trim(),name:$(
 // DBA-M05: конструктор тренировки — тренировка собирается из блоков-упражнений.
 function blankExercise(){return{name:'',sets:'',reps:'',weight:'',note:''}}
 function openCreateWorkout(){workoutMode='create';editWorkoutId=null;
- workoutDraft={title:'',exercises:[blankExercise()]};render();window.scrollTo(0,0)}
+ workoutDraft={title:'',exercises:[blankExercise()]};navigate('/workouts/new');window.scrollTo(0,0)}
 function openWorkout(id){const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
  workoutMode='edit';editWorkoutId=id;
  workoutDraft={title:w.title,exercises:(w.exercises||[]).map(e=>({...parseExercise(e)}))};
  if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];
- render();window.scrollTo(0,0)}
-function backToWorkouts(){workoutMode='list';editWorkoutId=null;workoutDraft=null;render()}
+ navigate('/workouts/'+encodeURIComponent(id));window.scrollTo(0,0)}
+function backToWorkouts(){workoutMode='list';editWorkoutId=null;workoutDraft=null;navigate('/workouts')}
 function updDraftTitle(v){if(workoutDraft)workoutDraft.title=v}
 function updEx(i,field,v){if(!workoutDraft||!workoutDraft.exercises[i])return;workoutDraft.exercises[i][field]=v;
  if(field==='name')delete workoutDraft.exercises[i].exerciseId}
@@ -398,13 +489,13 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
  </div></div>`}
 function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint=''){const d=workoutDraft;
  return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
- <h2 style="margin-top:12px">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
+ <h2 style="margin-top:var(--space-3)">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
  <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес и отдых/заметка.</div>
  <section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>
  <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">
  ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
  <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
- <button class="pri" onclick="${saveFn}()" style="padding:14px 20px;font-size:16px">${saveLabel}</button></div>`}
+ <button class="pri" onclick="${saveFn}()" style="padding:var(--space-4) var(--space-5);font-size:16px">${saveLabel}</button></div>`}
 function draftExercises(){return workoutDraft.exercises
  .map(e=>({name:String(e.name||'').trim(),sets:String(e.sets||'').trim(),reps:String(e.reps||'').trim(),
   weight:String(e.weight||'').trim(),note:String(e.note||'').trim(),...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))
@@ -423,12 +514,12 @@ function trainerWorkouts(){
 function saveEditedWorkout(){const w=S.trainerWorkouts.find(x=>x.id===editWorkoutId);if(!w)return backToWorkouts();
  const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
  const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
- w.title=t;w.exercises=ex;save();workoutMode='list';editWorkoutId=null;workoutDraft=null;render();
+ w.title=t;w.exercises=ex;save();workoutMode='list';editWorkoutId=null;workoutDraft=null;navigate('/workouts');
  toast('Тренировка «'+t+'» обновлена')}
 function addTrainerWorkout(){const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
  const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
  S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();
- workoutMode='list';workoutDraft=null;render();
+ workoutMode='list';workoutDraft=null;navigate('/workouts');
  toast('Тренировка «'+t+'» сохранена в «Мои тренировки»')}
 // DBA-M13 (прототип): «Мои пакеты» — каждый пакет отдельной плиткой; пакет открывается,
 // внутри каждая тренировка — отдельная строка со своей кнопкой «Редактировать».
@@ -479,14 +570,14 @@ function packageView(t){const ids=pkgClientIds(t),on=pkgActive(t);
  ${on?'':'<div class="mut">Пакет не активен: его нельзя назначить клиенту, но можно редактировать и дублировать.</div>'}
  <div class="pkgActions"><button class="pri" onclick="editPackage('${t.id}')">✎ Редактировать пакет</button>
  <button onclick="duplicatePackage('${t.id}')">⧉ Дублировать пакет</button></div>
- <h3 style="margin-top:14px">Тренировки в пакете</h3>
+ <h3 style="margin-top:var(--space-3)">Тренировки в пакете</h3>
  ${t.workoutIds.map((id,i)=>{const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return'';
   return `<div class="pkgWorkout"><span class="exNum">${i+1}</span><div class="pkgWorkoutMain"><b>${esc(w.title)}</b>
   <div class="mut">${(w.exercises||[]).map(e=>{e=parseExercise(e);return esc(e.name)+(exPlan(e)?' · '+esc(exPlan(e)):'')}).join(' · ')||'Упражнений нет'}</div></div>
   <button onclick="openPackageWorkout('${t.id}',${i})" aria-label="Редактировать тренировку ${esc(w.title)}">✎ Редактировать</button></div>`}).join('')||'<div class="mut">В пакете пока нет тренировок</div>'}</div>`}
 function packageEditor(){const d=packageDraft,isNew=!!d.fromCopy;
  return `<div class="card"><button onclick="cancelPackageEdit()">← ${isNew?'Мои пакеты':'Назад к пакету'}</button>
- <h2 style="margin-top:12px">Редактировать пакет</h2>
+ <h2 style="margin-top:var(--space-3)">Редактировать пакет</h2>
  ${isNew?'<div class="mut">Это копия пакета. Измените название и тренировки под нового клиента.</div>':''}
  <label>Название пакета</label><input id="pkgEditName" value="${esc(d.name)}" oninput="packageDraft.name=this.value">
  <label>Тренировки в пакете</label>
@@ -496,16 +587,16 @@ function packageEditor(){const d=packageDraft,isNew=!!d.fromCopy;
   <div class="exTools" style="margin:0"><button onclick="movePackageDraftWorkout(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх">↑</button>
   <button onclick="movePackageDraftWorkout(${i},1)" ${i===d.workoutIds.length-1?'disabled':''} aria-label="Вниз">↓</button>
   <button onclick="removePackageDraftWorkout(${i})" aria-label="Убрать из пакета">✕</button></div></div>`}).join('')||'<div class="mut">В пакете пока нет тренировок</div>'}
- <div class="row" style="margin-top:8px"><select id="pkgAddWorkout">${S.trainerWorkouts.map(w=>`<option value="${w.id}">${esc(w.title)}</option>`).join('')}</select>
+ <div class="row" style="margin-top:var(--space-2)"><select id="pkgAddWorkout">${S.trainerWorkouts.map(w=>`<option value="${w.id}">${esc(w.title)}</option>`).join('')}</select>
  <button style="flex:0 0 auto" onclick="addPackageDraftWorkout()">＋ Добавить тренировку</button></div>
- <div class="row"><button class="pri" onclick="savePackageEdit()" style="padding:14px 20px;font-size:16px">Сохранить пакет</button>
+ <div class="row"><button class="pri" onclick="savePackageEdit()" style="padding:var(--space-4) var(--space-5);font-size:16px">Сохранить пакет</button>
  <button onclick="cancelPackageEdit()" style="flex:0 0 auto">Отмена</button></div></div>`}
-function openPackage(id){packageMode='open';openPackageId=id;packageDraft=null;render();window.scrollTo(0,0)}
-function backToPackages(){packageMode='list';openPackageId=null;packageDraft=null;render()}
+function openPackage(id){packageMode='open';openPackageId=id;packageDraft=null;navigate('/packages/'+encodeURIComponent(id));window.scrollTo(0,0)}
+function backToPackages(){packageMode='list';openPackageId=null;packageDraft=null;navigate('/packages')}
 function editPackage(id,fromCopy){const t=S.packageTemplates.find(x=>x.id===id);if(!t)return;
- openPackageId=id;packageMode='edit';packageDraft={name:t.name,workoutIds:[...t.workoutIds],fromCopy:!!fromCopy};render();window.scrollTo(0,0)}
+ openPackageId=id;packageMode='edit';packageDraft={name:t.name,workoutIds:[...t.workoutIds],fromCopy:!!fromCopy};navigate('/packages/'+encodeURIComponent(id)+'/edit');window.scrollTo(0,0)}
 function cancelPackageEdit(){const back=packageDraft&&packageDraft.fromCopy;packageDraft=null;
- if(back)return backToPackages();packageMode='open';render()}
+ if(back)return backToPackages();packageMode='open';navigate('/packages/'+encodeURIComponent(openPackageId))}
 function movePackageDraftWorkout(i,dir){const a=packageDraft.workoutIds,j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
 function removePackageDraftWorkout(i){packageDraft.workoutIds.splice(i,1);render()}
 function addPackageDraftWorkout(){const id=$('pkgAddWorkout')&&$('pkgAddWorkout').value;if(!id)return toast('Сначала создайте тренировку в «Моих тренировках»');
@@ -514,7 +605,7 @@ function savePackageEdit(){const t=S.packageTemplates.find(x=>x.id===openPackage
  const n=packageDraft.name.trim();if(!n)return toast('Введите название пакета');
  const ids=packageDraft.workoutIds.filter(id=>S.trainerWorkouts.some(w=>w.id===id));
  if(!ids.length)return toast('Добавьте в пакет хотя бы одну тренировку');
- t.name=n;t.workoutIds=ids;save();packageDraft=null;packageMode='open';render();toast('Пакет «'+n+'» сохранён')}
+ t.name=n;t.workoutIds=ids;save();packageDraft=null;packageMode='open';navigate('/packages/'+encodeURIComponent(t.id));toast('Пакет «'+n+'» сохранён')}
 function togglePackageActive(id){const t=S.packageTemplates.find(x=>x.id===id);if(!t)return;
  t.active=!pkgActive(t);save();render();
  toast(t.active?'Пакет «'+t.name+'» активен — его можно назначить клиенту':'Пакет «'+t.name+'» не активен — назначить клиенту нельзя')}
@@ -528,8 +619,10 @@ function pkgWorkoutShared(t,i){const id=t.workoutIds[i];let c=0;S.packageTemplat
 function openPackageWorkout(pid,i){const t=S.packageTemplates.find(x=>x.id===pid);const w=t&&S.trainerWorkouts.find(x=>x.id===t.workoutIds[i]);if(!w)return;
  openPackageId=pid;packageWorkoutIdx=i;packageMode='workout';
  workoutDraft={title:w.title,exercises:(w.exercises||[]).map(e=>({...parseExercise(e)}))};
- if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];render();window.scrollTo(0,0)}
-function backToPackage(){workoutDraft=null;packageWorkoutIdx=null;packageMode=openPackageId?'open':'list';render()}
+ if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];
+ navigate('/packages/'+encodeURIComponent(pid)+'/workouts/'+i);window.scrollTo(0,0)}
+function backToPackage(){workoutDraft=null;packageWorkoutIdx=null;packageMode=openPackageId?'open':'list';
+ if(openPackageId)navigate('/packages/'+encodeURIComponent(openPackageId));else navigate('/packages')}
 function savePackageWorkout(){const t=S.packageTemplates.find(x=>x.id===openPackageId);if(!t)return backToPackages();
  const w=S.trainerWorkouts.find(x=>x.id===t.workoutIds[packageWorkoutIdx]);if(!w)return backToPackage();
  const title=workoutDraft.title.trim();if(!title)return toast('Введите название тренировки');
@@ -554,9 +647,6 @@ function addCustomWorkout(){const ex=$('cwEx').value.split('\n').filter(Boolean)
  if(!ex.length)return toast('Добавьте упражнения');
  S.workouts.unshift({id:'w'+Date.now(),clientId:selClient,title:$('cwTitle').value||'Кастомная тренировка',
   date:$('cwDate').value,status:'assigned',exercises:ex});save();render();toast('Кастомная тренировка добавлена клиенту')}
-function trainer(){const pend=S.trainers.filter(t=>t.status==='invited');
- const page=trainerPage==='profile'?trainerProfile():trainerPage==='workouts'?trainerWorkouts():trainerPage==='packages'?trainerPackages():trainerClients(null,pend);
- return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${page}`}
 async function inviteClient(){
  const email=$('ciContact').value.trim(),button=$('ci-submit'),result=$('ci-result');
  if(!email){$('ciContact').focus();return toast('Введите email клиента')}
@@ -634,15 +724,15 @@ function inviteAcceptance(token){
 }
 async function acceptClientInvite(event){
  event.preventDefault();
- const token=new URLSearchParams(location.search).get('invite')||'',button=$('invite-accept'),error=$('invite-error');
+ const token=routeFromHash().token||'',button=$('invite-accept'),error=$('invite-error');
  const payload={token};
  if(!user){payload.email=$('invite-email').value.trim();payload.password=$('invite-password').value;payload.full_name=$('invite-name').value.trim()}
  button.disabled=true;error.textContent='';
  try{
   if(typeof window.dbaAcceptClientInvite!=='function')throw new Error('Сервис приглашений пока недоступен');
   await window.dbaAcceptClientInvite(payload);
-  history.replaceState(null,'',location.pathname+location.hash);
-  view='app';toast('Приглашение принято');render();
+  history.replaceState(null,'',location.pathname+'#/client');
+  toast('Приглашение принято');render();
  }catch(err){error.textContent=err?.message||String(err)}
  finally{if($('invite-accept'))$('invite-accept').disabled=false}
 }
@@ -679,9 +769,73 @@ function finish(id){const w=S.workouts.find(x=>x.id===id);
  const p=S.packages.find(p=>p.clientId==='u1'&&p.left>0);if(p)p.left--;save();render();toast('Тренировка завершена, занятие списано из пакета')}
 function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
 function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
-function render(){nav();
- const invite=new URLSearchParams(location.search).get('invite');
- $('app').innerHTML=invite?inviteAcceptance(invite):view==='home'?home():view==='catalog'?catalog():user?{club,trainer,client}[user.role]():home()}
+function prepareRoute(route){
+ if(route.type==='workouts'){
+  workoutMode='list';editWorkoutId=null;workoutDraft=null;
+ }
+ if(route.type==='workout-new'&&(workoutMode!=='create'||!workoutDraft)){
+  workoutMode='create';editWorkoutId=null;workoutDraft={title:'',exercises:[blankExercise()]};
+ }
+ if(route.type==='workout-edit'&&(workoutMode!=='edit'||editWorkoutId!==route.id)){
+  const workout=S.trainerWorkouts.find(item=>item.id===route.id);
+  if(workout){workoutMode='edit';editWorkoutId=route.id;workoutDraft={title:workout.title,exercises:(workout.exercises||[]).map(e=>({...parseExercise(e)}))};
+   if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()]}
+ }
+ if(route.type==='packages'){
+  packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null;workoutDraft=null;
+ }
+ if(route.type==='package'){
+  packageMode='open';openPackageId=route.id;packageDraft=null;packageWorkoutIdx=null;workoutDraft=null;
+ }
+ if(route.type==='package-edit'&&(packageMode!=='edit'||openPackageId!==route.id||!packageDraft)){
+  const item=S.packageTemplates.find(item=>item.id===route.id);
+  if(item){openPackageId=route.id;packageMode='edit';packageDraft={name:item.name,workoutIds:[...item.workoutIds]}}
+ }
+ if(route.type==='package-workout'&&(packageMode!=='workout'||openPackageId!==route.id||packageWorkoutIdx!==route.index)){
+  const item=S.packageTemplates.find(item=>item.id===route.id),workout=item&&S.trainerWorkouts.find(candidate=>candidate.id===item.workoutIds[route.index]);
+  if(workout){openPackageId=route.id;packageWorkoutIdx=route.index;packageMode='workout';workoutDraft={title:workout.title,exercises:(workout.exercises||[]).map(e=>({...parseExercise(e)}))};
+   if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()]}
+ }
+}
+function routeContent(route){
+ const needsTrainer=['trainer','trainees','trainee','workouts','workout-new','workout-edit','packages','package','package-edit','package-workout'].includes(route.type);
+ if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
+ if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
+ if(['package','package-edit','package-workout'].includes(route.type)){
+  const item=S.packageTemplates.find(candidate=>candidate.id===route.id);
+  if(!item||route.type==='package-workout'&&(!Number.isInteger(route.index)||!S.trainerWorkouts.some(workout=>workout.id===item.workoutIds[route.index])))
+   return `<div class="card"><h1>Пакет не найден</h1><a class="btnlink" href="#/packages">Вернуться к пакетам</a></div>`;
+ }
+ switch(route.type){
+  case'home':return home();
+  case'clubs':return catalog();
+  case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
+  case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}`;
+  case'trainees':return `<h1>Мои подопечные</h1>${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
+  case'trainee':return trainerClientDetail(route.id);
+  case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
+  case'packages':case'package':case'package-edit':case'package-workout':
+   return `<h1>Мои пакеты</h1>${trainerPackages()}`;
+  case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+  case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
+  case'invite':return inviteAcceptance(route.token);
+  case'not-found':return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="${user?.role==='trainer'?'#/trainer':'#/home'}">Вернуться</a></div>`;
+  case'catalogue':case'favorites':return '';
+  default:return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="#/home">Вернуться на главную</a></div>`;
+ }
+}
+function render(){
+ const route=routeFromHash();
+ prepareRoute(route);
+ nav();
+ const catalogVisible=route.type==='catalogue'||route.type==='favorites';
+ $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
+ $('app').innerHTML=routeContent(route);
+ window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
+}
+window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');render()});
+if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
+ history.replaceState(null,'',location.pathname+location.search+'#/home');
 render();
 </script>
 <script src="supabase-config.js"></script>

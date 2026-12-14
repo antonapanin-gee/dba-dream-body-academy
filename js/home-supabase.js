@@ -154,6 +154,7 @@ const freshUi = () => ({ favOpen: false, ownOpen: false, building: false, buildT
   query: '', muscle: '', picked: /** @type {string[]} */ ([]) });
 // UI state of the trainer tools (two buttons + their panels).
 let ui = freshUi();
+let favoritesRoute = false;
 
 function renderTools() {
   const tools = $('dba-tools');
@@ -362,6 +363,18 @@ $('dba-catalogue-body').addEventListener('submit', (e) => {
   if (id === 'dba-build-form') onBuild(e);
   else if (id === 'dba-own-form') onOwnSave(e);
 });
+
+function syncNavigation(event) {
+  const next = event.detail?.type === 'favorites';
+  if (next === favoritesRoute) return;
+  favoritesRoute = next;
+  ui.favOpen = next;
+  if (!next) ui.building = false;
+  renderTools();
+  if (next) loadSaved().then(() => { if (favoritesRoute) renderTools(); });
+}
+window.addEventListener('dba:route', syncNavigation);
+syncNavigation({ detail: { type: location.hash === '#/favorites' ? 'favorites' : '' } });
 
 // «Выйти» in the app menu signs out of Supabase (one session for app + catalogues).
 win().dbaSignOut = () => dba.auth.signOut().catch(() => {}).finally(render);
