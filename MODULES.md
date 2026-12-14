@@ -53,7 +53,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M04 — Trainer–client relationships
 - **Purpose:** Who trains whom; the basis of every trainer permission.
-- **Key entities:** `trainer_clients` (status `pending/active/declined/ended`, optional `club_id`), RPCs `respond_trainer_client`, `end_trainer_client`, helper `private.is_trainer_of()`.
+- **Key entities:** `trainer_clients` (status `pending/active/declined/ended`, optional `club_id`), `client_invitations` (pending invites, delivery metadata, token hash and server-encrypted link token), RPCs `respond_trainer_client`, `end_trainer_client`, helper `private.is_trainer_of()`.
 - **Dependencies:** M01–M03.
 - **Status:** Schema+API.
 - **Acceptance criteria:**
@@ -61,6 +61,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - Only **active** links grant access to client data (intake, plans, diary, workout logs, chat start).
   - Ending a link immediately revokes the trainer's access.
   - At most one open (pending/active) link per trainer–client pair.
+- Trainers see active clients and pending invitations from Supabase; pending invitations can be resent once per 24 hours or have their original link copied without sending another email.
 - **[ASSUMPTION]** When a club admin pairs a trainer with a client, the client confirms (the trainer is assumed to agree as club staff).
 
 ## DBA-M05 — Workout programs & templates

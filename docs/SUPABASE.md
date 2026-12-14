@@ -15,6 +15,7 @@ supabase/
     20261211090300_nutrition_kbju.sql               M07: nutrition plans, daily targets, foods, meal entries, daily summary RPC
     20261211090400_workouts.sql                     M05–M06: exercises, templates, plans, sessions, exercises, sets, template->session RPC
     20261213100000_client_invitations.sql               M04: client invitations, token RPCs and RLS
+    20261213110000_client_invitation_resend_and_links.sql M04: encrypted link recovery and resend cooldown
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token acceptance and trainer-client link
@@ -43,15 +44,20 @@ or password-bearing DB URL appears in tracked files.
 
 ## Client invitations
 
-`send-invite` creates a seven-day `client_invitations` row, stores only a SHA-256 token hash,
-and returns the one-time `/?invite=<token>` link to the signed-in trainer. It sends new-account
+`send-invite` creates a seven-day `client_invitations` row, stores a SHA-256 token hash and an
+AES-GCM-encrypted copy of the token, and returns the `/?invite=<token>` link to the signed-in trainer.
+The encryption key is derived from the existing server-only service-role key; plaintext tokens are
+never stored or returned by table queries. A trainer can copy the original pending link without
+sending another email. Resends reuse the pending row and are rate-limited to one per 24 hours.
+It sends new-account
 invitations with Supabase Auth's Invite User template; for an existing account it requests a
 Supabase Auth magic link. If either email request fails, the invitation link is still returned
 for the trainer to copy and share. `accept-invite` verifies the token, expiry, email, and client
 account, then activates or reuses the `trainer_clients` row. A new client can set a password from
 the invitation page, so accepting the trainer's link does not depend on the invitation email.
-Raw tokens are returned only to the trainer by `send-invite`; they are not stored in the database
-or returned by invitation table queries. The database records delivery state and a sanitized
+Raw tokens are returned only to the trainer by `send-invite` and its authenticated copy-link action;
+they are never returned by invitation table queries. Encrypted token material is cleared when an
+invitation is accepted, expired, or revoked. The database records delivery state and a sanitized
 provider error code, not the provider response or personal data.
 
 The only owner-side setup for delivery is in **Dashboard → Authentication**:
