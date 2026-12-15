@@ -151,7 +151,7 @@ jobs:
                 body="$(curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
                      --data-urlencode "sql=$2" --data-urlencode "iso_timestamp_start=$start" \
                      --data-urlencode "iso_timestamp_end=$end" \
-                     "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all")"
+                     "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs")"
                 grep -q 'Too Many Requests' <<<"$body" || break
                 sleep $((attempt * 15))
               done
