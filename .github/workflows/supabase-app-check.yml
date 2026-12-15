@@ -134,6 +134,16 @@ jobs:
              select 'trainer profiles', count(*)::text from public.profiles where account_role = 'trainer'
              union all
              select 'trainer_clients', status::text || ': ' || count(*) from public.trainer_clients group by status
+             union all
+             select 'service_role privileges', c.relname || ': ' || coalesce((
+                      select string_agg(p, ',' order by p) from unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+                       where has_table_privilege('service_role', c.oid, p)), 'none')
+               from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname = 'public' and c.relkind = 'r'
+             union all
+             select 'default privileges in public', pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype || ': ' || d.defaclacl::text
+               from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
+              where n.nspname = 'public'
              order by 1, 2"
           curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
