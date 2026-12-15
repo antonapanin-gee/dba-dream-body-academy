@@ -47,6 +47,9 @@ for f in "${ROOT}"/supabase/tests/[0-9]*_*.sql; do
   "${PSQL[@]}" -o /dev/null -f "$f"
 done
 
+echo "==> test (generated) send-invite payload -> issue_client_invitation"
+node "${ROOT}/scripts/sql-invite-payload-test.mjs" | "${PSQL[@]}" -o /dev/null -f -
+
 echo "==> RLS coverage: every public table must have RLS enabled"
 missing="$("${PSQL[@]}" -At -c "select string_agg(c.relname, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity")"
 if [[ -n "${missing}" ]]; then
