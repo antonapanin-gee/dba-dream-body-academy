@@ -88,6 +88,20 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-draft-remove{width:30px;height:30px;padding:0;border-radius:50%;line-height:1;font-size:18px;color:#68705f;flex:0 0 auto}
 .dba-fav--row{position:static;flex:0 0 auto;width:34px;height:34px}.dba-fav--row svg{width:17px;height:17px}
 .dba-fav-filters{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-2) 0}.dba-fav-filters input{flex:2 1 200px;margin:0}.dba-fav-filters select{flex:1 1 160px;margin:0}
+/* DBA-M05 muscle groups: catalogue filter, chips of own exercises, group editor on own cards */
+.dba-ex-filters input{flex:2 1 240px}.dba-ex-filters select{flex:1 1 200px}
+.dba-chips{border:0;margin:var(--space-2) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.dba-chips legend{font-size:13px;color:#68705f;padding:0;margin-bottom:var(--space-2)}
+.dba-chips .dba-chip{position:relative;display:inline-flex;align-items:center;min-height:40px;margin:0;padding:0 var(--space-3);border:1px solid #ccd4bf;border-radius:99px;background:#fff;color:#172012;font-size:14px;line-height:1.2;cursor:pointer;user-select:none}
+.dba-chip input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.dba-chip:hover{border-color:#9fc92e}.dba-chip:focus-within{outline:2px solid #7aa600;outline-offset:2px}
+.dba-chip.on{background:#eef6d8;border-color:#9fc92e;font-weight:600}
+.dba-chip.main{background:#172012;border-color:#172012;color:#b7e33c}
+.dba-chip:has(input:disabled){opacity:.45;cursor:not-allowed}
+.dba-group-btn{align-self:flex-start;min-height:40px;font-size:14px}.dba-group-btn--none{border-color:#9fc92e;background:#f1f8e0}
+.dba-group-edit{border-top:1px solid #edf0e8;padding-top:var(--space-2)}
+.dba-nogroup,.dba-nogroup-hint{color:#7a5d00}
+@media(max-width:600px){.dba-chips .dba-chip{min-height:44px}}
 .dba-fav-pick{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-3);cursor:pointer;color:#172012;font-size:15px}
 .dba-fav-pick input{width:22px;height:22px;margin:0;flex:0 0 auto;accent-color:#7aa600}
 .dba-fav-panel li{padding:var(--space-2) 0}.dba-fav-panel li.is-picked{background:#f1f8e0;border-radius:8px}
@@ -242,6 +256,9 @@ function routeFromHash(){
  if(location.hash==='#/auth/complete')return{type:'auth-complete',key:'auth-complete'};
  const invite=new URLSearchParams(location.search).get('invite');
  if(invite)return{type:'invite',token:invite,key:'invite:'+invite};
+ // DBA-M05: the catalogue may be opened filtered by a muscle group (#/catalogue?muscle=<code>).
+ const catalogueQuery=location.hash.match(/^#\/catalogue\?(.*)$/);
+ if(catalogueQuery)return{type:'catalogue',key:'catalogue',muscle:new URLSearchParams(catalogueQuery[1]).get('muscle')||''};
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
  if(!parts.length)return{type:'home',key:'home'};
  const [page,id,sub,extra,detail]=parts;

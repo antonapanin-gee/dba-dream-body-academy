@@ -14,7 +14,9 @@ test('exerciseCard renders name, tags and description, escaped', () => {
   assert.match(html, /Присед &lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /<span class="tag">Ноги<\/span><span class="tag">Штанга<\/span>/);
-  assert.match(exerciseCard({ id: "e5", name: "X", muscle_group: "грудь, кор" }), /<span class="tag">грудь<\/span><span class="tag">кор<\/span>/);
+  assert.match(exerciseCard({ id: 'e5', name: 'X', muscle_group: 'грудь, кор' }), /<span class="tag">Грудь<\/span><span class="tag">Пресс<\/span>/, 'legacy text shown with the group names');
+  assert.match(exerciseCard({ id: 'e6', name: 'Y', muscle_group: 'Квадрицепс, Ягодицы', muscle_groups: ['hamstrings', 'glutes'], equipment: 'штанга' }),
+    /<span class="tag">Задняя поверхность бедра<\/span><span class="tag">Ягодицы<\/span><span class="tag">штанга<\/span>/, 'codes win over text');
   assert.match(html, /Desc/);
 });
 

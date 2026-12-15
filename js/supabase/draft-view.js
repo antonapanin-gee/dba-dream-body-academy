@@ -2,7 +2,7 @@
 // Pure HTML for the trainer tools above the exercise catalogue: the tool
 // buttons and the «Создать своё упражнение» form (the «Избранные упражнения»
 // panel is in favourites-view.js). No I/O; database values are escaped.
-import { esc } from './catalogue-cards.js';
+import { esc, groupChipsHtml } from './catalogue-cards.js';
 
 /** @param {number} n */
 export function exercisesWord(n) {
@@ -30,7 +30,11 @@ export function toolsHtml({ count, favOpen, ownOpen, favourites = true }) {
     + '<span aria-hidden="true">＋</span> Создать своё упражнение</button>';
 }
 
-/** «Создать своё упражнение» form. @param {{ busy?: boolean, error?: string }} [p] */
+/**
+ * «Создать своё упражнение» form. `chips: false` hides the muscle-group chips
+ * (server without the muscle-group migration).
+ * @param {{ busy?: boolean, error?: string, groups?: string[], chips?: boolean }} [p]
+ */
 export function ownFormHtml(p = {}) {
   return `<form id="dba-own-form" novalidate>
     <h3>Своё упражнение</h3>
@@ -43,6 +47,7 @@ export function ownFormHtml(p = {}) {
     </div>
     <label for="dba-own-notes">Заметки</label>
     <textarea id="dba-own-notes" name="notes" maxlength="1000" rows="2" placeholder="Темп, отдых, техника…"></textarea>
+    ${p.chips === false ? '' : groupChipsHtml({ name: 'groups', idPrefix: 'dba-own-group', picked: p.groups || [] })}
     <p class="dba-own-msg" id="dba-own-msg" role="alert">${esc(p.error || '')}</p>
     <div class="dba-build-actions"><button class="pri" type="submit" id="dba-own-save"${p.busy ? ' disabled' : ''}>Сохранить упражнение</button>
     <button type="button" data-own-cancel>Отмена</button></div>

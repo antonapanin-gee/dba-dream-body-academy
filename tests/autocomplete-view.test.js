@@ -16,7 +16,7 @@ test('row has option role, «+» badge and meta line', () => {
   assert.match(html, /role="option" id="L-opt-2"/);
   assert.match(html, /data-id="e1"/);
   assert.match(html, /class="dba-ac-badge" aria-hidden="true">\+</);
-  assert.match(html, /Barbell Squat · квадрицепсы · штанга/);
+  assert.match(html, /Barbell Squat · Квадрицепс · штанга/);
   assert.doesNotMatch(html, /is-added/);
 });
 

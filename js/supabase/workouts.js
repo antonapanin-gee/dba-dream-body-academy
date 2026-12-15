@@ -1,6 +1,7 @@
 // @ts-check
 // DBA-M05 workout templates/programs and DBA-M06 workout logs.
 import { unwrap } from './client.js';
+import { NO_GROUP, isMuscleCode, normalizeGroups } from './muscle-groups.js';
 
 /**
  * PostgREST `or()` filter matching the Russian or original (English) name.
@@ -28,21 +29,48 @@ async function searchExercises(build, query) {
 }
 
 /**
- * Global + own (+ trainer's, for clients) exercises visible under RLS, by name.
- * @param {any} sb @param {string} [query]
- * @param {{ limit?: number, offset?: number }} [page]
+ * Is the muscle-group migration (20261215090000) on the server? Until it is,
+ * the UI keeps the full 15-group list in the favourites filters (mapped from
+ * the text) but hides what needs the new column: the catalogue filter, group
+ * chips on own exercises and «Указать группу мышц».
+ * @param {any} sb
  */
-export async function listExercises(sb, query = '', { limit = 100, offset = 0 } = {}) {
+export async function hasMuscleGroups(sb) {
+  const { error } = await sb.from('muscle_groups').select('code').limit(1);
+  return !error;
+}
+
+/**
+ * Muscle-group filter on an exercises query: a group code (array contains it),
+ * NO_GROUP (no group at all) or '' (no filter). Unknown values are ignored.
+ * @param {any} q @param {string} [muscle]
+ */
+export function withMuscleFilter(q, muscle = '') {
+  if (muscle === NO_GROUP) return q.eq('muscle_groups', '{}');
+  if (isMuscleCode(muscle)) return q.contains('muscle_groups', [muscle]);
+  return q;
+}
+
+/**
+ * Global + own (+ trainer's, for clients) exercises visible under RLS, by name
+ * and optionally by muscle group (`muscle` = code or NO_GROUP).
+ * @param {any} sb @param {string} [query]
+ * @param {{ limit?: number, offset?: number, muscle?: string }} [page]
+ */
+export async function listExercises(sb, query = '', { limit = 100, offset = 0, muscle = '' } = {}) {
   return unwrap(await searchExercises((f) => {
-    const q = sb.from('exercises').select('*').eq('is_archived', false).order('name').range(offset, offset + limit - 1);
+    const q = withMuscleFilter(sb.from('exercises').select('*').eq('is_archived', false), muscle).order('name').range(offset, offset + limit - 1);
     return f ? q.or(f) : q;
   }, query));
 }
 
-/** Number of exercises listExercises would page through. @param {any} sb @param {string} [query] */
-export async function countExercises(sb, query = '') {
+/**
+ * Number of exercises listExercises would page through.
+ * @param {any} sb @param {string} [query] @param {{ muscle?: string }} [filter]
+ */
+export async function countExercises(sb, query = '', { muscle = '' } = {}) {
   const res = await searchExercises((f) => {
-    const q = sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false);
+    const q = withMuscleFilter(sb.from('exercises').select('id', { count: 'exact', head: true }).eq('is_archived', false), muscle);
     return f ? q.or(f) : q;
   }, query);
   unwrap(res);
@@ -100,8 +128,8 @@ export async function listSavedWorkouts(sb, limit = 5) {
 /**
  * Checks the «Создать своё упражнение» form; returns cleaned values or throws
  * an Error with a Russian message for the user.
- * @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown }} f
- * @returns {{ name: string, sets: number | null, reps: number | null, notes: string | null }}
+ * @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown, groups?: unknown }} f
+ * @returns {{ name: string, sets: number | null, reps: number | null, notes: string | null, groups: string[] }}
  */
 export function validateOwnExercise(f) {
   const name = String(f.name ?? '').replace(/\s+/g, ' ').trim();
@@ -119,7 +147,8 @@ export function validateOwnExercise(f) {
   const reps = int(f.reps, 1000, 'Повторы');
   const notes = String(f.notes ?? '').trim() || null;
   if (notes && notes.length > 1000) throw new Error('Заметка слишком длинная (до 1000 символов).');
-  return { name, sets, reps, notes };
+  const groups = normalizeGroups(f.groups);
+  return { name, sets, reps, notes, groups };
 }
 
 /**
@@ -136,11 +165,27 @@ export async function findOwnExercise(sb, ownerId, name) {
 /**
  * Saves an exercise in the caller's personal catalogue (trainers only; the
  * server refuses an exact duplicate name with code 23505).
- * @param {any} sb @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown }} f
+ * Muscle groups are sent only when picked, so the call also works against a
+ * server without the muscle-group migration.
+ * @param {any} sb @param {{ name?: unknown, sets?: unknown, reps?: unknown, notes?: unknown, groups?: unknown }} f
  */
 export async function createOwnExercise(sb, f) {
   const v = validateOwnExercise(f);
-  return unwrap(await sb.rpc('create_own_exercise', { p_name: v.name, p_sets: v.sets, p_reps: v.reps, p_notes: v.notes }));
+  /** @type {Record<string, unknown>} */
+  const args = { p_name: v.name, p_sets: v.sets, p_reps: v.reps, p_notes: v.notes };
+  if (v.groups.length) args.p_muscle_groups = v.groups;
+  return unwrap(await sb.rpc('create_own_exercise', args));
+}
+
+/**
+ * Sets the muscle groups of one of the caller's own exercises (RLS: owner only;
+ * at most 3, the first is the main group). Returns the updated row.
+ * @param {any} sb @param {string} exerciseId @param {unknown} groups
+ */
+export async function setOwnExerciseGroups(sb, exerciseId, groups) {
+  const codes = normalizeGroups(groups);
+  return unwrap(await sb.from('exercises').update({ muscle_groups: codes }).eq('id', exerciseId)
+    .not('owner_id', 'is', null).select().single());
 }
 
 /**
@@ -162,7 +207,7 @@ export async function removeDraftItem(sb, itemId) {
  * «Избранные упражнения»: the caller's favourite exercises with `use_count`
  * (how many times each was placed in the caller's saved workouts), most used first.
  * @param {any} sb
- * @returns {Promise<Array<{ id: string, name: string, name_en: string | null, muscle_group: string | null, equipment: string | null,
+ * @returns {Promise<Array<{ id: string, name: string, name_en: string | null, muscle_group: string | null, muscle_groups?: string[] | null, equipment: string | null,
  *   owner_id: string | null, default_sets: number | null, default_reps: number | null, default_notes: string | null,
  *   use_count: number, favorited_at: string }>>}
  */
