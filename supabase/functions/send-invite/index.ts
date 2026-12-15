@@ -1,5 +1,6 @@
 import { appBaseUrl, isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
+import { logFailure, logWarning } from '../_shared/failure-log.js';
 
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -64,11 +65,15 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { error: 'Источник запроса не поддерживается' }, 403);
   }
 
+  // Which step failed, for the sanitised error log (see _shared/failure-log.js).
+  let stage = 'auth';
   try {
     const user = await getRequestUser(request);
     if (!user) return jsonResponse(request, { error: 'Войдите в аккаунт тренера, чтобы пригласить клиента' }, 401);
 
+    stage = 'request';
     const body = await request.json();
+    stage = 'profile';
     const service = createServiceClient();
     const { data: profile, error: profileError } = await service
       .from('profiles').select('account_role').eq('id', user.id).maybeSingle();
@@ -78,6 +83,7 @@ Deno.serve(async (request) => {
     }
 
     if (body.action === 'copy-link') {
+      stage = 'copy-link';
       const invitationId = typeof body.invitation_id === 'string' ? body.invitation_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
         return jsonResponse(request, { error: 'Приглашение не найдено' }, 400);
@@ -111,6 +117,7 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Введите корректный email клиента' }, 400);
     }
 
+    stage = 'issue';
     const token = randomToken();
     const tokenHash = await hashToken(token);
     const sealedToken = await encryptToken(token);
@@ -134,6 +141,7 @@ Deno.serve(async (request) => {
     const inviteUrl = new URL(appBaseUrl(request));
     inviteUrl.searchParams.set('invite', token);
 
+    stage = 'email';
     let emailSent = false;
     let emailErrorCode = 'email_delivery_failed';
     try {
@@ -152,14 +160,20 @@ Deno.serve(async (request) => {
           },
         });
         if (!linkError) emailSent = true;
-        else emailErrorCode = sanitizedErrorCode(linkError);
+        else {
+          emailErrorCode = sanitizedErrorCode(linkError);
+          logWarning('send-invite', 'email-magic-link', linkError);
+        }
       } else {
         emailErrorCode = sanitizedErrorCode(inviteError);
+        logWarning('send-invite', 'email-invite', inviteError);
       }
-    } catch {
+    } catch (emailError) {
       emailErrorCode = 'email_delivery_failed';
+      logWarning('send-invite', 'email', emailError);
     }
 
+    stage = 'record';
     const deliveryStatus = emailSent ? 'sent' : 'failed';
     let deliveryRecorded = false;
     try {
@@ -169,8 +183,10 @@ Deno.serve(async (request) => {
         p_error_code: emailSent ? null : emailErrorCode,
       });
       deliveryRecorded = !deliveryRecordError;
-    } catch {
+      if (deliveryRecordError) logWarning('send-invite', 'record', deliveryRecordError);
+    } catch (recordError) {
       deliveryRecorded = false;
+      logWarning('send-invite', 'record', recordError);
     }
 
     return jsonResponse(request, {
@@ -182,6 +198,7 @@ Deno.serve(async (request) => {
       ...(emailSent ? {} : { email_error_code: emailErrorCode }),
     });
   } catch (error) {
+    logFailure('send-invite', stage, error);
     const message = error instanceof Error ? error.message : 'Unable to create invitation';
     const status = /Invalid or expired session|Invalid authorization header/.test(message) ? 401 : 500;
     return jsonResponse(request, {
