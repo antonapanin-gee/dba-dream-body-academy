@@ -150,9 +150,12 @@ jobs:
                    --data-urlencode "sql=$2" --data-urlencode "iso_timestamp_start=$start" \
                    --data-urlencode "iso_timestamp_end=$end" \
                    "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
-                | jq -r 'if .error then "  query error: \(.error | tostring | .[0:300])"
-                         else (.result // [])[] | "  \(.timestamp | if type == "number" then (. / 1000000 | floor | todate) else . end)  \(.status_code)  \(.method)  \(.path)"
-                         end'
+                | jq -r --arg w "$start .. $end" '
+                    if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
+                    elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
+                    else "  [\($w)] \((.result // []) | length) row(s)",
+                         ((.result // [])[] | "    \(.timestamp | if type == "number" then (. / 1000000 | floor | todate) else . end)  \(.status_code // "")  \(.method // "")  \(.path // "")  \(.level // "")  \(.msg // "")")
+                    end'
             done
           }
           logs "PostgREST/Auth calls made by the invitation functions" "
@@ -183,6 +186,27 @@ jobs:
              where (request.path like '/rest/v1/profiles%' or request.path like '/auth/v1/user%')
                and response.status_code in (401, 403)
              order by timestamp desc limit 50"
+      - name: Edge Function runtime log lines at warning/error level, last 48 h (emails masked)
+        run: |
+          now=$(date -u +%s)
+          sql="select timestamp, metadata.level as level, metadata.function_id as path, substr(event_message, 1, 240) as msg
+                 from function_logs cross join unnest(metadata) as metadata
+                where metadata.level in ('error', 'warning')
+                order by timestamp desc limit 50"
+          for back in 48 36 24 12; do
+            start=$(date -u -d "@$((now - back * 3600))" +%Y-%m-%dT%H:%M:%SZ)
+            end=$(date -u -d "@$((now - (back - 12) * 3600))" +%Y-%m-%dT%H:%M:%SZ)
+            curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                 --data-urlencode "sql=$sql" --data-urlencode "iso_timestamp_start=$start" \
+                 --data-urlencode "iso_timestamp_end=$end" \
+                 "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
+              | jq -r --arg w "$start .. $end" '
+                  if .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
+                  else "  [\($w)] \((.result // []) | length) row(s)",
+                       ((.result // [])[] | "    \(.timestamp | if type == "number" then (. / 1000000 | floor | todate) else . end)  \(.level)  \(.path)  \(.msg)")
+                  end' \
+              | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g'
+          done
       - name: API key types, legacy keys, JWT signing keys, function secret NAMES
         run: |
           api() { curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/$1"; }
