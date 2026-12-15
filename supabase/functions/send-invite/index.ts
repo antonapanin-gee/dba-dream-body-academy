@@ -1,50 +1,17 @@
 import { appBaseUrl, isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
+import { logFailure, logWarning } from '../_shared/failure-log.js';
+import {
+  hashInvitationToken,
+  issueInvitationArgs,
+  newInvitationToken,
+  openInvitationToken,
+} from '../_shared/invitation-token.js';
 
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function tokenEncryptionKey(): Promise<CryptoKey> {
+function serviceSecret(): string {
   const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!secret) throw new Error('Missing server configuration: SUPABASE_SERVICE_ROLE_KEY');
-  const keyBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
-  return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function fromHex(value: string): Uint8Array {
-  if (!/^(?:[0-9a-f]{2})+$/.test(value)) throw new Error('Invalid encrypted invitation token');
-  return Uint8Array.from(value.match(/.{2}/g) || [], (byte) => Number.parseInt(byte, 16));
-}
-
-async function encryptToken(token: string): Promise<{ ciphertext: string; iv: string }> {
-  const nonce = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: nonce },
-    await tokenEncryptionKey(),
-    new TextEncoder().encode(token),
-  );
-  return { ciphertext: toHex(new Uint8Array(ciphertext)), iv: toHex(nonce) };
-}
-
-async function decryptToken(ciphertext: string, iv: string): Promise<string> {
-  const token = new TextDecoder().decode(await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: fromHex(iv) },
-    await tokenEncryptionKey(),
-    fromHex(ciphertext),
-  ));
-  if (!/^[0-9a-f]{64}$/.test(token)) throw new Error('Invalid encrypted invitation token');
-  return token;
+  return secret;
 }
 
 function sanitizedErrorCode(error: { code?: string } | null): string {
@@ -64,11 +31,15 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { error: 'Источник запроса не поддерживается' }, 403);
   }
 
+  // Which step failed, for the sanitised error log (see _shared/failure-log.js).
+  let stage = 'auth';
   try {
     const user = await getRequestUser(request);
     if (!user) return jsonResponse(request, { error: 'Войдите в аккаунт тренера, чтобы пригласить клиента' }, 401);
 
+    stage = 'request';
     const body = await request.json();
+    stage = 'profile';
     const service = createServiceClient();
     const { data: profile, error: profileError } = await service
       .from('profiles').select('account_role').eq('id', user.id).maybeSingle();
@@ -78,6 +49,7 @@ Deno.serve(async (request) => {
     }
 
     if (body.action === 'copy-link') {
+      stage = 'copy-link';
       const invitationId = typeof body.invitation_id === 'string' ? body.invitation_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
         return jsonResponse(request, { error: 'Приглашение не найдено' }, 400);
@@ -97,8 +69,8 @@ Deno.serve(async (request) => {
           error: 'Ссылка для этого приглашения недоступна. Повторите приглашение после окончания паузы.',
         }, 409);
       }
-      const token = await decryptToken(invitation.token_ciphertext, invitation.token_iv);
-      if (await hashToken(token) !== invitation.token_hash) {
+      const token = await openInvitationToken(invitation.token_ciphertext, invitation.token_iv, serviceSecret());
+      if (await hashInvitationToken(token) !== invitation.token_hash) {
         throw new Error('Stored invitation token is inconsistent');
       }
       const inviteUrl = new URL(appBaseUrl(request));
@@ -111,16 +83,12 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Введите корректный email клиента' }, 400);
     }
 
-    const token = randomToken();
-    const tokenHash = await hashToken(token);
-    const sealedToken = await encryptToken(token);
-    const { data: invitation, error: invitationError } = await service.rpc('issue_client_invitation', {
-      p_invited_by: user.id,
-      p_email: email,
-      p_token_hash: tokenHash,
-      p_token_ciphertext: sealedToken.ciphertext,
-      p_token_iv: sealedToken.iv,
-    });
+    stage = 'issue';
+    const token = newInvitationToken();
+    const { data: invitation, error: invitationError } = await service.rpc(
+      'issue_client_invitation',
+      await issueInvitationArgs({ invitedBy: user.id, email, token, secret: serviceSecret() }),
+    );
     if (invitationError) {
       const dbMessage = `${invitationError.message || ''} ${invitationError.details || ''}`;
       if (dbMessage.includes('resend_cooldown')) {
@@ -134,6 +102,7 @@ Deno.serve(async (request) => {
     const inviteUrl = new URL(appBaseUrl(request));
     inviteUrl.searchParams.set('invite', token);
 
+    stage = 'email';
     let emailSent = false;
     let emailErrorCode = 'email_delivery_failed';
     try {
@@ -152,14 +121,20 @@ Deno.serve(async (request) => {
           },
         });
         if (!linkError) emailSent = true;
-        else emailErrorCode = sanitizedErrorCode(linkError);
+        else {
+          emailErrorCode = sanitizedErrorCode(linkError);
+          logWarning('send-invite', 'email-magic-link', linkError);
+        }
       } else {
         emailErrorCode = sanitizedErrorCode(inviteError);
+        logWarning('send-invite', 'email-invite', inviteError);
       }
-    } catch {
+    } catch (emailError) {
       emailErrorCode = 'email_delivery_failed';
+      logWarning('send-invite', 'email', emailError);
     }
 
+    stage = 'record';
     const deliveryStatus = emailSent ? 'sent' : 'failed';
     let deliveryRecorded = false;
     try {
@@ -169,8 +144,10 @@ Deno.serve(async (request) => {
         p_error_code: emailSent ? null : emailErrorCode,
       });
       deliveryRecorded = !deliveryRecordError;
-    } catch {
+      if (deliveryRecordError) logWarning('send-invite', 'record', deliveryRecordError);
+    } catch (recordError) {
       deliveryRecorded = false;
+      logWarning('send-invite', 'record', recordError);
     }
 
     return jsonResponse(request, {
@@ -182,6 +159,7 @@ Deno.serve(async (request) => {
       ...(emailSent ? {} : { email_error_code: emailErrorCode }),
     });
   } catch (error) {
+    logFailure('send-invite', stage, error);
     const message = error instanceof Error ? error.message : 'Unable to create invitation';
     const status = /Invalid or expired session|Invalid authorization header/.test(message) ? 401 : 500;
     return jsonResponse(request, {

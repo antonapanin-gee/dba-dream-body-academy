@@ -94,6 +94,12 @@ enabled = false
 enabled = true
 policy = "per_worker"
 
+[functions.send-invite]
+# Mirrors the live function (diagnose-invites, 2026-12-15: verify_jwt = true), so a
+# CLI deploy does not change it. The gateway accepts the trainer's session JWT
+# (ES256 signing keys); the function then validates it again in getRequestUser.
+verify_jwt = true
+
 [functions.accept-invite]
 # The invitation token is the credential for first-time acceptance. The
 # function validates an optional user JWT itself before creating a link.

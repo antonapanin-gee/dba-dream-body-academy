@@ -10,7 +10,7 @@ import {
 import { withMuscleFilter, listExercises, countExercises } from '../js/supabase/workouts.js';
 import { buildRows } from '../scripts/movekit/build-migration.mjs';
 
-const migration = readFileSync(new URL('../supabase/migrations/20261215090000_muscle_groups.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../supabase/migrations/20261215120000_muscle_groups.sql', import.meta.url), 'utf8');
 const tax = JSON.parse(readFileSync(new URL('../scripts/movekit/taxonomy-ru.json', import.meta.url), 'utf8'));
 
 test('MUSCLE_GROUPS is the dictionary inserted by the migration, in the same order', () => {

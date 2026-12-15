@@ -1,5 +1,7 @@
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
 import { isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
+import { logFailure } from '../_shared/failure-log.js';
+import { hashInvitationToken } from '../_shared/invitation-token.js';
 import {
   acceptPendingInvitations,
   loadPendingInvitations,
@@ -23,11 +25,6 @@ function validPassword(value: unknown): value is string {
     && value.length >= 8
     && /[A-Za-z]/.test(value)
     && /\d/.test(value);
-}
-
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function accountForInvitation(service: ReturnType<typeof createServiceClient>, email: string, password: string, fullName: string) {
@@ -87,6 +84,8 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { error: 'Источник запроса не поддерживается' }, 403);
   }
 
+  // Which step failed, for the sanitised error log (see _shared/failure-log.js).
+  let stage = 'request';
   try {
     const body = await request.json();
 
@@ -94,6 +93,7 @@ Deno.serve(async (request) => {
     // link (invite / magic link) whose `?invite=<token>` was not preserved. The
     // verified e-mail of the session identifies the invitations.
     if (body.action === 'list-pending' || body.action === 'accept-pending') {
+      stage = body.action;
       const user = await getRequestUser(request);
       const service = createServiceClient();
       const denied = await pendingInvitationsGate(service, user);
@@ -121,8 +121,9 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Ссылка-приглашение недействительна' }, 400);
     }
 
+    stage = 'inspect';
     const service = createServiceClient();
-    const hash = await hashToken(token);
+    const hash = await hashInvitationToken(token);
     const { data: invitation, error: inspectError } = await service.rpc('inspect_client_invitation', {
       p_token_hash: hash,
     });
@@ -137,6 +138,7 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Ссылка-приглашение недействительна' }, 404);
     }
 
+    stage = 'auth';
     const user = await getRequestUser(request);
     if (invitation.status === 'accepted' && !user) {
       return jsonResponse(request, { error: 'Это приглашение уже принято' }, 409);
@@ -152,6 +154,7 @@ Deno.serve(async (request) => {
       if (!validPassword(body.password)) {
         return jsonResponse(request, { error: 'Пароль должен содержать не менее 8 символов, буквы и цифры' }, 400);
       }
+      stage = 'account';
       client = await accountForInvitation(
         service,
         email,
@@ -164,6 +167,7 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Войдите с email клиента, на который отправлено приглашение' }, 403);
     }
 
+    stage = 'profile';
     const { data: profile, error: profileError } = await service
       .from('profiles').select('account_role').eq('id', client.user.id).maybeSingle();
     if (profileError) throw profileError;
@@ -171,6 +175,7 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Принять приглашение может только аккаунт клиента' }, 403);
     }
 
+    stage = 'accept';
     const { data: result, error: acceptError } = await service.rpc('accept_client_invitation', {
       p_token_hash: hash,
       p_client_id: client.user.id,
@@ -197,6 +202,7 @@ Deno.serve(async (request) => {
     const status = error instanceof RequestError
       ? error.status
       : error instanceof Error && /Invalid or expired session|Invalid authorization header/.test(error.message) ? 401 : 500;
+    if (status >= 500) logFailure('accept-invite', stage, error);
     return jsonResponse(request, {
       error: status === 401
         ? 'Сессия недействительна. Войдите в аккаунт и попробуйте снова.'
