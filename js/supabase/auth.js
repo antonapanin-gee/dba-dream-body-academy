@@ -33,6 +33,18 @@ export async function signInWithMagicLink(sb, { email, redirectTo }) {
   return unwrap(await sb.auth.signInWithOtp({ email, options: redirectTo ? { emailRedirectTo: redirectTo } : {} }));
 }
 
+/**
+ * Send a password-recovery e-mail. The link lands on the app, which opens the
+ * «Новый пароль» screen (#/auth/complete).
+ * @param {any} sb
+ * @param {{ email: string, redirectTo?: string }} p
+ */
+export async function requestPasswordReset(sb, { email, redirectTo }) {
+  const address = String(email ?? '').trim();
+  if (!address) throw new Error('email is required');
+  return unwrap(await sb.auth.resetPasswordForEmail(address, redirectTo ? { redirectTo } : {}));
+}
+
 /** @param {any} sb */
 export async function signOut(sb) {
   const { error } = await sb.auth.signOut();
