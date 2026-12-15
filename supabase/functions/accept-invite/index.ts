@@ -1,5 +1,10 @@
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
 import { isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
+import {
+  acceptPendingInvitations,
+  loadPendingInvitations,
+  pendingInvitationsGate,
+} from '../_shared/pending-invitations.js';
 
 class RequestError extends Error {
   constructor(message: string, readonly status: number) {
@@ -47,7 +52,11 @@ async function accountForInvitation(service: ReturnType<typeof createServiceClie
     const { data, error } = await service.auth.admin.updateUserById(existing.user_id, {
       password,
       email_confirm: true,
-      user_metadata: { account_role: 'client', full_name: fullName },
+      user_metadata: {
+        account_role: 'client',
+        full_name: fullName,
+        registration_completed_at: new Date().toISOString(),
+      },
     });
     if (error || !data.user) throw error || new Error('Unable to prepare the invited account');
   } else {
@@ -55,7 +64,11 @@ async function accountForInvitation(service: ReturnType<typeof createServiceClie
       email,
       password,
       email_confirm: true,
-      user_metadata: { account_role: 'client', full_name: fullName },
+      user_metadata: {
+        account_role: 'client',
+        full_name: fullName,
+        registration_completed_at: new Date().toISOString(),
+      },
     });
     if (error || !data.user) throw error || new Error('Unable to create the client account');
   }
@@ -76,6 +89,33 @@ Deno.serve(async (request) => {
 
   try {
     const body = await request.json();
+
+    // Token-less actions for a client who arrived through a Supabase Auth e-mail
+    // link (invite / magic link) whose `?invite=<token>` was not preserved. The
+    // verified e-mail of the session identifies the invitations.
+    if (body.action === 'list-pending' || body.action === 'accept-pending') {
+      const user = await getRequestUser(request);
+      const service = createServiceClient();
+      const denied = await pendingInvitationsGate(service, user);
+      if (denied) {
+        if (body.action === 'list-pending' && denied.status === 403) {
+          return jsonResponse(request, { eligible: false, invitations: [], expired: 0, reason: denied.error });
+        }
+        return jsonResponse(request, { error: denied.error }, denied.status);
+      }
+      if (body.action === 'list-pending') {
+        const { invitations, expired } = await loadPendingInvitations(service, user!.email!);
+        return jsonResponse(request, { eligible: true, invitations, expired });
+      }
+      const result = await acceptPendingInvitations(service, { id: user!.id, email: user!.email! });
+      return jsonResponse(request, {
+        status: result.accepted.length ? 'accepted' : 'none',
+        accepted: result.accepted.map(({ trainer_name, trainer_client_id }) => ({ trainer_name, trainer_client_id })),
+        expired: result.expired,
+        failed: result.failed,
+      });
+    }
+
     const token = typeof body.token === 'string' ? body.token : '';
     if (!/^[0-9a-f]{64}$/.test(token)) {
       return jsonResponse(request, { error: 'Ссылка-приглашение недействительна' }, 400);

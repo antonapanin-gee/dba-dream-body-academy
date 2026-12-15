@@ -114,6 +114,26 @@ export async function acceptClientInvite(sb, invitation) {
   return invokeFunction(sb, 'accept-invite', invitation);
 }
 
+/**
+ * Pending trainer invitations for the signed-in client's verified e-mail
+ * (used when the invite link's `?invite=<token>` did not survive the e-mail).
+ * @param {any} sb
+ * @returns {Promise<{ eligible: boolean, invitations: { id: string, trainer_name: string, expires_at: string }[], expired: number, reason?: string }>}
+ */
+export async function listPendingInvitations(sb) {
+  return invokeFunction(sb, 'accept-invite', { action: 'list-pending' });
+}
+
+/**
+ * Accept every pending, unexpired invitation for the signed-in client's
+ * verified e-mail.
+ * @param {any} sb
+ * @returns {Promise<{ status: 'accepted' | 'none', accepted: { trainer_name: string, trainer_client_id: string }[], expired: number, failed: number }>}
+ */
+export async function acceptPendingInvitations(sb) {
+  return invokeFunction(sb, 'accept-invite', { action: 'accept-pending' });
+}
+
 /** @param {any} sb @param {string} name @param {Record<string, unknown>} body */
 async function invokeFunction(sb, name, body) {
   const { data, error } = await sb.functions.invoke(name, { body });
