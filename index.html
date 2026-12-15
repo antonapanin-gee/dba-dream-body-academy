@@ -134,6 +134,11 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .trainee-link:hover{border-color:#9fc92e;background:#f4fae4}
 body.menu-open{overflow:hidden}
 [hidden]{display:none!important}
+/* DBA-M01 «Завершение регистрации» / «Новый пароль» */
+.auth-card{max-width:520px;margin-left:auto;margin-right:auto}.auth-card ul{padding-left:var(--space-5);margin:var(--space-3) 0}
+.auth-error{color:#9b2c16;font-size:13px;min-height:1em;margin:var(--space-2) 0 0}
+.auth-note{background:#f4fae4;border:1px solid #dfe6d2;border-radius:10px;padding:var(--space-3);margin:var(--space-3) 0}
+.btnlink--ghost{background:#fff;border-color:#d5dcc9}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 </style></head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -178,6 +183,8 @@ notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
 let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
 let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
+// DBA-M01: state of the #/auth/complete screen and the client's pending trainer invitations.
+let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'idle',userId:'',items:[],expired:0};
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 if(!S.packageDrafts||typeof S.packageDrafts!=='object'||Array.isArray(S.packageDrafts))S.packageDrafts={};
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
@@ -221,6 +228,11 @@ let authFlow=(()=>{const found=readAuthFragment(location.hash,location.search);
 function setAuthFlow(next){authFlow=next;try{if(next)sessionStorage.setItem(AUTH_FLOW_KEY,JSON.stringify(next));else sessionStorage.removeItem(AUTH_FLOW_KEY)}catch{}}
 function authFlowPending(){return !!authFlow&&authFlow.kind==='session'&&!authFlow.done}
 window.dbaAuthFlow=()=>authFlow;
+// js/home-supabase.js: supabase-js could not create a session from the link.
+window.dbaAuthRedirectFailed=code=>{if(!authFlow||authFlow.kind!=='session')return;
+ setAuthFlow({kind:'error',type:authFlow.type,code:String(code||'session_failed'),description:''});navigate('/auth/complete',true)};
+// supabase-js PASSWORD_RECOVERY event: a second signal for the «Новый пароль» screen.
+window.dbaNoteRecovery=()=>{if(!authFlowPending()){setAuthFlow({kind:'session',type:'recovery'});if(routeFromHash().type==='auth-complete')render()}};
 // An error link needs no supabase-js work: drop the error parameters and open the screen now.
 if(authFlow&&authFlow.kind==='error'){
  const q=new URLSearchParams(location.search);['error','error_code','error_description'].forEach(k=>q.delete(k));
@@ -316,12 +328,19 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};render()}return}
+ if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
- if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name||user.email!==p.email){user.name=p.name;user.email=p.email;nav()}return}
- user={id:p.id,role,name:p.name,email:p.email};
+ const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
+ if(user&&user.id===p.id&&user.role===role){
+  const needsChanged=JSON.stringify(user.needs)!==JSON.stringify(needs);
+  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',needs});
+  if(needsChanged&&!authUi.busy&&['auth-complete','invite'].includes(routeFromHash().type))render();else nav();
+  return}
+ user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',needs};
  const routeType=routeFromHash().type;
- if(authFlowPending()&&['home','auth-callback'].includes(routeType))navigate('/auth/complete',true);
+ // An invited account that never set its password goes back to the form on any page.
+ if(needs.mode==='invite'&&!['auth-complete','auth-callback','invite'].includes(routeType))navigate('/auth/complete',true);
+ else if(authFlowPending()&&['home','auth-callback'].includes(routeType))navigate('/auth/complete',true);
  else if(['home','account'].includes(routeType))navigate(roleHome(role));
  else render();
  if(role==='trainer')refreshTrainerData()}
@@ -782,7 +801,9 @@ function inviteAcceptance(token){
  return `<div class="card"><h1>Приглашение от тренера</h1>
   <p>Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.</p>
   <form onsubmit="acceptClientInvite(event)">
-   ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
+   ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>${user.needs&&user.needs.mode==='invite'?`
+   <label for="invite-password">Придумайте пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
+   <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" value="${esc(user.fullName||'')}" required>`:''}`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-password">Пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name">`}
    <button class="pri" id="invite-accept" type="submit">Принять приглашение</button>
@@ -794,22 +815,141 @@ async function acceptClientInvite(event){
  const token=routeFromHash().token||'',button=$('invite-accept'),error=$('invite-error');
  const payload={token};
  if(!user){payload.email=$('invite-email').value.trim();payload.password=$('invite-password').value;payload.full_name=$('invite-name').value.trim()}
+ const setPassword=!!(user&&user.needs&&user.needs.mode==='invite');
  button.disabled=true;error.textContent='';
  try{
   if(typeof window.dbaAcceptClientInvite!=='function')throw new Error('Сервис приглашений пока недоступен');
+  if(setPassword){
+   const password=$('invite-password').value,fullName=$('invite-name').value.trim();
+   const problem=window.dbaPasswordProblem?window.dbaPasswordProblem(password):'';
+   if(problem)throw new Error(problem);
+   if(!fullName)throw new Error('Введите имя');
+   await window.dbaCompleteRegistration({password,fullName}).catch(err=>{throw new Error(window.dbaAuthErrorMessage?window.dbaAuthErrorMessage(err):err?.message||String(err))});
+   user.needs={mode:'none',password:false,name:false};
+  }
   await window.dbaAcceptClientInvite(payload);
   history.replaceState(null,'',location.pathname+'#/client');
   toast('Приглашение принято');render();
  }catch(err){error.textContent=err?.message||String(err)}
  finally{if($('invite-accept'))$('invite-accept').disabled=false}
 }
-// DBA-M01: landing from a Supabase Auth e-mail link.
-function authCallbackView(){return `<div class="card" aria-live="polite"><h1>Проверяем ссылку…</h1><p class="mut">Это займёт несколько секунд.</p></div>`}
+// DBA-M01: landing from a Supabase Auth e-mail link (#/auth/complete).
+const ROLE_LABELS={client:'клиент',trainer:'тренер',club:'клуб'};
+const NO_NEEDS={mode:'none',password:false,name:false};
+function inviteToken(){const t=new URLSearchParams(location.search).get('invite')||'';return/^[0-9a-f]{64}$/.test(t)?t:''}
+function authCallbackView(){return `<div class="card auth-card" aria-live="polite"><h1>Проверяем ссылку…</h1><p class="mut">Это займёт несколько секунд.</p></div>`}
+function ensurePendingInvites(){
+ if(!user||user.role!=='client'||pendingInvites.userId===user.id||typeof window.dbaListPendingInvitations!=='function')return;
+ pendingInvites={status:'loading',userId:user.id,items:[],expired:0};
+ const forUser=user.id;
+ window.dbaListPendingInvitations().then(r=>{if(pendingInvites.userId!==forUser)return;
+  pendingInvites={status:'ready',userId:forUser,items:Array.isArray(r?.invitations)?r.invitations:[],expired:Number(r?.expired)||0}})
+  .catch(()=>{if(pendingInvites.userId===forUser)pendingInvites={status:'error',userId:forUser,items:[],expired:0}})
+  .finally(()=>{if(routeFromHash().type==='auth-complete'&&!authUi.busy)render()})}
+function invitedByLine(){
+ if(pendingInvites.status==='ready'&&pendingInvites.items.length)
+  return `<p class="auth-note">Вас пригласил(а): <b>${pendingInvites.items.map(i=>esc(i.trainer_name)).join(', ')}</b></p>`;
+ if(pendingInvites.status==='ready'&&pendingInvites.expired)
+  return `<p class="auth-note">Срок приглашения истёк. После регистрации попросите тренера прислать новое.</p>`;
+ return ''}
+function authErrorLine(){return `<p class="auth-error" id="auth-error" role="alert">${esc(authUi.error)}</p>`}
+function passwordFields(label){return `<label for="auth-password">${label}</label>
+ <input id="auth-password" type="password" minlength="8" autocomplete="new-password" required aria-describedby="auth-password-hint">
+ <p class="mut" id="auth-password-hint">Не меньше 8 символов, латинские буквы и цифры.</p>
+ <label for="auth-password2">Повторите пароль</label><input id="auth-password2" type="password" minlength="8" autocomplete="new-password" required>`}
+function registrationView(){ensurePendingInvites();
+ return `<div class="card auth-card"><h1>Завершите регистрацию</h1>
+ <p>Придумайте пароль, чтобы входить в DBA. Ссылка из письма одноразовая.</p>${invitedByLine()}
+ <form id="auth-register" onsubmit="submitAuthPassword(event)">
+  <label for="auth-email">Email</label><input id="auth-email" type="email" value="${esc(user.email||'')}" readonly autocomplete="username">
+  <label for="auth-name">Имя</label><input id="auth-name" autocomplete="name" maxlength="120" required value="${esc(authUi.name??user.fullName??'')}">
+  ${passwordFields('Пароль')}
+  <p class="mut">Вы регистрируетесь как <b>${ROLE_LABELS[user.role]||user.role}</b>.</p>
+  <button class="pri" id="auth-submit" type="submit">Сохранить и войти</button>${authErrorLine()}
+ </form></div>`}
+function newPasswordView(){return `<div class="card auth-card"><h1>Новый пароль</h1>
+ <p>Придумайте новый пароль для <b>${esc(user.email||'')}</b>.</p>
+ <form id="auth-recovery" onsubmit="submitAuthPassword(event)">
+  <input type="email" value="${esc(user.email||'')}" autocomplete="username" readonly hidden>
+  ${passwordFields('Новый пароль')}
+  <button class="pri" id="auth-submit" type="submit">Сохранить пароль</button>${authErrorLine()}
+ </form></div>`}
+function acceptInvitesView(){return `<div class="card auth-card"><h1>Приглашение от тренера</h1>
+ <p>Вы вошли как <b>${esc(user.email||'')}</b>.</p>${invitedByLine()}
+ <div class="row"><button class="pri" id="auth-submit" type="button" onclick="acceptInvitationsNow()">Принять приглашение</button>
+ <a class="btnlink btnlink--ghost" href="#${roleHome(user.role)}" onclick="setAuthFlow(null)">Не сейчас</a></div>${authErrorLine()}</div>`}
+function authErrorView(flow){
+ const token=inviteToken();
+ const stale=['otp_expired','access_denied','otp_disabled'].includes(flow.code)||/expired|invalid/i.test(flow.description||'');
+ return `<div class="card auth-card"><h1>${stale?'Ссылка устарела или уже использована':'Не удалось войти по ссылке'}</h1>
+ <p>Ссылки из писем DBA одноразовые и действуют ограниченное время.</p>
+ <ul><li>Уже задали пароль — войдите с ним.</li><li>Забыли пароль — запросите новую ссылку для восстановления.</li>
+ <li>Это приглашение от тренера — попросите тренера отправить его повторно.</li></ul>
+ <div class="row"><a class="btnlink" href="account.html?next=./">Войти с паролем</a><a class="btnlink btnlink--ghost" href="account.html?reset=1&amp;next=./">Восстановить пароль</a></div></div>
+ ${token?`<p class="mut auth-card">Ссылка-приглашение от тренера ещё может действовать: примите её ниже.</p>${inviteAcceptance(token)}`:''}`}
+function authResultView(){const r=authUi.result;
+ return `<div class="card auth-card"><h1>${esc(r.title)}</h1>${r.lines.map(l=>`<p>${esc(l)}</p>`).join('')}
+ <a class="btnlink" href="#${r.home}" onclick="authUi.result=null">Перейти в приложение</a></div>`}
 function authComplete(){
- if(authFlow&&authFlow.kind==='error')return `<div class="card"><h1>Ссылка устарела или уже использована</h1>
-  <p>Откройте последнее письмо или запросите новую ссылку.</p><a class="btnlink" href="account.html?next=./">Войти с паролем</a></div>`;
- if(!user)return authFlowPending()?authCallbackView():`<div class="card"><h1>Вход по ссылке</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
- return `<div class="card"><h1>Вы вошли</h1><a class="btnlink" href="#${roleHome(user.role)}">Перейти в приложение</a></div>`}
+ if(authUi.result)return authResultView();
+ if(authFlow&&authFlow.kind==='error')return authErrorView(authFlow);
+ if(!user)return authFlowPending()?authCallbackView():`<div class="card auth-card"><h1>Вход по ссылке</h1>
+  <p>Сессия не найдена. Войдите в аккаунт или откройте ссылку из письма ещё раз.</p><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
+ if(authUi.busy)return `<div class="card auth-card" aria-live="polite"><h1>Сохраняем…</h1></div>`;
+ const needs=user.needs||NO_NEEDS,token=inviteToken();
+ if(needs.mode==='recovery')return newPasswordView();
+ if(needs.mode==='invite')return registrationView();
+ const forClient=token||(authFlow&&authFlow.type==='invite');
+ if(user.role!=='client'&&forClient)return `<div class="card auth-card"><h1>Приглашение для аккаунта клиента</h1>
+  <p>Вы вошли как ${ROLE_LABELS[user.role]||user.role} (<b>${esc(user.email||'')}</b>). Приглашение тренера можно принять только в аккаунте клиента.</p>
+  <a class="btnlink" href="#${roleHome(user.role)}" onclick="setAuthFlow(null)">Перейти в приложение</a></div>`;
+ if(user.role==='client'){
+  ensurePendingInvites();
+  if(token||(pendingInvites.status==='ready'&&pendingInvites.items.length))return acceptInvitesView();
+  if(pendingInvites.status==='loading')return `<div class="card auth-card" aria-live="polite"><h1>Проверяем приглашения…</h1></div>`;
+ }
+ setTimeout(()=>{if(routeFromHash().type==='auth-complete'&&!authUi.busy&&!authUi.result)finishAuthFlow('Вход выполнен')},0);
+ return `<div class="card auth-card"><h1>Вход выполнен</h1></div>`}
+// Accept the trainer invitation(s): the URL token when it survived, otherwise all pending
+// invitations for the verified e-mail of this session. Returns a short summary for the toast
+// and warnings that must stay on screen.
+async function acceptInvitations(){
+ const token=inviteToken();
+ try{
+  if(token){if(typeof window.dbaAcceptClientInvite!=='function')throw new Error('Сервис приглашений пока недоступен');
+   await window.dbaAcceptClientInvite({token});return{ok:true,summary:'Приглашение тренера принято',warnings:[]}}
+  if(typeof window.dbaAcceptPendingInvitations!=='function')throw new Error('Сервис приглашений пока недоступен');
+  const r=await window.dbaAcceptPendingInvitations(),accepted=Array.isArray(r?.accepted)?r.accepted:[],warnings=[];
+  if(r?.expired)warnings.push('Срок приглашения истёк — попросите тренера прислать новое.');
+  if(r?.failed)warnings.push('Одно из приглашений принять не удалось — попросите тренера отправить его повторно.');
+  return{ok:accepted.length>0,summary:accepted.length?'Ваш тренер: '+accepted.map(a=>a.trainer_name).join(', '):'',warnings}
+ }catch(err){return{ok:false,summary:'',warnings:['Не удалось принять приглашение: '+(err?.message||err)+'. Попросите тренера отправить ссылку ещё раз.']}}}
+function showAuthError(text,focusId){authUi.error=text;const box=$('auth-error');if(box)box.textContent=text;if(focusId&&$(focusId))$(focusId).focus()}
+async function submitAuthPassword(event){
+ event.preventDefault();
+ const mode=user&&user.needs?user.needs.mode:'none',password=$('auth-password').value,repeat=$('auth-password2').value;
+ const name=$('auth-name')?$('auth-name').value.trim():'';
+ if(mode==='invite'){authUi.name=name;if(!name)return showAuthError('Введите имя','auth-name')}
+ const problem=typeof window.dbaPasswordProblem==='function'?window.dbaPasswordProblem(password,repeat):(password===repeat?'':'Пароли не совпадают');
+ if(problem)return showAuthError(problem,'auth-password');
+ if(typeof window.dbaCompleteRegistration!=='function')return showAuthError('Сервис входа пока недоступен. Обновите страницу.');
+ authUi.busy=true;authUi.error='';render();
+ try{await window.dbaCompleteRegistration({password,fullName:mode==='invite'?name:''})}
+ catch(err){authUi.busy=false;authUi.error=typeof window.dbaAuthErrorMessage==='function'?window.dbaAuthErrorMessage(err):(err?.message||String(err));render();return}
+ if(user)user.needs=NO_NEEDS;
+ const result=mode==='invite'&&user&&user.role==='client'?await acceptInvitations():{ok:true,summary:'',warnings:[]};
+ authUi.busy=false;
+ finishAuthFlow(mode==='recovery'?'Пароль сохранён':'Регистрация завершена',result)}
+async function acceptInvitationsNow(){
+ authUi.busy=true;render();
+ const result=await acceptInvitations();
+ authUi.busy=false;finishAuthFlow(result.ok?'Приглашение принято':'Приглашение не принято',result)}
+// Done: forget the link, drop ?invite=… and the screen from history, go to the role home.
+function finishAuthFlow(title,result={summary:'',warnings:[]}){
+ setAuthFlow(null);authUi={busy:false,error:'',name:null,result:null};
+ const home=roleHome(user?user.role:''),lines=[result.summary&&result.summary+'.',...(result.warnings||[])].filter(Boolean);
+ if(result.warnings&&result.warnings.length){authUi.result={title,lines,home};history.replaceState(null,'',location.pathname+'#/auth/complete');render();return}
+ history.replaceState(null,'',location.pathname+'#'+home);render();toast(result.summary?title+'. '+result.summary:title)}
 function accept(id){const t=S.trainers.find(x=>x.id===id);t.status='active';
  const i=S.invites.find(x=>x.name===t.name);if(i)i.status='подтверждено тренером';save();render();toast('Тренер добавлен в клуб')}
 function savePlan(){['k','p','f','c'].forEach(x=>S.kbju.plan[x]=+$('plan_'+x).value||0);save();toast('План КБЖУ сохранён')}

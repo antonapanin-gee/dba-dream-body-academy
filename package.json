@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test:sql": "bash scripts/validate-sql.sh",
     "check:secrets": "node scripts/check-no-secrets.mjs",
-    "check": "npm run check:secrets && npm run typecheck && npm test && npm run test:sql"
+    "check": "npm run check:secrets && npm run typecheck && npm test && npm run test:sql",
+    "test:auth-landing": "node scripts/e2e-auth-landing.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.120.0",

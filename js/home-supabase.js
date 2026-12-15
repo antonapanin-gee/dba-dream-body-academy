@@ -5,6 +5,7 @@
 import { exerciseCard, foodCard, favStarButton, esc } from './supabase/catalogue-cards.js';
 import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
 import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts } from './supabase/favourites-view.js';
+import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -22,6 +23,7 @@ try {
   setAuthState('error', '<span class="mut">Supabase недоступен</span>');
   section.dataset.state = 'error';
   $('dba-catalogue-body').innerHTML = `<div class="card mut">Не удалось подключиться к базе: ${esc(err?.message || err)}</div>`;
+  /** @type {any} */ (window).dbaAuthRedirectFailed?.('unavailable');
   throw err;
 }
 
@@ -55,8 +57,14 @@ async function render() {
   if (seq !== renderSeq) return;
   isTrainer = profile?.account_role === 'trainer';
   const name = profile?.full_name || session.user.email;
+  // DBA-M01: what the user still has to fill in after an e-mail link (index.html #/auth/complete).
+  const flow = win().dbaAuthFlow?.();
+  const needs = registrationNeeds({ redirectType: flow?.kind === 'session' ? flow.type : null, user: session.user });
   // Same session opens the app (prototype areas by account role).
-  win().dbaSetSessionUser?.({ id: session.user.id, role: profile?.account_role, name, email: session.user.email });
+  win().dbaSetSessionUser?.({
+    id: session.user.id, role: profile?.account_role, name, email: session.user.email,
+    fullName: profile?.full_name || '', needs,
+  });
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
     + ' <button id="dba-signout-btn" type="button">Выйти</button>');
@@ -393,7 +401,23 @@ win().dbaAcceptClientInvite = async (invitation) => {
   return result;
 };
 
+// DBA-M01: Supabase Auth e-mail links. supabase-js consumes #access_token=… during
+// initialisation; the page shows «Проверяем ссылку…» meanwhile. If no session could be
+// created (expired token, network), tell the page so it shows the error screen.
+win().dbaCompleteRegistration = (values) => completeRegistration(dba.supabase, values);
+win().dbaPasswordProblem = passwordProblem;
+win().dbaAuthErrorMessage = authErrorMessage;
+win().dbaListPendingInvitations = () => dba.accounts.listPendingInvitations();
+win().dbaAcceptPendingInvitations = () => dba.accounts.acceptPendingInvitations();
+if (win().dbaAuthFlow?.()?.kind === 'session') {
+  const { error } = await dba.supabase.auth.initialize().catch((err) => ({ error: err }));
+  if (error) win().dbaAuthRedirectFailed?.(error.code || error.name || 'session_failed');
+}
+
 // Re-render when the session changes (also in other tabs). Defer work out of
 // the auth callback, as recommended by supabase-js.
-dba.auth.onAuthChange(() => setTimeout(render, 0));
+dba.auth.onAuthChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') win().dbaNoteRecovery?.();
+  setTimeout(render, 0);
+});
 render().catch((err) => setAuthState('error', `<span class="mut">Ошибка: ${esc(err?.message || err)}</span>`));

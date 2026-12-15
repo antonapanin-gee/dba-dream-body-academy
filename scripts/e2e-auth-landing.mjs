@@ -1,0 +1,205 @@
+// DBA-M01 / DBA-M15 browser check: lands index.html and account.html on Supabase Auth
+// e-mail-link URLs (invite, recovery, magic link, expired/rejected links) with a stubbed
+// supabase-js (scripts/fixtures/stub-supabase.js) and checks the «Завершение регистрации»
+// flow never shows «Страница не найдена». Needs the `playwright` package and a Chromium:
+//   npm run test:auth-landing          (or: node scripts/e2e-auth-landing.mjs [repo-dir])
+import { chromium } from 'playwright';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const root = process.argv[2] || new URL('..', import.meta.url).pathname;
+const stub = await readFile(new URL('./fixtures/stub-supabase.js', import.meta.url), 'utf8');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const server = http.createServer(async (req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = path.join(root, p.endsWith('/') ? p + 'index.html' : p);
+  try { const body = await readFile(file); res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); res.end(body); }
+  catch { res.writeHead(404); res.end('nf'); }
+}).listen(0);
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+const TOKEN = 'a'.repeat(64);
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
+
+async function open(url, stubState) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+  await page.addInitScript((s) => {
+    window.__stub = s;
+    window.__h1 = [];
+    new MutationObserver(() => { document.querySelectorAll('#app h1').forEach((h) => { const t = h.textContent.trim(); if (window.__h1.at(-1) !== t) window.__h1.push(t); }); })
+      .observe(document, { childList: true, subtree: true });
+  }, stubState);
+  await page.goto(url);
+  return { page, ctx, errors };
+}
+const h1s = (page) => page.evaluate(() => window.__h1);
+const calls = (page) => page.evaluate(() => window.__stub.calls);
+const invited = { id: 'u1', email: 'new@example.com', invited_at: '2026-12-15T10:00:00Z', email_confirmed_at: '2026-12-15T10:01:00Z', user_metadata: { account_role: 'client' } };
+const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_in=3600&refresh_token=r1&token_type=bearer&type=${type}`;
+
+// A. invite link, ?invite lost, trainer found by verified e-mail
+{
+  const { page, ctx, errors } = await open(BASE + linkHash('invite'), {
+    hashValid: true, user: invited, profile: { id: 'u1', account_role: 'client', full_name: '' },
+    functions: {
+      'list-pending': { data: { eligible: true, invitations: [{ id: 'i1', trainer_name: 'Данил', expires_at: '2026-12-20' }], expired: 0 }, error: null },
+      'accept-pending': { data: { status: 'accepted', accepted: [{ trainer_name: 'Данил' }], expired: 0, failed: 0 }, error: null },
+    },
+  });
+  await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 8000 });
+  check('A invite: lands on #/auth/complete', page.url().endsWith('#/auth/complete'), page.url());
+  check('A invite: shows inviting trainer', await page.getByText('Данил').isVisible());
+  await page.click('#auth-submit');
+  check('A invite: name required (native validation blocks submit)', await page.$eval('#auth-name', (el) => !el.checkValidity()) && !(await calls(page)).some(([k]) => k === 'updateUser'));
+  await page.fill('#auth-name', 'Мария');
+  await page.fill('#auth-password', 'abcd1234'); await page.fill('#auth-password2', 'abcd9999');
+  await page.click('#auth-submit');
+  check('A invite: mismatch message', (await page.textContent('#auth-error')).includes('не совпадают'));
+  await page.fill('#auth-name', 'Мария');
+  await page.fill('#auth-password', 'abcd1234'); await page.fill('#auth-password2', 'abcd1234');
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  const c = await calls(page);
+  check('A invite: password + name saved', c.some(([k, a]) => k === 'updateUser' && a.password === 'abcd1234' && a.data.full_name === 'Мария' && a.data.registration_completed_at));
+  check('A invite: profile name updated', c.some(([k, a]) => k === 'profiles.update' && a.full_name === 'Мария'));
+  check('A invite: pending invitations accepted', c.some(([k, n, b]) => k === 'invoke' && n === 'accept-invite' && b.action === 'accept-pending'));
+  check('A invite: toast', (await page.textContent('#toast')).includes('Регистрация завершена'));
+  const seen = await h1s(page);
+  check('A invite: never showed 404', !seen.includes('Страница не найдена'), seen.join(' → '));
+  check('A invite: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// B. expired / reused link
+{
+  const { page, ctx, errors } = await open(BASE + '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', { hashValid: true, user: null, profile: null });
+  await page.getByRole('heading', { name: 'Ссылка устарела или уже использована' }).waitFor({ timeout: 8000 });
+  check('B expired: error screen at #/auth/complete', page.url().endsWith('#/auth/complete'), page.url());
+  check('B expired: reset link offered', await page.getByRole('link', { name: 'Восстановить пароль' }).isVisible());
+  check('B expired: never showed 404', !(await h1s(page)).includes('Страница не найдена'));
+  check('B expired: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// B2. expired link but ?invite token still present -> token form too
+{
+  const { page, ctx } = await open(`${BASE}?invite=${TOKEN}#error=access_denied&error_code=otp_expired`, { hashValid: true, user: null, profile: null });
+  await page.getByRole('heading', { name: 'Приглашение от тренера' }).waitFor({ timeout: 8000 });
+  check('B2 expired + ?invite: token form shown', await page.locator('#invite-email').isVisible());
+  check('B2 expired + ?invite: token kept in URL', page.url().includes('?invite=' + TOKEN));
+  await ctx.close();
+}
+// C. token rejected (e.g. other project)
+{
+  const { page, ctx } = await open(BASE + linkHash('invite'), { hashValid: false, user: null, profile: null });
+  await page.getByRole('heading', { name: 'Не удалось войти по ссылке' }).waitFor({ timeout: 8000 });
+  check('C rejected token: error screen, tokens removed from URL', page.url().endsWith('#/auth/complete') && !page.url().includes('access_token'), page.url());
+  check('C rejected token: never showed 404', !(await h1s(page)).includes('Страница не найдена'));
+  await ctx.close();
+}
+// D. recovery
+{
+  const user = { id: 'u2', email: 'old@example.com', user_metadata: { account_role: 'trainer' } };
+  const { page, ctx, errors } = await open(BASE + linkHash('recovery'), { hashValid: true, user, profile: { id: 'u2', account_role: 'trainer', full_name: 'Данил' } });
+  await page.getByRole('heading', { name: 'Новый пароль' }).waitFor({ timeout: 8000 });
+  check('D recovery: no name field', !(await page.locator('#auth-name').count()));
+  await page.fill('#auth-password', 'newpass123'); await page.fill('#auth-password2', 'newpass123');
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/trainer', null, { timeout: 8000 });
+  const c = await calls(page);
+  check('D recovery: password saved, profile untouched', c.some(([k, a]) => k === 'updateUser' && a.password === 'newpass123') && !c.some(([k]) => k === 'profiles.update'));
+  check('D recovery: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// D2. recovery error from Supabase (same password)
+{
+  const user = { id: 'u2', email: 'old@example.com', user_metadata: {} };
+  const { page, ctx } = await open(BASE + linkHash('recovery'), { hashValid: true, user, profile: { id: 'u2', account_role: 'client', full_name: 'X' },
+    updateError: { code: 'same_password', message: 'New password should be different from the old password.' } });
+  await page.getByRole('heading', { name: 'Новый пароль' }).waitFor({ timeout: 8000 });
+  await page.fill('#auth-password', 'newpass123'); await page.fill('#auth-password2', 'newpass123');
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => document.querySelector('#auth-error')?.textContent.includes('отличаться'), null, { timeout: 8000 });
+  check('D2 recovery: Supabase error shown in Russian on the form', true);
+  await ctx.close();
+}
+// E. existing client, magic link with ?invite token
+{
+  const user = { id: 'u3', email: 'client@example.com', user_metadata: { registration_completed_at: 'x' } };
+  const { page, ctx } = await open(`${BASE}?invite=${TOKEN}${linkHash('magiclink')}`, { hashValid: true, user, profile: { id: 'u3', account_role: 'client', full_name: 'Алексей' },
+    functions: { 'list-pending': { data: { eligible: true, invitations: [{ id: 'i1', trainer_name: 'Анна', expires_at: 'x' }], expired: 0 }, error: null }, token: { data: { status: 'accepted' }, error: null } } });
+  await page.getByRole('heading', { name: 'Приглашение от тренера' }).waitFor({ timeout: 8000 });
+  check('E magic link: no password prompt', !(await page.locator('#auth-password').count()));
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  const c = await calls(page);
+  check('E magic link: accepted via URL token', c.some(([k, n, b]) => k === 'invoke' && n === 'accept-invite' && b.token === TOKEN));
+  check('E magic link: ?invite removed from URL', !page.url().includes('invite='), page.url());
+  await ctx.close();
+}
+// E2. plain magic-link sign-in with nothing pending -> straight to role home
+{
+  const user = { id: 'u4', email: 't@example.com', user_metadata: {} };
+  const { page, ctx } = await open(BASE + linkHash('magiclink'), { hashValid: true, user, profile: { id: 'u4', account_role: 'trainer', full_name: 'T' } });
+  await page.waitForFunction(() => location.hash === '#/trainer', null, { timeout: 8000 });
+  check('E2 plain magic link: trainer home', true);
+  check('E2 plain magic link: never showed 404', !(await h1s(page)).includes('Страница не найдена'));
+  await ctx.close();
+}
+// F. unknown path still 404
+{
+  const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });
+  await page.getByRole('heading', { name: 'Страница не найдена' }).waitFor({ timeout: 5000 });
+  check('F unknown path: still «Страница не найдена»', true);
+  await ctx.close();
+}
+// G. invited user closed the tab before setting a password -> resumed on any page
+{
+  const { page, ctx } = await open(BASE + '#/home', { hashValid: true, user: invited, storedSession: true, profile: { id: 'u1', account_role: 'client', full_name: '' },
+    functions: { 'list-pending': { data: { eligible: true, invitations: [], expired: 1 }, error: null } } });
+  await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 8000 });
+  check('G unfinished invite: resumed at #/auth/complete', page.url().endsWith('#/auth/complete'), page.url());
+  check('G unfinished invite: expired invitation note', await page.getByText('Срок приглашения истёк').isVisible());
+  await ctx.close();
+}
+// H. trainer account opens a client invite link
+{
+  const user = { id: 'u5', email: 't@example.com', user_metadata: {} };
+  const { page, ctx } = await open(`${BASE}?invite=${TOKEN}${linkHash('magiclink')}`, { hashValid: true, user, profile: { id: 'u5', account_role: 'trainer', full_name: 'T' } });
+  await page.getByRole('heading', { name: 'Приглашение для аккаунта клиента' }).waitFor({ timeout: 8000 });
+  check('H trainer + client invite: explained, nothing accepted', !(await calls(page)).some(([k, n]) => k === 'invoke' && n === 'accept-invite'));
+  await ctx.close();
+}
+// I. account.html: «Забыли пароль?»
+{
+  const { page, ctx, errors } = await open(BASE + 'account.html?reset=1&next=./', { hashValid: true, user: null, profile: null });
+  await page.locator('#reset-form').waitFor({ state: 'visible', timeout: 8000 });
+  await page.fill('#reset-email', 'client@example.com');
+  await page.click('#reset-btn');
+  await page.waitForFunction(() => document.getElementById('status').dataset.state === 'reset-sent', null, { timeout: 8000 });
+  const c = await calls(page);
+  check('I reset: e-mail requested with app redirect', c.some(([k, e, o]) => k === 'resetPasswordForEmail' && e === 'client@example.com' && o.redirectTo === BASE), JSON.stringify(c));
+  await page.click('#reset-cancel');
+  check('I reset: back to sign-in form', await page.locator('#signin-form').isVisible());
+  check('I reset: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// J. account.html: invited user signs in with password -> marked completed
+{
+  const { page, ctx } = await open(BASE + 'account.html', { hashValid: true, user: invited, profile: { id: 'u1', account_role: 'client', full_name: 'M' } });
+  await page.locator('#signin-form').waitFor({ state: 'visible', timeout: 8000 });
+  await page.fill('#signin-email', 'new@example.com'); await page.fill('#signin-password', 'abcd1234');
+  await page.click('#signin-btn');
+  await page.waitForFunction(() => window.__stub.calls.some((c) => c[0] === 'updateUser'), null, { timeout: 8000 });
+  check('J password sign-in marks registration completed', true);
+  await ctx.close();
+}
+await browser.close();
+server.close();
+const failed = results.filter((r) => !r).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);
