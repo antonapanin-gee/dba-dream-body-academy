@@ -137,15 +137,27 @@ MoveKit (previews.movekit.com) и тренерские инструкции по
 секреты — `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (GitHub Actions secrets),
 `SUPABASE_SERVICE_ROLE_KEY` (только серверные воркеры). См. `.env.example`.
 
-### Применение миграций к проекту yhojzgomqmqvudcmnnob
+### Применение миграций и Edge Functions к проекту yhojzgomqmqvudcmnnob
 
 Рекомендуется workflow **Supabase deploy** (Actions → Run workflow, сначала `dry_run`), после
 добавления секретов `SUPABASE_ACCESS_TOKEN` и `SUPABASE_DB_PASSWORD` в
 Settings → Secrets and variables → Actions. Альтернативы — `docs/SUPABASE.md`.
 
+- **Миграции** применяются только вручную: Run workflow с `dry_run = false`.
+- **Edge Functions** (`send-invite`, `accept-invite`) разворачиваются автоматически при каждом
+  push в `main`, который меняет `supabase/functions/**` или `supabase/config.toml`, а также после
+  ручного запуска с `dry_run = false`. Задача проверяет, что живая версия выросла, и прогоняет
+  сквозной тест приглашения (`scripts/e2e-invite.mjs`). Какой коммит отвечает — видно в заголовке
+  ответа `X-DBA-Build` (DevTools → Network → `send-invite`).
+- Диагностика приглашений без доступа к дашборду: **Supabase app check** → `diagnose-invites`
+  (только чтение). Сквозной тест по запросу — `invite-e2e`.
+- Почта: на живом проекте собственный SMTP не настроен. Без него приглашение всё равно создаётся,
+  а тренер копирует ссылку («Скопировать ссылку-приглашение»). Чтобы включить письма, добавьте
+  секреты `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SENDER_EMAIL`,
+  `SMTP_SENDER_NAME` и запустите **Supabase app check** → `set-smtp`. Подробнее — `docs/SUPABASE.md`.
+
 ### Status / blockers
 
-- Миграции проверены локально (PostgreSQL 16 + shim Supabase auth/storage); на удалённый проект
-  **ещё не применены** — в окружении разработки нет `SUPABASE_ACCESS_TOKEN`/`SUPABASE_DB_PASSWORD`,
-  а `api.supabase.com` недоступен из сети этого окружения.
+- Миграции применяются к удалённому проекту через workflow **Supabase deploy** (см. выше);
+  локально они проверяются на PostgreSQL 16 + shim Supabase auth/storage (`npm run test:sql`).
 - Следующий шаг: подключить экраны `index.html` к `js/supabase/*` (вход, чат с голосовыми, КБЖУ, журнал тренировок).
