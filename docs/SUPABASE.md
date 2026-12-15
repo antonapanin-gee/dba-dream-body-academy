@@ -18,7 +18,8 @@ supabase/
     20261213110000_client_invitation_resend_and_links.sql M04: encrypted link recovery and resend cooldown
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
-    accept-invite/                                      token acceptance and trainer-client link
+    accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
+    _shared/pending-invitations.js                      token-less acceptance (unit-tested from Node)
     _shared/                                            Edge Function CORS and authentication helpers
   seed.sql                    global exercise + food catalogues (no users, no secrets)
   tests/
@@ -66,10 +67,30 @@ The only owner-side setup for delivery is in **Dashboard → Authentication**:
    sender email address. Verify SPF, DKIM, and DMARC for the sender domain.
 2. Set the **Invite User** email template to link through `{{ .ConfirmationURL }}`.
 3. Set the **Magic Link** email template to link through `{{ .ConfirmationURL }}`.
+4. Set the **Reset Password** email template to link through `{{ .ConfirmationURL }}`.
 
-No SMTP credentials belong in this repository. The invite redirect is passed by the Edge
-Function and must remain in the project's allowed redirect URLs (`https://dba.geepix.art` and
-the GitHub Pages URL listed in `config.toml`).
+All of this belongs on the live project `yhojzgomqmqvudcmnnob` (the one `supabase-config.js`
+points at). No SMTP credentials belong in this repository.
+
+### Landing from e-mail links
+
+`{{ .ConfirmationURL }}` verifies the link and redirects to the app with
+`#access_token=…&type=invite|recovery|magiclink` (or `#error=…&error_code=otp_expired` for an
+expired or reused link). The app routes these to `#/auth/complete` (DBA-M01): set password and name
+(invite), set a new password (recovery, requested from «Забыли пароль?» on `account.html`) or accept
+pending invitations (magic link). The redirect must be in the project's allowed redirect URLs
+**with the `/**` wildcard** — `https://dba.geepix.art/**` and the GitHub Pages `/**` URL (see
+`config.toml`). Without it GoTrue falls back to the Site URL and drops `?invite=<token>`; the app
+then accepts the pending invitations for the client's verified e-mail through `accept-invite`
+(`list-pending` / `accept-pending`), which needs the updated function deployed:
+
+```bash
+npx supabase@3.6.0 functions deploy accept-invite --project-ref yhojzgomqmqvudcmnnob
+```
+
+The `supabase-app-check` workflow's `inspect` task prints `site_url` and `uri_allow_list`;
+`set-auth-urls` sets the allow-list. `npm run test:auth-landing` (needs Playwright) drives the
+landing screens with a stubbed supabase-js.
 
 ## Apply migrations to `yhojzgomqmqvudcmnnob`
 
@@ -95,7 +116,7 @@ prefer A or B.
 
 ### After applying
 - Dashboard → Authentication → URL Configuration: Site URL `https://dba.geepix.art`,
-  redirect URLs as in `config.toml`.
+  redirect URLs as in `config.toml` (including the `/**` forms).
 - Dashboard → Storage: bucket `voice-messages` should exist and be **Private**.
 - Dashboard → Database → Publications: `supabase_realtime` includes `messages`,
   `conversation_participants`.
