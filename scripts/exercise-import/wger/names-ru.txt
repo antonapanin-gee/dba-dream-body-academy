@@ -1,0 +1,2 @@
+# wger exercise names (English) -> Russian, for exercises without a usable Russian
+# translation in wger itself. Same format as scripts/movekit/names-ru.txt.

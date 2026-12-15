@@ -1,0 +1,23 @@
+{
+  "_comment": "Canonical equipment codes used only for duplicate detection (plan, Phase C). null = a support (bench, box, wall...) that does not decide the equipment. An exercise with several items gets the first code in lib.mjs EQUIP_PRECEDENCE; none left = bodyweight.",
+  "movekit": {
+    "Backpack": "other", "Band": "band", "Barbell": "barbell", "Battle Ropes": "other", "Bench": null,
+    "Bicycle": "other", "Bodyweight": "bodyweight", "Box": null, "Cable Machine": "cable", "Chair": null,
+    "Dip Bars": null, "Dowel": "other", "Dumbbell": "dumbbell", "Foam Roller": "foam_roller", "Kettlebell": "kettlebell",
+    "Landmine": "barbell", "Machine": "machine", "Medicine Ball": "medicine_ball", "Pole": null, "Pull-up Bar": null,
+    "Sled": "other", "Slider": "other", "Squat Rack": null, "Stability Ball": "stability_ball",
+    "Suspension Straps": "suspension", "Towel": "other", "Wall": null, "Weight Plate": "plate", "Wrist Roller": "other"
+  },
+  "free-exercise-db": {
+    "body only": "bodyweight", "barbell": "barbell", "other": "other", "dumbbell": "dumbbell", "cable": "cable",
+    "machine": "machine", "kettlebells": "kettlebell", "bands": "band", "medicine ball": "medicine_ball",
+    "exercise ball": "stability_ball", "foam roll": "foam_roller", "e-z curl bar": "ez_bar"
+  },
+  "wger": {
+    "Barbell": "barbell", "SZ-Bar": "ez_bar", "Dumbbell": "dumbbell", "Gym mat": null, "Swiss Ball": "stability_ball",
+    "Pull-up bar": null, "none (bodyweight exercise)": "bodyweight", "Bench": null, "Incline bench": null,
+    "Kettlebell": "kettlebell", "Resistance band": "band", "Cable": "cable", "Machine": "machine",
+    "Smith machine": "smith", "Medicine ball": "medicine_ball", "Plate": "plate", "Foam roller": "foam_roller",
+    "Suspension trainer": "suspension", "Rings": "suspension", "TRX": "suspension", "Box": null, "Step": null
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/yuhonas/free-exercise-db",
+  "commit": "1970b4a8326c2e2f65d289aca7f9b7420fddf48e",
+  "file": "dist/exercises.json",
+  "license": "Unlicense",
+  "note": "Data fields only. The images field is never read: the upstream README says the images' provenance is unclear (issue #13)."
+}
