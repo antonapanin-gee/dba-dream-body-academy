@@ -227,13 +227,21 @@ try {
       await page.fill('#dba-fav-search', 'своё упр');
       check('quick search in favourites', JSON.stringify(await favNames()) === JSON.stringify([ownName]), (await favNames()).join(' | '));
       await page.fill('#dba-fav-search', '');
-      const groups = (await page.locator('#dba-fav-muscle option').allTextContents()).slice(1);
-      if (groups.length) {
-        await page.selectOption('#dba-fav-muscle', groups[0]);
+      // DBA-M05: the select always lists the 15 groups as «Name · N» (value = code),
+      // plus «Без группы · N» while some favourites have no group.
+      const groupOpts = (await page.$$eval('#dba-fav-muscle option', (o) => o.map((x) => [x.value, x.textContent || '']))).slice(1);
+      check('muscle-group select lists the 15 groups', groupOpts.filter(([v]) => v && v !== '_none').length === 15, groupOpts.map((g) => g[1]).join(' | '));
+      const withItems = groupOpts.find(([v, t]) => v !== '_none' && Number(t.split(' · ')[1]) > 0);
+      if (withItems) {
+        await page.selectOption('#dba-fav-muscle', withItems[0]);
         const byGroup = await favNames();
-        check('muscle-group filter narrows the list', byGroup.length >= 1 && byGroup.length < 3 && !byGroup.includes(ownName), `${groups[0]}: ${byGroup.join(' | ')}`);
-        await page.selectOption('#dba-fav-muscle', '');
+        check('muscle-group filter narrows the list', byGroup.length >= 1 && byGroup.length < 3 && !byGroup.includes(ownName), `${withItems[1]}: ${byGroup.join(' | ')}`);
       }
+      if (groupOpts.some(([v]) => v === '_none')) {
+        await page.selectOption('#dba-fav-muscle', '_none');
+        check('«Без группы» holds the own exercise created without a group', (await favNames()).includes(ownName), (await favNames()).join(' | '));
+      }
+      await page.selectOption('#dba-fav-muscle', '');
       check('«Собрать тренировку» disabled until exercises are ticked', await page.locator('#dba-build-btn').isDisabled());
       await page.check(`[data-fav-pick="${ownDb?.[0]?.id}"]`);
       await page.check(`[data-fav-pick="${pickedIds[1]}"]`);

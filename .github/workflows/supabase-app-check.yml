@@ -5,6 +5,9 @@
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
+#                  + muscle groups (DBA-M05): the 15-group filters, own-exercise groups and a
+#                    workout built from 3 groups, at 1280 px and 390 px (scripts/e2e-muscle-groups.mjs;
+#                    before migration 20261215090000 is on the project: safe-degradation checks only)
 #
 # Uses the SUPABASE_ACCESS_TOKEN repository secret (Management API). Secret keys
 # fetched for the e2e job are masked immediately and never printed.
@@ -18,6 +21,7 @@ on:
       - "index.html"
       - "js/home-supabase.js"
       - "scripts/e2e-deployed.mjs"
+      - "scripts/e2e-muscle-groups.mjs"
       - "js/supabase/**"
       - "scripts/e2e-auth.mjs"
       - ".github/workflows/supabase-app-check.yml"
@@ -141,6 +145,13 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
           DEPLOYED_URL="http://127.0.0.1:8765" node scripts/e2e-deployed.mjs
+      - name: Branch app (served locally) - muscle groups, desktop 1280 px + phone 390 px
+        if: ${{ !cancelled() && steps.cfg.outputs.present == 'true' && github.event_name == 'pull_request' }}
+        run: |
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          (python3 -m http.server 8766 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          DEPLOYED_URL="http://127.0.0.1:8766" node scripts/e2e-muscle-groups.mjs
       - name: Deployed app - config + sign-in through the real page
         if: steps.cfg.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.deployed_url != ''
         env:
@@ -152,6 +163,7 @@ jobs:
             || { echo "::error::deployed supabase-config.js does not point at $PROJECT_REF"; exit 1; }
           npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
           DEPLOYED_URL="$base" node scripts/e2e-deployed.mjs
+          DEPLOYED_URL="$base" node scripts/e2e-muscle-groups.mjs
       - name: Cleanup safety net (delete any leftover e2e test users)
         if: always() && steps.cfg.outputs.present == 'true'
         run: |
