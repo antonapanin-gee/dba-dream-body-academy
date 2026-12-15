@@ -1,0 +1,2733 @@
+{
+ "generated_by": "scripts/exercise-import/build-migrations.mjs",
+ "inputs": {
+  "movekit": "movekit/exercise-database@842c9e8cb8445b68bd8e67eb5ed54f7f1d04bbc7",
+  "free-exercise-db": "yuhonas/free-exercise-db@1970b4a8326c2e2f65d289aca7f9b7420fddf48e",
+  "wger": "NOT AVAILABLE: wger/snapshot.json missing (run wger/fetch-snapshot.mjs)"
+ },
+ "sources": {
+  "seed": {
+   "read": 18,
+   "imported": 18,
+   "note": "existing, unchanged"
+  },
+  "movekit": {
+   "read": 697,
+   "imported": 679,
+   "note": "existing, unchanged; 18 records are the seeded rows"
+  },
+  "free-exercise-db": {
+   "read": 887,
+   "filtered": 0,
+   "unmapped": 0,
+   "dropped_duplicates": 207,
+   "dropped_by_tier": {
+    "decision": 78,
+    "exact": 129
+   },
+   "dropped_by_winner_source": {
+    "free-exercise-db": 2,
+    "movekit": 191,
+    "seed": 14
+   },
+   "imported": 680,
+   "imported_by_category": {
+    "cardio": 13,
+    "olympic weightlifting": 29,
+    "plyometrics": 58,
+    "powerlifting": 31,
+    "strength": 409,
+    "stretching": 120,
+    "strongman": 20
+   }
+  },
+  "wger": {
+   "status": "pending: no snapshot"
+  }
+ },
+ "total_global": 1377,
+ "coverage": [
+  {
+   "code": "neck",
+   "name": "Шея",
+   "main": 12,
+   "any": 12,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 4,
+    "free-exercise-db": 8,
+    "wger": 0
+   }
+  },
+  {
+   "code": "traps",
+   "name": "Трапеции",
+   "main": 29,
+   "any": 53,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 18,
+    "free-exercise-db": 11,
+    "wger": 0
+   }
+  },
+  {
+   "code": "shoulders",
+   "name": "Плечи",
+   "main": 189,
+   "any": 209,
+   "main_by_source": {
+    "seed": 2,
+    "movekit": 92,
+    "free-exercise-db": 95,
+    "wger": 0
+   }
+  },
+  {
+   "code": "chest",
+   "name": "Грудь",
+   "main": 123,
+   "any": 133,
+   "main_by_source": {
+    "seed": 3,
+    "movekit": 67,
+    "free-exercise-db": 53,
+    "wger": 0
+   }
+  },
+  {
+   "code": "back",
+   "name": "Спина",
+   "main": 135,
+   "any": 149,
+   "main_by_source": {
+    "seed": 3,
+    "movekit": 81,
+    "free-exercise-db": 51,
+    "wger": 0
+   }
+  },
+  {
+   "code": "lower_back",
+   "name": "Поясница",
+   "main": 37,
+   "any": 40,
+   "main_by_source": {
+    "seed": 1,
+    "movekit": 11,
+    "free-exercise-db": 25,
+    "wger": 0
+   }
+  },
+  {
+   "code": "biceps",
+   "name": "Бицепс",
+   "main": 70,
+   "any": 71,
+   "main_by_source": {
+    "seed": 1,
+    "movekit": 33,
+    "free-exercise-db": 36,
+    "wger": 0
+   }
+  },
+  {
+   "code": "triceps",
+   "name": "Трицепс",
+   "main": 84,
+   "any": 93,
+   "main_by_source": {
+    "seed": 1,
+    "movekit": 28,
+    "free-exercise-db": 55,
+    "wger": 0
+   }
+  },
+  {
+   "code": "forearms",
+   "name": "Предплечья",
+   "main": 41,
+   "any": 44,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 18,
+    "free-exercise-db": 23,
+    "wger": 0
+   }
+  },
+  {
+   "code": "abs",
+   "name": "Пресс",
+   "main": 151,
+   "any": 157,
+   "main_by_source": {
+    "seed": 2,
+    "movekit": 69,
+    "free-exercise-db": 80,
+    "wger": 0
+   }
+  },
+  {
+   "code": "glutes",
+   "name": "Ягодицы",
+   "main": 114,
+   "any": 180,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 89,
+    "free-exercise-db": 25,
+    "wger": 0
+   }
+  },
+  {
+   "code": "quads",
+   "name": "Квадрицепс",
+   "main": 235,
+   "any": 278,
+   "main_by_source": {
+    "seed": 3,
+    "movekit": 112,
+    "free-exercise-db": 120,
+    "wger": 0
+   }
+  },
+  {
+   "code": "hamstrings",
+   "name": "Задняя поверхность бедра",
+   "main": 94,
+   "any": 116,
+   "main_by_source": {
+    "seed": 2,
+    "movekit": 28,
+    "free-exercise-db": 64,
+    "wger": 0
+   }
+  },
+  {
+   "code": "adductors",
+   "name": "Приводящие",
+   "main": 17,
+   "any": 24,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 5,
+    "free-exercise-db": 12,
+    "wger": 0
+   }
+  },
+  {
+   "code": "calves",
+   "name": "Икры",
+   "main": 46,
+   "any": 53,
+   "main_by_source": {
+    "seed": 0,
+    "movekit": 24,
+    "free-exercise-db": 22,
+    "wger": 0
+   }
+  }
+ ],
+ "russian_names": {
+  "imported": 680,
+  "with_latin_tokens": [
+   {
+    "ref": "free-exercise-db:Bosu_Ball_Cable_Crunch_With_Side_Bends",
+    "name_en": "Bosu Ball Cable Crunch With Side Bends",
+    "name_ru": "Скручивания с блоком на полусфере Bosu с наклонами в стороны"
+   },
+   {
+    "ref": "free-exercise-db:Close-Grip_EZ-Bar_Curl_with_Band",
+    "name_en": "Close-Grip EZ-Bar Curl with Band",
+    "name_ru": "Сгибания рук с EZ-грифом узким хватом и резинкой"
+   },
+   {
+    "ref": "free-exercise-db:Close-Grip_EZ-Bar_Press",
+    "name_en": "Close-Grip EZ-Bar Press",
+    "name_ru": "Жим EZ-грифа лёжа узким хватом"
+   },
+   {
+    "ref": "free-exercise-db:Decline_EZ_Bar_Triceps_Extension",
+    "name_en": "Decline EZ Bar Triceps Extension",
+    "name_ru": "Французский жим EZ-грифа лёжа головой вниз"
+   },
+   {
+    "ref": "free-exercise-db:EZ-Bar_Curl",
+    "name_en": "EZ-Bar Curl",
+    "name_ru": "Сгибания рук с EZ-грифом"
+   },
+   {
+    "ref": "free-exercise-db:V-Bar_Pulldown",
+    "name_en": "V-Bar Pulldown",
+    "name_ru": "Тяга верхнего блока с V-рукоятью"
+   },
+   {
+    "ref": "free-exercise-db:V-Bar_Pullup",
+    "name_en": "V-Bar Pullup",
+    "name_ru": "Подтягивания с V-рукоятью"
+   }
+  ],
+  "kept_in_english": 0
+ },
+ "spot_check": [
+  {
+   "ref": "free-exercise-db:90_90_Hamstring",
+   "name_en": "90/90 Hamstring",
+   "name_ru": "Растяжка задней поверхности бедра 90/90",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Alternate_Incline_Dumbbell_Curl",
+   "name_en": "Alternate Incline Dumbbell Curl",
+   "name_ru": "Попеременные сгибания рук с гантелями на наклонной скамье",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Alternating_Deltoid_Raise",
+   "name_en": "Alternating Deltoid Raise",
+   "name_ru": "Попеременные подъёмы гантелей на дельты",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Alternating_Kettlebell_Row",
+   "name_en": "Alternating Kettlebell Row",
+   "name_ru": "Попеременная тяга гирь в наклоне",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Back_Flyes_-_With_Bands",
+   "name_en": "Back Flyes - With Bands",
+   "name_ru": "Разведения рук назад с резинкой",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Backward_Medicine_Ball_Throw",
+   "name_en": "Backward Medicine Ball Throw",
+   "name_ru": "Бросок медбола назад через голову",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Balance_Board",
+   "name_en": "Balance Board",
+   "name_ru": "Балансировочная доска",
+   "groups": [
+    "calves"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Band_Good_Morning",
+   "name_en": "Band Good Morning",
+   "name_ru": "Гуд морнинг с резинкой стоя на ней",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Band_Hip_Adductions",
+   "name_en": "Band Hip Adductions",
+   "name_ru": "Приведение бедра с резинкой",
+   "groups": [
+    "adductors"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Barbell_Deadlift",
+   "name_en": "Barbell Deadlift",
+   "name_ru": "Становая тяга со штангой",
+   "groups": [
+    "lower_back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Barbell_Step_Ups",
+   "name_en": "Barbell Step Ups",
+   "name_ru": "Зашагивания на скамью со штангой",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Behind_Head_Chest_Stretch",
+   "name_en": "Behind Head Chest Stretch",
+   "name_ru": "Растяжка груди с руками за головой",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Bench_Jump",
+   "name_en": "Bench Jump",
+   "name_ru": "Прыжки через скамью",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Bench_Press_with_Chains",
+   "name_en": "Bench Press with Chains",
+   "name_ru": "Жим лёжа с цепями",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Body_Tricep_Press",
+   "name_en": "Body Tricep Press",
+   "name_ru": "Отжимания на трицепс от перекладины",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Bodyweight_Flyes",
+   "name_en": "Bodyweight Flyes",
+   "name_ru": "Разведения в упоре на роликах",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Bodyweight_Walking_Lunge",
+   "name_en": "Bodyweight Walking Lunge",
+   "name_ru": "Выпады в ходьбе без веса",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Butt_Lift_Bridge",
+   "name_en": "Butt Lift (Bridge)",
+   "name_ru": "Ягодичный мостик лёжа на полу",
+   "groups": [
+    "glutes"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Cable_Russian_Twists",
+   "name_en": "Cable Russian Twists",
+   "name_ru": "Русские скручивания на блоке",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Cable_Seated_Crunch",
+   "name_en": "Cable Seated Crunch",
+   "name_ru": "Скручивания на блоке сидя",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Cable_Seated_Lateral_Raise",
+   "name_en": "Cable Seated Lateral Raise",
+   "name_ru": "Махи в стороны с нижнего блока сидя",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Calf_Stretch_Hands_Against_Wall",
+   "name_en": "Calf Stretch Hands Against Wall",
+   "name_ru": "Растяжка икр с упором руками в стену",
+   "groups": [
+    "calves"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Calves-SMR",
+   "name_en": "Calves-SMR",
+   "name_ru": "Самомассаж икр на ролике",
+   "groups": [
+    "calves"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Catch_and_Overhead_Throw",
+   "name_en": "Catch and Overhead Throw",
+   "name_ru": "Ловля и бросок медбола из-за головы",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Clean_from_Blocks",
+   "name_en": "Clean from Blocks",
+   "name_ru": "Взятие штанги на грудь с плинтов",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Close-Grip_EZ-Bar_Press",
+   "name_en": "Close-Grip EZ-Bar Press",
+   "name_ru": "Жим EZ-грифа лёжа узким хватом",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Cocoons",
+   "name_en": "Cocoons",
+   "name_ru": "Скручивания «кокон»",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Decline_Close-Grip_Bench_To_Skull_Crusher",
+   "name_en": "Decline Close-Grip Bench To Skull Crusher",
+   "name_ru": "Жим узким хватом и французский жим на скамье с наклоном вниз",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Dumbbell_Clean",
+   "name_en": "Dumbbell Clean",
+   "name_ru": "Взятие гантелей на грудь",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Dumbbell_Lunges",
+   "name_en": "Dumbbell Lunges",
+   "name_ru": "Выпады с гантелями на месте",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Dumbbell_Lying_Pronation",
+   "name_en": "Dumbbell Lying Pronation",
+   "name_ru": "Пронация предплечья с гантелью лёжа",
+   "groups": [
+    "forearms"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Dumbbell_Lying_Rear_Lateral_Raise",
+   "name_en": "Dumbbell Lying Rear Lateral Raise",
+   "name_ru": "Махи гантелями на заднюю дельту лёжа на наклонной скамье",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Elevated_Cable_Rows",
+   "name_en": "Elevated Cable Rows",
+   "name_ru": "Тяга нижнего блока сидя на возвышении",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Farmers_Walk",
+   "name_en": "Farmer's Walk",
+   "name_ru": "Прогулка фермера",
+   "groups": [
+    "forearms"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Flat_Bench_Cable_Flyes",
+   "name_en": "Flat Bench Cable Flyes",
+   "name_ru": "Разведения с нижних блоков лёжа на скамье",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Flat_Bench_Leg_Pull-In",
+   "name_en": "Flat Bench Leg Pull-In",
+   "name_ru": "Подтягивание коленей к груди сидя на скамье",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Frog_Hops",
+   "name_en": "Frog Hops",
+   "name_ru": "Прыжки лягушкой",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Front_Cone_Hops_or_hurdle_hops",
+   "name_en": "Front Cone Hops (or hurdle hops)",
+   "name_ru": "Прыжки вперёд через конусы или барьеры",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hammer_Grip_Incline_DB_Bench_Press",
+   "name_en": "Hammer Grip Incline DB Bench Press",
+   "name_ru": "Жим гантелей на наклонной скамье нейтральным хватом",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hamstring-SMR",
+   "name_en": "Hamstring-SMR",
+   "name_ru": "Самомассаж задней поверхности бедра на ролике",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hanging_Bar_Good_Morning",
+   "name_en": "Hanging Bar Good Morning",
+   "name_ru": "Гуд морнинг со штангой на подвесах",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Heavy_Bag_Thrust",
+   "name_en": "Heavy Bag Thrust",
+   "name_ru": "Толчок тяжёлого мешка",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hip_Extension_with_Bands",
+   "name_en": "Hip Extension with Bands",
+   "name_ru": "Разгибание бедра с резинкой",
+   "groups": [
+    "glutes"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hip_Lift_with_Band",
+   "name_en": "Hip Lift with Band",
+   "name_ru": "Ягодичный мост с резинкой",
+   "groups": [
+    "glutes"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Hug_A_Ball",
+   "name_en": "Hug A Ball",
+   "name_ru": "Растяжка спины с обхватом фитбола",
+   "groups": [
+    "lower_back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Inchworm",
+   "name_en": "Inchworm",
+   "name_ru": "Гусеница",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Incline_Barbell_Triceps_Extension",
+   "name_en": "Incline Barbell Triceps Extension",
+   "name_ru": "Французский жим штанги на наклонной скамье",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Intermediate_Groin_Stretch",
+   "name_en": "Intermediate Groin Stretch",
+   "name_ru": "Растяжка паха лёжа, средний уровень",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Janda_Sit-Up",
+   "name_en": "Janda Sit-Up",
+   "name_ru": "Подъём корпуса по Янде",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Jefferson_Squats",
+   "name_en": "Jefferson Squats",
+   "name_ru": "Приседания Джефферсона",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kettlebell_Arnold_Press",
+   "name_en": "Kettlebell Arnold Press",
+   "name_ru": "Жим Арнольда с гирями",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kettlebell_Pass_Between_The_Legs",
+   "name_en": "Kettlebell Pass Between The Legs",
+   "name_ru": "Передача гири между ног",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kettlebell_Pirate_Ships",
+   "name_en": "Kettlebell Pirate Ships",
+   "name_ru": "Махи гирей «пиратский корабль»",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kettlebell_Sumo_High_Pull",
+   "name_en": "Kettlebell Sumo High Pull",
+   "name_ru": "Тяга гири к подбородку в стойке сумо",
+   "groups": [
+    "traps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kettlebell_Turkish_Get-Up_Squat_style",
+   "name_en": "Kettlebell Turkish Get-Up (Squat style)",
+   "name_ru": "Турецкий подъём с гирей через присед",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Kneeling_Cable_Triceps_Extension",
+   "name_en": "Kneeling Cable Triceps Extension",
+   "name_ru": "Разгибание рук с блока из-за головы стоя на коленях",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Leverage_High_Row",
+   "name_en": "Leverage High Row",
+   "name_ru": "Тяга сверху в рычажном тренажёре",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Leverage_Iso_Row",
+   "name_en": "Leverage Iso Row",
+   "name_ru": "Раздельная тяга в рычажном тренажёре",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Lunge_Pass_Through",
+   "name_en": "Lunge Pass Through",
+   "name_ru": "Выпады с передачей гири под ногой",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Lying_Close-Grip_Barbell_Triceps_Press_To_Chin",
+   "name_en": "Lying Close-Grip Barbell Triceps Press To Chin",
+   "name_ru": "Жим штанги узким хватом к подбородку лёжа",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Lying_Face_Down_Plate_Neck_Resistance",
+   "name_en": "Lying Face Down Plate Neck Resistance",
+   "name_ru": "Разгибание шеи с блином лёжа на животе",
+   "groups": [
+    "neck"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Lying_Triceps_Press",
+   "name_en": "Lying Triceps Press",
+   "name_ru": "Французский жим штанги лёжа",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Narrow_Stance_Leg_Press",
+   "name_en": "Narrow Stance Leg Press",
+   "name_ru": "Жим ногами с узкой постановкой",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Oblique_Crunches_-_On_The_Floor",
+   "name_en": "Oblique Crunches - On The Floor",
+   "name_ru": "Косые скручивания на полу",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One_Arm_Against_Wall",
+   "name_en": "One Arm Against Wall",
+   "name_ru": "Растяжка широчайшей у стены одной рукой",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One_Half_Locust",
+   "name_en": "One Half Locust",
+   "name_ru": "Полусаранча лёжа на животе",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One_Handed_Hang",
+   "name_en": "One Handed Hang",
+   "name_ru": "Вис на одной руке",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One-Arm_Kettlebell_Split_Jerk",
+   "name_en": "One-Arm Kettlebell Split Jerk",
+   "name_ru": "Толчок гири одной рукой в ножницы",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One-Arm_Long_Bar_Row",
+   "name_en": "One-Arm Long Bar Row",
+   "name_ru": "Тяга Т-грифа одной рукой",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One-Arm_Overhead_Kettlebell_Squats",
+   "name_en": "One-Arm Overhead Kettlebell Squats",
+   "name_ru": "Приседания с гирей над головой в одной руке",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:One-Legged_Cable_Kickback",
+   "name_en": "One-Legged Cable Kickback",
+   "name_ru": "Отведение ноги назад на нижнем блоке",
+   "groups": [
+    "glutes"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Open_Palm_Kettlebell_Clean",
+   "name_en": "Open Palm Kettlebell Clean",
+   "name_ru": "Взятие гири на грудь открытой ладонью",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Overhead_Squat",
+   "name_en": "Overhead Squat",
+   "name_ru": "Приседания со штангой над головой",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Pallof_Press_With_Rotation",
+   "name_en": "Pallof Press With Rotation",
+   "name_ru": "Жим Паллофа с поворотом",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench",
+   "name_en": "Palms-Up Dumbbell Wrist Curl Over A Bench",
+   "name_ru": "Сгибание запястий с гантелями через скамью",
+   "groups": [
+    "forearms"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Pin_Presses",
+   "name_en": "Pin Presses",
+   "name_ru": "Жим лёжа от упоров",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Plie_Dumbbell_Squat",
+   "name_en": "Plie Dumbbell Squat",
+   "name_ru": "Приседания плие с гантелью",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Push_Press",
+   "name_en": "Push Press",
+   "name_ru": "Швунг жимовой со штангой",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Reverse_Barbell_Preacher_Curls",
+   "name_en": "Reverse Barbell Preacher Curls",
+   "name_ru": "Сгибания рук на скамье Скотта обратным хватом",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Reverse_Flyes_With_External_Rotation",
+   "name_en": "Reverse Flyes With External Rotation",
+   "name_ru": "Разведения на заднюю дельту с наружной ротацией",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Rickshaw_Deadlift",
+   "name_en": "Rickshaw Deadlift",
+   "name_ru": "Становая тяга в рикше",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Round_The_World_Shoulder_Stretch",
+   "name_en": "Round The World Shoulder Stretch",
+   "name_ru": "Растяжка плеч «вокруг света» с палкой",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Runners_Stretch",
+   "name_en": "Runner's Stretch",
+   "name_ru": "Растяжка бегуна",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Scissors_Jump",
+   "name_en": "Scissors Jump",
+   "name_ru": "Прыжки «ножницы» со сменой ног",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Bent-Over_Rear_Delt_Raise",
+   "name_en": "Seated Bent-Over Rear Delt Raise",
+   "name_ru": "Махи гантелями на заднюю дельту в наклоне сидя",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",
+   "name_en": "Seated Bent-Over Two-Arm Dumbbell Triceps Extension",
+   "name_ru": "Разгибание рук с гантелями в наклоне сидя",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Dumbbell_Inner_Biceps_Curl",
+   "name_en": "Seated Dumbbell Inner Biceps Curl",
+   "name_ru": "Сгибания рук с гантелями сидя с разворотом наружу",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Dumbbell_Palms-Down_Wrist_Curl",
+   "name_en": "Seated Dumbbell Palms-Down Wrist Curl",
+   "name_ru": "Разгибание запястий с гантелями сидя",
+   "groups": [
+    "forearms"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Hamstring_and_Calf_Stretch",
+   "name_en": "Seated Hamstring and Calf Stretch",
+   "name_ru": "Растяжка задней поверхности бедра и икр сидя",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Seated_Head_Harness_Neck_Resistance",
+   "name_en": "Seated Head Harness Neck Resistance",
+   "name_ru": "Разгибание шеи с упряжью сидя",
+   "groups": [
+    "neck"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Shoulder_Press_-_With_Bands",
+   "name_en": "Shoulder Press - With Bands",
+   "name_ru": "Жим резинки вверх стоя",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Side_to_Side_Box_Shuffle",
+   "name_en": "Side to Side Box Shuffle",
+   "name_ru": "Перескоки через ящик в стороны",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Single_Leg_Push-off",
+   "name_en": "Single Leg Push-off",
+   "name_ru": "Отталкивание одной ногой от ящика",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Single-Leg_Hop_Progression",
+   "name_en": "Single-Leg Hop Progression",
+   "name_ru": "Серийные прыжки на одной ноге вперёд",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Skating",
+   "name_en": "Skating",
+   "name_ru": "Бег на коньках",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Sled_Reverse_Flye",
+   "name_en": "Sled Reverse Flye",
+   "name_ru": "Разведения назад с тягой салазок",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Smith_Incline_Shoulder_Raise",
+   "name_en": "Smith Incline Shoulder Raise",
+   "name_ru": "Протракция плеч в Смите на наклонной скамье",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Smith_Machine_Behind_the_Back_Shrug",
+   "name_en": "Smith Machine Behind the Back Shrug",
+   "name_ru": "Шраги в Смите за спиной",
+   "groups": [
+    "traps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Smith_Machine_Reverse_Calf_Raises",
+   "name_en": "Smith Machine Reverse Calf Raises",
+   "name_ru": "Подъём на носки «обратный» в Смите",
+   "groups": [
+    "calves"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Snatch_Shrug",
+   "name_en": "Snatch Shrug",
+   "name_ru": "Рывковые шраги",
+   "groups": [
+    "traps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Spider_Curl",
+   "name_en": "Spider Curl",
+   "name_ru": "Сгибания рук «паук» лёжа грудью на наклонной скамье",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Spinal_Stretch",
+   "name_en": "Spinal Stretch",
+   "name_ru": "Растяжка позвоночника сидя со скручиванием",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+   "name_en": "Standing Bent-Over One-Arm Dumbbell Triceps Extension",
+   "name_ru": "Разгибание руки с гантелью в наклоне стоя",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Biceps_Cable_Curl",
+   "name_en": "Standing Biceps Cable Curl",
+   "name_ru": "Сгибания рук с нижнего блока стоя",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head",
+   "name_en": "Standing Dumbbell Straight-Arm Front Delt Raise Above Head",
+   "name_ru": "Подъём гантелей прямыми руками перед собой выше головы",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Hamstring_and_Calf_Stretch",
+   "name_en": "Standing Hamstring and Calf Stretch",
+   "name_ru": "Растяжка задней поверхности бедра и икр стоя",
+   "groups": [
+    "hamstrings"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Lateral_Stretch",
+   "name_en": "Standing Lateral Stretch",
+   "name_ru": "Растяжка боковой поверхности корпуса стоя",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Military_Press",
+   "name_en": "Standing Military Press",
+   "name_ru": "Армейский жим штанги стоя",
+   "groups": [
+    "shoulders"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Standing_Rope_Crunch",
+   "name_en": "Standing Rope Crunch",
+   "name_ru": "Скручивания с канатом на верхнем блоке стоя",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Step_Mill",
+   "name_en": "Step Mill",
+   "name_ru": "Лестничный тренажёр",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Supine_Two-Arm_Overhead_Throw",
+   "name_en": "Supine Two-Arm Overhead Throw",
+   "name_ru": "Бросок медбола из-за головы двумя руками лёжа",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:T-Bar_Row_with_Handle",
+   "name_en": "T-Bar Row with Handle",
+   "name_ru": "Тяга Т-грифа с рукоятью",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Tire_Flip",
+   "name_en": "Tire Flip",
+   "name_ru": "Переворот покрышки",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Trail_Running_Walking",
+   "name_en": "Trail Running/Walking",
+   "name_ru": "Бег и ходьба по пересечённой местности",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Tricep_Side_Stretch",
+   "name_en": "Tricep Side Stretch",
+   "name_ru": "Растяжка трицепса в сторону",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Triceps_Pushdown",
+   "name_en": "Triceps Pushdown",
+   "name_ru": "Разгибание рук на блоке прямой рукоятью",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Two-Arm_Kettlebell_Row",
+   "name_en": "Two-Arm Kettlebell Row",
+   "name_ru": "Тяга двух гирь в наклоне",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:V-Bar_Pulldown",
+   "name_en": "V-Bar Pulldown",
+   "name_ru": "Тяга верхнего блока с V-рукоятью",
+   "groups": [
+    "back"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Walking_Treadmill",
+   "name_en": "Walking, Treadmill",
+   "name_ru": "Ходьба на беговой дорожке",
+   "groups": [
+    "quads"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Wide-Grip_Decline_Barbell_Bench_Press",
+   "name_en": "Wide-Grip Decline Barbell Bench Press",
+   "name_ru": "Жим штанги широким хватом лёжа головой вниз",
+   "groups": [
+    "chest"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Bosu_Ball_Cable_Crunch_With_Side_Bends",
+   "name_en": "Bosu Ball Cable Crunch With Side Bends",
+   "name_ru": "Скручивания с блоком на полусфере Bosu с наклонами в стороны",
+   "groups": [
+    "abs"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Close-Grip_EZ-Bar_Curl_with_Band",
+   "name_en": "Close-Grip EZ-Bar Curl with Band",
+   "name_ru": "Сгибания рук с EZ-грифом узким хватом и резинкой",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:Decline_EZ_Bar_Triceps_Extension",
+   "name_en": "Decline EZ Bar Triceps Extension",
+   "name_ru": "Французский жим EZ-грифа лёжа головой вниз",
+   "groups": [
+    "triceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:EZ-Bar_Curl",
+   "name_en": "EZ-Bar Curl",
+   "name_ru": "Сгибания рук с EZ-грифом",
+   "groups": [
+    "biceps"
+   ]
+  },
+  {
+   "ref": "free-exercise-db:V-Bar_Pullup",
+   "name_en": "V-Bar Pullup",
+   "name_ru": "Подтягивания с V-рукоятью",
+   "groups": [
+    "back"
+   ]
+  }
+ ],
+ "dropped": {
+  "free-exercise-db": [
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Adductor_Groin",
+    "name_en": "Adductor/Groin",
+    "winner": "movekit:414",
+    "winner_name_en": "Adductor / Groin Stretch"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Alternate_Hammer_Curl",
+    "name_en": "Alternate Hammer Curl",
+    "winner": "movekit:415",
+    "winner_name_en": "Alternate Hammer Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Alternating_Renegade_Row",
+    "name_en": "Alternating Renegade Row",
+    "winner": "movekit:490",
+    "winner_name_en": "Kettlebell Renegade Rows"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Arnold_Dumbbell_Press",
+    "name_en": "Arnold Dumbbell Press",
+    "winner": "movekit:208",
+    "winner_name_en": "Arnold Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Ball_Leg_Curl",
+    "name_en": "Ball Leg Curl",
+    "winner": "movekit:380",
+    "winner_name_en": "Stability Ball Leg Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Band_Assisted_Pull-Up",
+    "name_en": "Band Assisted Pull-Up",
+    "winner": "movekit:213",
+    "winner_name_en": "Band Assisted Pull-Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Curl",
+    "name_en": "Barbell Curl",
+    "winner": "seed:23",
+    "winner_name_en": "Barbell Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Glute_Bridge",
+    "name_en": "Barbell Glute Bridge",
+    "winner": "movekit:430",
+    "winner_name_en": "Barbell Glute Bridge"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Hack_Squat",
+    "name_en": "Barbell Hack Squat",
+    "winner": "movekit:431",
+    "winner_name_en": "Barbell Hack Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Hip_Thrust",
+    "name_en": "Barbell Hip Thrust",
+    "winner": "movekit:221",
+    "winner_name_en": "Barbell Hip Thrust"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Lunge",
+    "name_en": "Barbell Lunge",
+    "winner": "movekit:433",
+    "winner_name_en": "Barbell Lunge"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Rear_Delt_Row",
+    "name_en": "Barbell Rear Delt Row",
+    "winner": "movekit:434",
+    "winner_name_en": "Barbell Rear Delt Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Shrug",
+    "name_en": "Barbell Shrug",
+    "winner": "movekit:34",
+    "winner_name_en": "Barbell Shrug"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Squat",
+    "name_en": "Barbell Squat",
+    "winner": "seed:38",
+    "winner_name_en": "Barbell Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Barbell_Walking_Lunge",
+    "name_en": "Barbell Walking Lunge",
+    "winner": "movekit:436",
+    "winner_name_en": "Barbell Walking Lunge"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Bench_Dips",
+    "name_en": "Bench Dips",
+    "winner": "movekit:44",
+    "winner_name_en": "Bench Dips"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Bent_Over_Barbell_Row",
+    "name_en": "Bent Over Barbell Row",
+    "winner": "seed:20",
+    "winner_name_en": "Barbell Bent Over Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Bent_Over_One-Arm_Long_Bar_Row",
+    "name_en": "Bent Over One-Arm Long Bar Row",
+    "winner": "movekit:532",
+    "winner_name_en": "Bent Over One-Arm Long Bar Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Bent_Over_Two-Dumbbell_Row_With_Palms_In",
+    "name_en": "Bent Over Two-Dumbbell Row With Palms In",
+    "winner": "movekit:461",
+    "winner_name_en": "Bent Over Two-Dumbbell Row Palms In"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Bicycling_Stationary",
+    "name_en": "Bicycling, Stationary",
+    "winner": "movekit:294",
+    "winner_name_en": "Indoor Cycling (Spin Bike)"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Bodyweight_Squat",
+    "name_en": "Bodyweight Squat",
+    "winner": "movekit:56",
+    "winner_name_en": "Bodyweight Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Box_Squat",
+    "name_en": "Box Squat",
+    "winner": "movekit:584",
+    "winner_name_en": "Box Squats"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Bradford_Rocky_Presses",
+    "name_en": "Bradford/Rocky Presses",
+    "winner": "movekit:442",
+    "winner_name_en": "Bradford/Rocky Presses"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Burpees",
+    "name_en": "Burpees",
+    "winner": "movekit:59",
+    "winner_name_en": "Burpee"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Butterfly",
+    "name_en": "Butterfly",
+    "winner": "movekit:186",
+    "winner_name_en": "Machine Pec Fly"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Cable_Chest_Press",
+    "name_en": "Cable Chest Press",
+    "winner": "movekit:67",
+    "winner_name_en": "Cable Chest Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Cable_Crossover",
+    "name_en": "Cable Crossover",
+    "winner": "movekit:71",
+    "winner_name_en": "Cable Pec Fly"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Cable_Hammer_Curls_-_Rope_Attachment",
+    "name_en": "Cable Hammer Curls - Rope Attachment",
+    "winner": "movekit:239",
+    "winner_name_en": "Cable Rope Hammer Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Cable_Rope_Overhead_Triceps_Extension",
+    "name_en": "Cable Rope Overhead Triceps Extension",
+    "winner": "movekit:240",
+    "winner_name_en": "Cable Rope Overhead Tricep Extension"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Cable_Wrist_Curl",
+    "name_en": "Cable Wrist Curl",
+    "winner": "movekit:243",
+    "winner_name_en": "Cable Wrist Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Calf-Machine_Shoulder_Shrug",
+    "name_en": "Calf-Machine Shoulder Shrug",
+    "winner": "movekit:629",
+    "winner_name_en": "Shrug on a standing calf raise machine"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Calf_Press",
+    "name_en": "Calf Press",
+    "winner": "movekit:291",
+    "winner_name_en": "Calf Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Calf_Press_On_The_Leg_Press_Machine",
+    "name_en": "Calf Press On The Leg Press Machine",
+    "winner": "movekit:581",
+    "winner_name_en": "Leg Press Calf Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Chin-Up",
+    "name_en": "Chin-Up",
+    "winner": "movekit:85",
+    "winner_name_en": "Chin Ups"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Close-Grip_Barbell_Bench_Press",
+    "name_en": "Close-Grip Barbell Bench Press",
+    "winner": "movekit:22",
+    "winner_name_en": "Barbell Close Grip Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Close-Grip_EZ_Bar_Curl",
+    "name_en": "Close-Grip EZ Bar Curl",
+    "winner": "movekit:247",
+    "winner_name_en": "Close-Grip Barbell Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Close-Grip_Standing_Barbell_Curl",
+    "name_en": "Close-Grip Standing Barbell Curl",
+    "winner": "movekit:247",
+    "winner_name_en": "Close-Grip Barbell Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Concentration_Curls",
+    "name_en": "Concentration Curls",
+    "winner": "movekit:92",
+    "winner_name_en": "Dumbbell Concentration Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Cross_Body_Hammer_Curl",
+    "name_en": "Cross Body Hammer Curl",
+    "winner": "movekit:249",
+    "winner_name_en": "Cross-Body Hammer Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Crunches",
+    "name_en": "Crunches",
+    "winner": "seed:567",
+    "winner_name_en": "Crunches"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Cuban_Press",
+    "name_en": "Cuban Press",
+    "winner": "movekit:250",
+    "winner_name_en": "Cuban Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dead_Bug",
+    "name_en": "Dead Bug",
+    "winner": "movekit:255",
+    "winner_name_en": "Dead Bug"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Decline_Barbell_Bench_Press",
+    "name_en": "Decline Barbell Bench Press",
+    "winner": "movekit:257",
+    "winner_name_en": "Decline Barbell Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Decline_Crunch",
+    "name_en": "Decline Crunch",
+    "winner": "movekit:258",
+    "winner_name_en": "Decline Crunch"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Decline_Dumbbell_Bench_Press",
+    "name_en": "Decline Dumbbell Bench Press",
+    "winner": "movekit:95",
+    "winner_name_en": "Dumbbell Decline Bench Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Decline_Dumbbell_Flyes",
+    "name_en": "Decline Dumbbell Flyes",
+    "winner": "movekit:96",
+    "winner_name_en": "Dumbbell Decline Chest Fly"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Decline_Push-Up",
+    "name_en": "Decline Push-Up",
+    "winner": "movekit:86",
+    "winner_name_en": "Decline Push Up"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Decline_Smith_Press",
+    "name_en": "Decline Smith Press",
+    "winner": "movekit:539",
+    "winner_name_en": "Smith Machine Decline Bench Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Dip_Machine",
+    "name_en": "Dip Machine",
+    "winner": "movekit:182",
+    "winner_name_en": "Machine Dips"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Donkey_Calf_Raises",
+    "name_en": "Donkey Calf Raises",
+    "winner": "movekit:49",
+    "winner_name_en": "Bodyweight Donkey Calf Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Drag_Curl",
+    "name_en": "Drag Curl",
+    "winner": "movekit:25",
+    "winner_name_en": "Barbell Drag Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Bench_Press",
+    "name_en": "Dumbbell Bench Press",
+    "winner": "movekit:89",
+    "winner_name_en": "Dumbbell Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Bench_Press_with_Neutral_Grip",
+    "name_en": "Dumbbell Bench Press with Neutral Grip",
+    "winner": "movekit:321",
+    "winner_name_en": "Neutral-Grip Dumbbell Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Incline_Row",
+    "name_en": "Dumbbell Incline Row",
+    "winner": "movekit:459",
+    "winner_name_en": "Dumbbell Incline Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Lying_One-Arm_Rear_Lateral_Raise",
+    "name_en": "Dumbbell Lying One-Arm Rear Lateral Raise",
+    "winner": "movekit:460",
+    "winner_name_en": "Dumbbell Lying One-Arm Rear Lateral Raise"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Dumbbell_One-Arm_Shoulder_Press",
+    "name_en": "Dumbbell One-Arm Shoulder Press",
+    "winner": "movekit:351",
+    "winner_name_en": "Single-Arm Dumbbell Overhead Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_One-Arm_Triceps_Extension",
+    "name_en": "Dumbbell One-Arm Triceps Extension",
+    "winner": "movekit:355",
+    "winner_name_en": "Single-Arm Tricep Extension"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_One-Arm_Upright_Row",
+    "name_en": "Dumbbell One-Arm Upright Row",
+    "winner": "movekit:469",
+    "winner_name_en": "Dumbbell Single Arm Upright Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Rear_Lunge",
+    "name_en": "Dumbbell Rear Lunge",
+    "winner": "movekit:570",
+    "winner_name_en": "Dumbbell Rear Lunge"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Shrug",
+    "name_en": "Dumbbell Shrug",
+    "winner": "movekit:126",
+    "winner_name_en": "Dumbbell Shrug"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Side_Bend",
+    "name_en": "Dumbbell Side Bend",
+    "winner": "movekit:127",
+    "winner_name_en": "Dumbbell Side Bend"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Dumbbell_Squat",
+    "name_en": "Dumbbell Squat",
+    "winner": "movekit:470",
+    "winner_name_en": "Dumbbell Squat"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:EZ-Bar_Skullcrusher",
+    "name_en": "EZ-Bar Skullcrusher",
+    "winner": "movekit:478",
+    "winner_name_en": "EZ Bar Skullcrusher"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Elliptical_Trainer",
+    "name_en": "Elliptical Trainer",
+    "winner": "movekit:273",
+    "winner_name_en": "Elliptical"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:External_Rotation_with_Band",
+    "name_en": "External Rotation with Band",
+    "winner": "movekit:214",
+    "winner_name_en": "Band External Rotation"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:External_Rotation_with_Cable",
+    "name_en": "External Rotation with Cable",
+    "winner": "movekit:231",
+    "winner_name_en": "Cable External Rotation"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Face_Pull",
+    "name_en": "Face Pull",
+    "winner": "movekit:72",
+    "winner_name_en": "Cable Rope Face Pulls"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Floor_Press",
+    "name_en": "Floor Press",
+    "winner": "movekit:220",
+    "winner_name_en": "Barbell Floor Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Front_Barbell_Squat",
+    "name_en": "Front Barbell Squat",
+    "winner": "movekit:279",
+    "winner_name_en": "Front Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Front_Cable_Raise",
+    "name_en": "Front Cable Raise",
+    "winner": "movekit:232",
+    "winner_name_en": "Cable Front Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Front_Dumbbell_Raise",
+    "name_en": "Front Dumbbell Raise",
+    "winner": "movekit:100",
+    "winner_name_en": "Dumbbell Front Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Front_Incline_Dumbbell_Raise",
+    "name_en": "Front Incline Dumbbell Raise",
+    "winner": "movekit:112",
+    "winner_name_en": "Dumbbell Incline Front Raise"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Front_Plate_Raise",
+    "name_en": "Front Plate Raise",
+    "winner": "movekit:329",
+    "winner_name_en": "Plate Front Raise"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Front_Two-Dumbbell_Raise",
+    "name_en": "Front Two-Dumbbell Raise",
+    "winner": "movekit:100",
+    "winner_name_en": "Dumbbell Front Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Goblet_Squat",
+    "name_en": "Goblet Squat",
+    "winner": "movekit:298",
+    "winner_name_en": "Kettlebell Goblet Squat"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Good_Morning",
+    "name_en": "Good Morning",
+    "winner": "movekit:148",
+    "winner_name_en": "Good Mornings"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Hack_Squat",
+    "name_en": "Hack Squat",
+    "winner": "movekit:308",
+    "winner_name_en": "Machine Hack Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Hammer_Curls",
+    "name_en": "Hammer Curls",
+    "winner": "movekit:107",
+    "winner_name_en": "Dumbbell Hammer Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Hang_Clean",
+    "name_en": "Hang Clean",
+    "winner": "movekit:285",
+    "winner_name_en": "Hang Clean"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Hang_Snatch",
+    "name_en": "Hang Snatch",
+    "winner": "movekit:287",
+    "winner_name_en": "Hang Snatch"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Hanging_Leg_Raise",
+    "name_en": "Hanging Leg Raise",
+    "winner": "movekit:682",
+    "winner_name_en": "Hanging Leg Raise"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Hyperextensions_Back_Extensions",
+    "name_en": "Hyperextensions (Back Extensions)",
+    "winner": "seed:211",
+    "winner_name_en": "Back Extension"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Dumbbell_Curl",
+    "name_en": "Incline Dumbbell Curl",
+    "winner": "movekit:111",
+    "winner_name_en": "Dumbbell Incline Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Incline_Dumbbell_Flyes",
+    "name_en": "Incline Dumbbell Flyes",
+    "winner": "movekit:110",
+    "winner_name_en": "Dumbbell Incline Chest Fly"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Dumbbell_Flyes_-_With_A_Twist",
+    "name_en": "Incline Dumbbell Flyes - With A Twist",
+    "winner": "movekit:487",
+    "winner_name_en": "Incline Dumbbell Flyes With A Twist"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Incline_Dumbbell_Press",
+    "name_en": "Incline Dumbbell Press",
+    "winner": "seed:109",
+    "winner_name_en": "Dumbbell Incline Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Hammer_Curls",
+    "name_en": "Incline Hammer Curls",
+    "winner": "movekit:113",
+    "winner_name_en": "Dumbbell Incline Hammer Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Push-Up",
+    "name_en": "Incline Push-Up",
+    "winner": "movekit:151",
+    "winner_name_en": "Incline Push Up"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Incline_Push-Up_Medium",
+    "name_en": "Incline Push-Up Medium",
+    "winner": "movekit:151",
+    "winner_name_en": "Incline Push Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Push-Up_Reverse_Grip",
+    "name_en": "Incline Push-Up Reverse Grip",
+    "winner": "movekit:516",
+    "winner_name_en": "Incline Push-Up Reverse Grip"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Incline_Push-Up_Wide",
+    "name_en": "Incline Push-Up Wide",
+    "winner": "movekit:562",
+    "winner_name_en": "Incline Push-Up Wide"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:JM_Press",
+    "name_en": "JM Press",
+    "winner": "movekit:295",
+    "winner_name_en": "JM Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Jogging_Treadmill",
+    "name_en": "Jogging, Treadmill",
+    "winner": "movekit:397",
+    "winner_name_en": "Treadmill Run"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Jumping_Jacks",
+    "name_en": "Jumping Jacks",
+    "winner": "movekit:297",
+    "winner_name_en": "Jumping Jack"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Kettlebell_Halo",
+    "name_en": "Kettlebell Halo",
+    "winner": "movekit:489",
+    "winner_name_en": "Kettlebell Halo"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Kettlebell_Seated_Press",
+    "name_en": "Kettlebell Seated Press",
+    "winner": "movekit:169",
+    "winner_name_en": "Kettlebell Seated Overhead Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Kettlebell_Windmill",
+    "name_en": "Kettlebell Windmill",
+    "winner": "movekit:176",
+    "winner_name_en": "Kettlebell Windmill"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Knee_Tuck_Jump",
+    "name_en": "Knee Tuck Jump",
+    "winner": "movekit:557",
+    "winner_name_en": "Tuck Jumps"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Lateral_Raise_-_With_Bands",
+    "name_en": "Lateral Raise - With Bands",
+    "winner": "movekit:9",
+    "winner_name_en": "Band Lateral Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Leg_Extensions",
+    "name_en": "Leg Extensions",
+    "winner": "movekit:183",
+    "winner_name_en": "Machine Leg Extension"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Leg_Press",
+    "name_en": "Leg Press",
+    "winner": "seed:184",
+    "winner_name_en": "Machine Leg Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Leverage_Chest_Press",
+    "name_en": "Leverage Chest Press",
+    "winner": "movekit:180",
+    "winner_name_en": "Machine Chest Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Leverage_Decline_Chest_Press",
+    "name_en": "Leverage Decline Chest Press",
+    "winner": "movekit:259",
+    "winner_name_en": "Decline Machine Chest Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Leverage_Incline_Chest_Press",
+    "name_en": "Leverage Incline Chest Press",
+    "winner": "movekit:292",
+    "winner_name_en": "Incline Machine Chest Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Lunge_Sprint",
+    "name_en": "Lunge Sprint",
+    "winner": "movekit:499",
+    "winner_name_en": "Lunge Sprint"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Lying_Cambered_Barbell_Row",
+    "name_en": "Lying Cambered Barbell Row",
+    "winner": "movekit:500",
+    "winner_name_en": "Lying Cambered Barbell Row"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Lying_Dumbbell_Tricep_Extension",
+    "name_en": "Lying Dumbbell Tricep Extension",
+    "winner": "movekit:133",
+    "winner_name_en": "Dumbbell Skullcrusher"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Lying_Leg_Curls",
+    "name_en": "Lying Leg Curls",
+    "winner": "seed:306",
+    "winner_name_en": "Lying Leg Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Lying_One-Arm_Lateral_Raise",
+    "name_en": "Lying One-Arm Lateral Raise",
+    "winner": "movekit:501",
+    "winner_name_en": "Lying One-Arm Lateral Raise"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Lying_Rear_Delt_Raise",
+    "name_en": "Lying Rear Delt Raise",
+    "winner": "free-exercise-db:Dumbbell_Lying_Rear_Lateral_Raise",
+    "winner_name_en": "Dumbbell Lying Rear Lateral Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Machine_Preacher_Curls",
+    "name_en": "Machine Preacher Curls",
+    "winner": "movekit:315",
+    "winner_name_en": "Machine Preacher Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Machine_Triceps_Extension",
+    "name_en": "Machine Triceps Extension",
+    "winner": "movekit:316",
+    "winner_name_en": "Machine Tricep Extension"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Monster_Walk",
+    "name_en": "Monster Walk",
+    "winner": "movekit:583",
+    "winner_name_en": "Banded Monster Walk"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Mountain_Climbers",
+    "name_en": "Mountain Climbers",
+    "winner": "movekit:193",
+    "winner_name_en": "Mountain Climber"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Muscle_Up",
+    "name_en": "Muscle Up",
+    "winner": "movekit:504",
+    "winner_name_en": "Muscle-up"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Natural_Glute_Ham_Raise",
+    "name_en": "Natural Glute Ham Raise",
+    "winner": "free-exercise-db:Floor_Glute-Ham_Raise",
+    "winner_name_en": "Floor Glute-Ham Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One-Arm_Dumbbell_Row",
+    "name_en": "One-Arm Dumbbell Row",
+    "winner": "seed:130",
+    "winner_name_en": "Dumbbell Single Arm Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One-Arm_Incline_Lateral_Raise",
+    "name_en": "One-Arm Incline Lateral Raise",
+    "winner": "movekit:530",
+    "winner_name_en": "One-Arm Incline Lateral Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One-Arm_Kettlebell_Military_Press_To_The_Side",
+    "name_en": "One-Arm Kettlebell Military Press To The Side",
+    "winner": "movekit:531",
+    "winner_name_en": "One-Arm Kettlebell Military Press To Side"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One-Arm_Kettlebell_Row",
+    "name_en": "One-Arm Kettlebell Row",
+    "winner": "movekit:171",
+    "winner_name_en": "Kettlebell Single Arm Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One_Arm_Dumbbell_Bench_Press",
+    "name_en": "One Arm Dumbbell Bench Press",
+    "winner": "movekit:529",
+    "winner_name_en": "One Arm Dumbbell Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One_Arm_Lat_Pulldown",
+    "name_en": "One Arm Lat Pulldown",
+    "winner": "movekit:353",
+    "winner_name_en": "Single-Arm Lat Pulldown"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:One_Leg_Barbell_Squat",
+    "name_en": "One Leg Barbell Squat",
+    "winner": "movekit:575",
+    "winner_name_en": "One Leg Barbell Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Pallof_Press",
+    "name_en": "Pallof Press",
+    "winner": "movekit:446",
+    "winner_name_en": "Cable Pallof Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Plank",
+    "name_en": "Plank",
+    "winner": "seed:278",
+    "winner_name_en": "Front Plank on Elbows"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Plyo_Kettlebell_Pushups",
+    "name_en": "Plyo Kettlebell Pushups",
+    "winner": "movekit:508",
+    "winner_name_en": "Plyo Kettlebell Pushups"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Preacher_Curl",
+    "name_en": "Preacher Curl",
+    "winner": "movekit:145",
+    "winner_name_en": "EZ Bar Preacher Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Preacher_Hammer_Dumbbell_Curl",
+    "name_en": "Preacher Hammer Dumbbell Curl",
+    "winner": "movekit:569",
+    "winner_name_en": "Dumbbell Hammer Preacher Curl"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Press_Sit-Up",
+    "name_en": "Press Sit-Up",
+    "winner": "movekit:510",
+    "winner_name_en": "Press Sit-Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Pull_Through",
+    "name_en": "Pull Through",
+    "winner": "movekit:238",
+    "winner_name_en": "Cable Pull Through"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Pullups",
+    "name_en": "Pullups",
+    "winner": "movekit:197",
+    "winner_name_en": "Pull Ups"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Push-Up_Wide",
+    "name_en": "Push-Up Wide",
+    "winner": "movekit:563",
+    "winner_name_en": "Push-Up Wide"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Push-Ups_With_Feet_Elevated",
+    "name_en": "Push-Ups With Feet Elevated",
+    "winner": "movekit:50",
+    "winner_name_en": "Bodyweight Elevated Push Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Push-Ups_With_Feet_On_An_Exercise_Ball",
+    "name_en": "Push-Ups With Feet On An Exercise Ball",
+    "winner": "movekit:691",
+    "winner_name_en": "Push-Ups Feet On Exercise Ball"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Pushups",
+    "name_en": "Pushups",
+    "winner": "seed:198",
+    "winner_name_en": "Push Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Reverse_Crunch",
+    "name_en": "Reverse Crunch",
+    "winner": "movekit:515",
+    "winner_name_en": "Reverse Crunch"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Reverse_Grip_Bent-Over_Rows",
+    "name_en": "Reverse Grip Bent-Over Rows",
+    "winner": "movekit:398",
+    "winner_name_en": "Underhand Barbell Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Reverse_Grip_Triceps_Pushdown",
+    "name_en": "Reverse Grip Triceps Pushdown",
+    "winner": "movekit:335",
+    "winner_name_en": "Reverse-Grip Tricep Pushdown"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Reverse_Hyperextension",
+    "name_en": "Reverse Hyperextension",
+    "winner": "movekit:337",
+    "winner_name_en": "Reverse Hyperextension"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Romanian_Deadlift",
+    "name_en": "Romanian Deadlift",
+    "winner": "seed:223",
+    "winner_name_en": "Barbell Romanian Deadlift"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Romanian_Deadlift_from_Deficit",
+    "name_en": "Romanian Deadlift from Deficit",
+    "winner": "movekit:454",
+    "winner_name_en": "Romanian Deadlift from Deficit"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Rope_Jumping",
+    "name_en": "Rope Jumping",
+    "winner": "movekit:296",
+    "winner_name_en": "Jump Rope"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Rope_Straight-Arm_Pulldown",
+    "name_en": "Rope Straight-Arm Pulldown",
+    "winner": "movekit:385",
+    "winner_name_en": "Straight-Arm Lat Pulldown"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Russian_Twist",
+    "name_en": "Russian Twist",
+    "winner": "movekit:54",
+    "winner_name_en": "Bodyweight Russian Twist"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Scapular_Pull-Up",
+    "name_en": "Scapular Pull-Up",
+    "winner": "movekit:518",
+    "winner_name_en": "Scapular Pull-up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Seated_Barbell_Military_Press",
+    "name_en": "Seated Barbell Military Press",
+    "winner": "movekit:519",
+    "winner_name_en": "Seated Barbell Military Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Seated_Cable_Rows",
+    "name_en": "Seated Cable Rows",
+    "winner": "movekit:191",
+    "winner_name_en": "Machine Seated Cable Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Seated_Calf_Raise",
+    "name_en": "Seated Calf Raise",
+    "winner": "movekit:617",
+    "winner_name_en": "Machine Seated Calf Raises"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Seated_Dumbbell_Curl",
+    "name_en": "Seated Dumbbell Curl",
+    "winner": "movekit:347",
+    "winner_name_en": "Seated Dumbbell Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Seated_Dumbbell_Press",
+    "name_en": "Seated Dumbbell Press",
+    "winner": "seed:122",
+    "winner_name_en": "Dumbbell Seated Overhead Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Seated_Leg_Curl",
+    "name_en": "Seated Leg Curl",
+    "winner": "movekit:348",
+    "winner_name_en": "Seated Leg Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Seated_One-arm_Cable_Pulley_Rows",
+    "name_en": "Seated One-arm Cable Pulley Rows",
+    "winner": "movekit:601",
+    "winner_name_en": "Seated Single-Arm Cable Row"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Seated_Side_Lateral_Raise",
+    "name_en": "Seated Side Lateral Raise",
+    "winner": "movekit:465",
+    "winner_name_en": "Dumbbell Seated Lateral Raises"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Shadow_Boxing",
+    "name_en": "Shadow Boxing",
+    "winner": "movekit:349",
+    "winner_name_en": "Shadow Boxing"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Side_Lateral_Raise",
+    "name_en": "Side Lateral Raise",
+    "winner": "seed:114",
+    "winner_name_en": "Dumbbell Lateral Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Side_Laterals_to_Front_Raise",
+    "name_en": "Side Laterals to Front Raise",
+    "winner": "movekit:493",
+    "winner_name_en": "Side Laterals to Front Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Single_Leg_Glute_Bridge",
+    "name_en": "Single Leg Glute Bridge",
+    "winner": "movekit:358",
+    "winner_name_en": "Single Leg Glute Bridge"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Sit-Up",
+    "name_en": "Sit-Up",
+    "winner": "movekit:576",
+    "winner_name_en": "Sit-Up"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Sled_Push",
+    "name_en": "Sled Push",
+    "winner": "movekit:367",
+    "winner_name_en": "Sled Push"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Bench_Press",
+    "name_en": "Smith Machine Bench Press",
+    "winner": "movekit:368",
+    "winner_name_en": "Smith Machine Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Bent_Over_Row",
+    "name_en": "Smith Machine Bent Over Row",
+    "winner": "movekit:369",
+    "winner_name_en": "Smith Machine Bent-Over Row"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Calf_Raise",
+    "name_en": "Smith Machine Calf Raise",
+    "winner": "movekit:370",
+    "winner_name_en": "Smith Machine Calf Raise"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Close-Grip_Bench_Press",
+    "name_en": "Smith Machine Close-Grip Bench Press",
+    "winner": "movekit:200",
+    "winner_name_en": "Smith Machine Close Grip Bench Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Smith_Machine_Decline_Press",
+    "name_en": "Smith Machine Decline Press",
+    "winner": "movekit:539",
+    "winner_name_en": "Smith Machine Decline Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Incline_Bench_Press",
+    "name_en": "Smith Machine Incline Bench Press",
+    "winner": "movekit:201",
+    "winner_name_en": "Smith Machine Incline Bench Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Smith_Machine_Overhead_Shoulder_Press",
+    "name_en": "Smith Machine Overhead Shoulder Press",
+    "winner": "movekit:540",
+    "winner_name_en": "Smith Machine Overhead Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Smith_Machine_Squat",
+    "name_en": "Smith Machine Squat",
+    "winner": "movekit:373",
+    "winner_name_en": "Smith Machine Squat"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Snatch",
+    "name_en": "Snatch",
+    "winner": "movekit:35",
+    "winner_name_en": "Barbell Snatch"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Snatch_Deadlift",
+    "name_en": "Snatch Deadlift",
+    "winner": "movekit:374",
+    "winner_name_en": "Snatch-Grip Deadlift"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Snatch_Pull",
+    "name_en": "Snatch Pull",
+    "winner": "movekit:376",
+    "winner_name_en": "Snatch Pull"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Split_Jerk",
+    "name_en": "Split Jerk",
+    "winner": "movekit:378",
+    "winner_name_en": "Split Jerk"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Squat_with_Bands",
+    "name_en": "Squat with Bands",
+    "winner": "movekit:17",
+    "winner_name_en": "Barbell Banded Back Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Squats_-_With_Bands",
+    "name_en": "Squats - With Bands",
+    "winner": "movekit:218",
+    "winner_name_en": "Band Squat"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Stairmaster",
+    "name_en": "Stairmaster",
+    "winner": "movekit:381",
+    "winner_name_en": "Stair Climber"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Standing_Alternating_Dumbbell_Press",
+    "name_en": "Standing Alternating Dumbbell Press",
+    "winner": "movekit:544",
+    "winner_name_en": "Standing Alternating Dumbbell Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Standing_Barbell_Press_Behind_Neck",
+    "name_en": "Standing Barbell Press Behind Neck",
+    "winner": "movekit:226",
+    "winner_name_en": "Behind-the-Neck Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Standing_Cable_Chest_Press",
+    "name_en": "Standing Cable Chest Press",
+    "winner": "movekit:67",
+    "winner_name_en": "Cable Chest Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Standing_Cable_Wood_Chop",
+    "name_en": "Standing Cable Wood Chop",
+    "winner": "movekit:692",
+    "winner_name_en": "Standing Cable Chop"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Standing_Calf_Raises",
+    "name_en": "Standing Calf Raises",
+    "winner": "movekit:383",
+    "winner_name_en": "Standing Calf Raise (Machine)"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Standing_Dumbbell_Press",
+    "name_en": "Standing Dumbbell Press",
+    "winner": "movekit:545",
+    "winner_name_en": "Standing Dumbbell Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Standing_Long_Jump",
+    "name_en": "Standing Long Jump",
+    "winner": "movekit:566",
+    "winner_name_en": "Broad Jump"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Standing_Palms-In_Dumbbell_Press",
+    "name_en": "Standing Palms-In Dumbbell Press",
+    "winner": "movekit:546",
+    "winner_name_en": "Standing Palms-In Dumbbell Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Stiff-Legged_Dumbbell_Deadlift",
+    "name_en": "Stiff-Legged Dumbbell Deadlift",
+    "winner": "movekit:471",
+    "winner_name_en": "Stiff-Legged Dumbbell Deadlift"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Straight-Arm_Pulldown",
+    "name_en": "Straight-Arm Pulldown",
+    "winner": "movekit:385",
+    "winner_name_en": "Straight-Arm Lat Pulldown"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Straight_Bar_Bench_Mid_Rows",
+    "name_en": "Straight Bar Bench Mid Rows",
+    "winner": "movekit:550",
+    "winner_name_en": "Straight Bar Bench Mid Rows"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Sumo_Deadlift",
+    "name_en": "Sumo Deadlift",
+    "winner": "movekit:582",
+    "winner_name_en": "Sumo Deadlift"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Superman",
+    "name_en": "Superman",
+    "winner": "movekit:204",
+    "winner_name_en": "Supermans"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Swimming_Backstroke",
+    "name_en": "Swimming, Backstroke",
+    "winner": "movekit:212",
+    "winner_name_en": "Backstroke Swim"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Swimming_Breaststroke",
+    "name_en": "Swimming, Breaststroke",
+    "winner": "movekit:229",
+    "winner_name_en": "Breaststroke Swim"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Swimming_Butterfly",
+    "name_en": "Swimming, Butterfly",
+    "winner": "movekit:230",
+    "winner_name_en": "Butterfly Swim"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Swimming_Freestyle",
+    "name_en": "Swimming, Freestyle",
+    "winner": "movekit:275",
+    "winner_name_en": "Freestyle Swim"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Tate_Press",
+    "name_en": "Tate Press",
+    "winner": "movekit:389",
+    "winner_name_en": "Tate Press"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Trap_Bar_Deadlift",
+    "name_en": "Trap Bar Deadlift",
+    "winner": "movekit:395",
+    "winner_name_en": "Trap Bar Deadlift"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Tricep_Dumbbell_Kickback",
+    "name_en": "Tricep Dumbbell Kickback",
+    "winner": "movekit:140",
+    "winner_name_en": "Dumbbell Tricep Kickback"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Triceps_Overhead_Extension_with_Rope",
+    "name_en": "Triceps Overhead Extension with Rope",
+    "winner": "movekit:240",
+    "winner_name_en": "Cable Rope Overhead Tricep Extension"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Triceps_Pushdown_-_Rope_Attachment",
+    "name_en": "Triceps Pushdown - Rope Attachment",
+    "winner": "movekit:74",
+    "winner_name_en": "Cable Rope Pushdown"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Triceps_Pushdown_-_V-Bar_Attachment",
+    "name_en": "Triceps Pushdown - V-Bar Attachment",
+    "winner": "movekit:179",
+    "winner_name_en": "Machine Cable V Bar Push Downs"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Two-Arm_Kettlebell_Military_Press",
+    "name_en": "Two-Arm Kettlebell Military Press",
+    "winner": "movekit:558",
+    "winner_name_en": "Two-Arm Kettlebell Military Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Upright_Barbell_Row",
+    "name_en": "Upright Barbell Row",
+    "winner": "movekit:42",
+    "winner_name_en": "Barbell Upright Row"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Weighted_Pull_Ups",
+    "name_en": "Weighted Pull Ups",
+    "winner": "movekit:402",
+    "winner_name_en": "Weighted Pull Ups"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Wide-Grip_Barbell_Bench_Press",
+    "name_en": "Wide-Grip Barbell Bench Press",
+    "winner": "movekit:403",
+    "winner_name_en": "Wide-Grip Barbell Bench Press"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Wide-Grip_Lat_Pulldown",
+    "name_en": "Wide-Grip Lat Pulldown",
+    "winner": "movekit:405",
+    "winner_name_en": "Wide-Grip Lat Pulldown"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Wide-Grip_Standing_Barbell_Curl",
+    "name_en": "Wide-Grip Standing Barbell Curl",
+    "winner": "movekit:404",
+    "winner_name_en": "Wide-Grip Barbell Curl"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Worlds_Greatest_Stretch",
+    "name_en": "World's Greatest Stretch",
+    "winner": "movekit:565",
+    "winner_name_en": "Worlds Greatest Stretch"
+   },
+   {
+    "tier": "decision",
+    "dropped": "free-exercise-db:Wrist_Roller",
+    "name_en": "Wrist Roller",
+    "winner": "movekit:408",
+    "winner_name_en": "Wrist Roller"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Zercher_Squats",
+    "name_en": "Zercher Squats",
+    "winner": "movekit:411",
+    "winner_name_en": "Zercher Squat"
+   },
+   {
+    "tier": "exact",
+    "dropped": "free-exercise-db:Zottman_Curl",
+    "name_en": "Zottman Curl",
+    "winner": "movekit:412",
+    "winner_name_en": "Zottman Curl"
+   }
+  ],
+  "wger": []
+ },
+ "wger_filtered": [],
+ "unmapped": {
+  "free-exercise-db": [],
+  "wger": []
+ }
+}

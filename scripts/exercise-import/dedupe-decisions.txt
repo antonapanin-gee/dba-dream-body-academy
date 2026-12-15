@@ -1,0 +1,243 @@
+# Reviewed duplicate decisions for the DBA-M05 import (see lib.mjs parseDecisions).
+#   merge <dropped> = <winner>   the first row is the same exercise as an earlier kept row
+#   keep  <row> | <row>          fuzzy near-duplicates that are different exercises
+# Pre-classified by an LLM from the build worklist, reviewed 2026-12-16. Text after "#" is a note.
+
+# --- free-exercise-db: merged into an earlier row ---
+merge free-exercise-db:Adductor_Groin = movekit:414  # Adductor/Groin = Adductor / Groin Stretch
+merge free-exercise-db:Alternating_Renegade_Row = movekit:490  # Alternating Renegade Row = Kettlebell Renegade Rows
+merge free-exercise-db:Ball_Leg_Curl = movekit:380  # Ball Leg Curl = Stability Ball Leg Curl
+merge free-exercise-db:Band_Assisted_Pull-Up = movekit:213  # Band Assisted Pull-Up = Band Assisted Pull-Up
+merge free-exercise-db:Cable_Hammer_Curls_-_Rope_Attachment = movekit:239  # Cable Hammer Curls - Rope Attachment = Cable Rope Hammer Curl
+merge free-exercise-db:Calf_Press_On_The_Leg_Press_Machine = movekit:581  # Calf Press On The Leg Press Machine = Leg Press Calf Raise
+merge free-exercise-db:Close-Grip_Standing_Barbell_Curl = movekit:247  # Close-Grip Standing Barbell Curl = Close-Grip Barbell Curl
+merge free-exercise-db:Decline_Dumbbell_Flyes = movekit:96  # Decline Dumbbell Flyes = Dumbbell Decline Chest Fly
+merge free-exercise-db:Decline_Smith_Press = movekit:539  # Decline Smith Press = Smith Machine Decline Bench Press
+merge free-exercise-db:Donkey_Calf_Raises = movekit:49  # Donkey Calf Raises = Bodyweight Donkey Calf Raise
+merge free-exercise-db:Dumbbell_One-Arm_Shoulder_Press = movekit:351  # Dumbbell One-Arm Shoulder Press = Single-Arm Dumbbell Overhead Press
+merge free-exercise-db:EZ-Bar_Skullcrusher = movekit:478  # EZ-Bar Skullcrusher = EZ Bar Skullcrusher
+merge free-exercise-db:Face_Pull = movekit:72  # Face Pull = Cable Rope Face Pulls
+merge free-exercise-db:Front_Plate_Raise = movekit:329  # Front Plate Raise = Plate Front Raise
+merge free-exercise-db:Front_Two-Dumbbell_Raise = movekit:100  # Front Two-Dumbbell Raise = Dumbbell Front Raise
+merge free-exercise-db:Hyperextensions_Back_Extensions = seed:211  # Hyperextensions (Back Extensions) = Back Extension
+merge free-exercise-db:Incline_Dumbbell_Flyes = movekit:110  # Incline Dumbbell Flyes = Dumbbell Incline Chest Fly
+merge free-exercise-db:Incline_Dumbbell_Press = seed:109  # Incline Dumbbell Press = Dumbbell Incline Bench Press
+merge free-exercise-db:Incline_Push-Up_Medium = movekit:151  # Incline Push-Up Medium = Incline Push Up
+merge free-exercise-db:Kettlebell_Seated_Press = movekit:169  # Kettlebell Seated Press = Kettlebell Seated Overhead Press
+merge free-exercise-db:Leg_Press = seed:184  # Leg Press = Machine Leg Press
+merge free-exercise-db:Leverage_Chest_Press = movekit:180  # Leverage Chest Press = Machine Chest Press
+merge free-exercise-db:Leverage_Decline_Chest_Press = movekit:259  # Leverage Decline Chest Press = Decline Machine Chest Press
+merge free-exercise-db:Leverage_Incline_Chest_Press = movekit:292  # Leverage Incline Chest Press = Incline Machine Chest Press
+merge free-exercise-db:Lying_Rear_Delt_Raise = free-exercise-db:Dumbbell_Lying_Rear_Lateral_Raise  # Lying Rear Delt Raise = Dumbbell Lying Rear Lateral Raise
+merge free-exercise-db:Muscle_Up = movekit:504  # Muscle Up = Muscle-up
+merge free-exercise-db:Natural_Glute_Ham_Raise = free-exercise-db:Floor_Glute-Ham_Raise  # Natural Glute Ham Raise = Floor Glute-Ham Raise
+merge free-exercise-db:Rope_Straight-Arm_Pulldown = movekit:385  # Rope Straight-Arm Pulldown = Straight-Arm Lat Pulldown
+merge free-exercise-db:Seated_Dumbbell_Press = seed:122  # Seated Dumbbell Press = Dumbbell Seated Overhead Press
+merge free-exercise-db:Seated_One-arm_Cable_Pulley_Rows = movekit:601  # Seated One-arm Cable Pulley Rows = Seated Single-Arm Cable Row
+merge free-exercise-db:Seated_Side_Lateral_Raise = movekit:465  # Seated Side Lateral Raise = Dumbbell Seated Lateral Raises
+merge free-exercise-db:Side_Lateral_Raise = seed:114  # Side Lateral Raise = Dumbbell Lateral Raise
+merge free-exercise-db:Smith_Machine_Overhead_Shoulder_Press = movekit:540  # Smith Machine Overhead Shoulder Press = Smith Machine Overhead Press
+merge free-exercise-db:Snatch_Deadlift = movekit:374  # Snatch Deadlift = Snatch-Grip Deadlift
+merge free-exercise-db:Standing_Barbell_Press_Behind_Neck = movekit:226  # Standing Barbell Press Behind Neck = Behind-the-Neck Press
+merge free-exercise-db:Standing_Cable_Chest_Press = movekit:67  # Standing Cable Chest Press = Cable Chest Press
+merge free-exercise-db:Standing_Cable_Wood_Chop = movekit:692  # Standing Cable Wood Chop = Standing Cable Chop
+merge free-exercise-db:Straight-Arm_Pulldown = movekit:385  # Straight-Arm Pulldown = Straight-Arm Lat Pulldown
+merge free-exercise-db:Weighted_Pull_Ups = movekit:402  # Weighted Pull Ups = Weighted Pull Ups
+merge free-exercise-db:Wide-Grip_Standing_Barbell_Curl = movekit:404  # Wide-Grip Standing Barbell Curl = Wide-Grip Barbell Curl
+merge free-exercise-db:Wrist_Roller = movekit:408  # Wrist Roller = Wrist Roller
+merge free-exercise-db:Smith_Machine_Decline_Press = movekit:539  # Smith Machine Decline Press = Smith Machine Decline Bench Press
+merge free-exercise-db:Squat_with_Bands = movekit:17  # Squat with Bands = Barbell Banded Back Squat
+
+# --- free-exercise-db: same exercise as an existing row with another main group (found by the Russian-name check) ---
+merge free-exercise-db:Bodyweight_Squat = movekit:56  # Bodyweight Squat = Bodyweight Squat
+merge free-exercise-db:Burpees = movekit:59  # Burpees = Burpee
+merge free-exercise-db:Calf-Machine_Shoulder_Shrug = movekit:629  # Calf-Machine Shoulder Shrug = Shrug on a standing calf raise machine
+merge free-exercise-db:Dip_Machine = movekit:182  # Dip Machine = Machine Dips
+merge free-exercise-db:Elliptical_Trainer = movekit:273  # Elliptical Trainer = Elliptical
+merge free-exercise-db:Floor_Press = movekit:220  # Floor Press = Barbell Floor Press
+merge free-exercise-db:Good_Morning = movekit:148  # Good Morning = Good Mornings
+merge free-exercise-db:Jogging_Treadmill = movekit:397  # Jogging, Treadmill = Treadmill Run
+merge free-exercise-db:Knee_Tuck_Jump = movekit:557  # Knee Tuck Jump = Tuck Jumps
+merge free-exercise-db:Lunge_Sprint = movekit:499  # Lunge Sprint = Lunge Sprint
+merge free-exercise-db:Lying_Dumbbell_Tricep_Extension = movekit:133  # Lying Dumbbell Tricep Extension = Dumbbell Skullcrusher
+merge free-exercise-db:Mountain_Climbers = movekit:193  # Mountain Climbers = Mountain Climber
+merge free-exercise-db:Push-Ups_With_Feet_Elevated = movekit:50  # Push-Ups With Feet Elevated = Bodyweight Elevated Push Up
+merge free-exercise-db:Reverse_Grip_Bent-Over_Rows = movekit:398  # Reverse Grip Bent-Over Rows = Underhand Barbell Row
+merge free-exercise-db:Reverse_Hyperextension = movekit:337  # Reverse Hyperextension = Reverse Hyperextension
+merge free-exercise-db:Rope_Jumping = movekit:296  # Rope Jumping = Jump Rope
+merge free-exercise-db:Scapular_Pull-Up = movekit:518  # Scapular Pull-Up = Scapular Pull-up
+merge free-exercise-db:Snatch = movekit:35  # Snatch = Barbell Snatch
+merge free-exercise-db:Snatch_Pull = movekit:376  # Snatch Pull = Snatch Pull
+merge free-exercise-db:Stairmaster = movekit:381  # Stairmaster = Stair Climber
+merge free-exercise-db:Standing_Long_Jump = movekit:566  # Standing Long Jump = Broad Jump
+merge free-exercise-db:Sumo_Deadlift = movekit:582  # Sumo Deadlift = Sumo Deadlift
+merge free-exercise-db:Swimming_Backstroke = movekit:212  # Swimming, Backstroke = Backstroke Swim
+merge free-exercise-db:Swimming_Breaststroke = movekit:229  # Swimming, Breaststroke = Breaststroke Swim
+merge free-exercise-db:Swimming_Butterfly = movekit:230  # Swimming, Butterfly = Butterfly Swim
+merge free-exercise-db:Trap_Bar_Deadlift = movekit:395  # Trap Bar Deadlift = Trap Bar Deadlift
+merge free-exercise-db:Triceps_Pushdown_-_Rope_Attachment = movekit:74  # Triceps Pushdown - Rope Attachment = Cable Rope Pushdown
+merge free-exercise-db:Triceps_Pushdown_-_V-Bar_Attachment = movekit:179  # Triceps Pushdown - V-Bar Attachment = Machine Cable V Bar Push Downs
+merge free-exercise-db:Worlds_Greatest_Stretch = movekit:565  # World's Greatest Stretch = Worlds Greatest Stretch
+merge free-exercise-db:Hang_Snatch = movekit:287  # Hang Snatch = Hang Snatch
+merge free-exercise-db:Plank = seed:278  # Plank = Front Plank on Elbows (seed «Планка»)
+# --- free-exercise-db: same exercise under another English name (owner-facing review of Russian names, 2026-12-16) ---
+merge free-exercise-db:Butterfly = movekit:186  # Butterfly = Machine Pec Fly
+merge free-exercise-db:Cable_Crossover = movekit:71  # Cable Crossover = Cable Pec Fly
+merge free-exercise-db:Swimming_Freestyle = movekit:275  # Swimming, Freestyle = Freestyle Swim
+merge free-exercise-db:Bicycling_Stationary = movekit:294  # Bicycling, Stationary = Indoor Cycling (Spin Bike)
+
+# --- free-exercise-db: near-duplicates kept as different exercises ---
+keep free-exercise-db:Alternate_Incline_Dumbbell_Curl | movekit:111  # Alternate Incline Dumbbell Curl | Dumbbell Incline Curl
+keep free-exercise-db:Ankle_Circles | movekit:574  # Ankle Circles | Seated Ankle Circles
+keep free-exercise-db:Atlas_Stones | free-exercise-db:Atlas_Stone_Trainer  # Atlas Stones | Atlas Stone Trainer
+keep free-exercise-db:Barbell_Ab_Rollout_-_On_Knees | free-exercise-db:Barbell_Ab_Rollout  # Barbell Ab Rollout - On Knees | Barbell Ab Rollout
+keep free-exercise-db:Barbell_Bench_Press_-_Medium_Grip | movekit:333  # Barbell Bench Press - Medium Grip | Reverse-Grip Barbell Bench Press
+keep free-exercise-db:Barbell_Bench_Press_-_Medium_Grip | movekit:403  # Barbell Bench Press - Medium Grip | Wide-Grip Barbell Bench Press
+keep free-exercise-db:Barbell_Guillotine_Bench_Press | seed:19  # Barbell Guillotine Bench Press | Barbell Bench Press
+keep free-exercise-db:Barbell_Incline_Bench_Press_-_Medium_Grip | free-exercise-db:Barbell_Bench_Press_-_Medium_Grip  # Barbell Incline Bench Press - Medium Grip | Barbell Bench Press - Medium Grip
+keep free-exercise-db:Bent_Over_Two-Arm_Long_Bar_Row | movekit:532  # Bent Over Two-Arm Long Bar Row | Bent Over One-Arm Long Bar Row
+keep free-exercise-db:Bent_Over_Two-Dumbbell_Row | movekit:461  # Bent Over Two-Dumbbell Row | Bent Over Two-Dumbbell Row Palms In
+keep free-exercise-db:Bodyweight_Walking_Lunge | movekit:560  # Bodyweight Walking Lunge | Walking Lunge with Twist
+keep free-exercise-db:Box_Squat_with_Chains | movekit:584  # Box Squat with Chains | Box Squats
+keep free-exercise-db:Cable_Internal_Rotation | movekit:231  # Cable Internal Rotation | Cable External Rotation
+keep free-exercise-db:Cable_One_Arm_Tricep_Extension | movekit:354  # Cable One Arm Tricep Extension | Single-Arm Overhead Cable Extension
+keep free-exercise-db:Cable_Shoulder_Press | free-exercise-db:Alternating_Cable_Shoulder_Press  # Cable Shoulder Press | Alternating Cable Shoulder Press
+keep free-exercise-db:Calf_Raise_On_A_Dumbbell | movekit:346  # Calf Raise On A Dumbbell | Seated Calf Raise
+keep free-exercise-db:Calf_Stretch_Hands_Against_Wall | free-exercise-db:Calf_Stretch_Elbows_Against_Wall  # Calf Stretch Hands Against Wall | Calf Stretch Elbows Against Wall
+keep free-exercise-db:Chest_Push_single_response | free-exercise-db:Chest_Push_multiple_response  # Chest Push (single response) | Chest Push (multiple response)
+keep free-exercise-db:Close-Grip_EZ-Bar_Curl_with_Band | movekit:247  # Close-Grip EZ-Bar Curl with Band | Close-Grip Barbell Curl
+keep free-exercise-db:Close-Grip_EZ-Bar_Press | movekit:22  # Close-Grip EZ-Bar Press | Barbell Close Grip Bench Press
+keep free-exercise-db:Close-Grip_Push-Up_off_of_a_Dumbbell | movekit:87  # Close-Grip Push-Up off of a Dumbbell | Close-Grip Push-Up
+keep free-exercise-db:Decline_Oblique_Crunch | movekit:258  # Decline Oblique Crunch | Decline Crunch
+keep free-exercise-db:Decline_Reverse_Crunch | movekit:258  # Decline Reverse Crunch | Decline Crunch
+keep free-exercise-db:Decline_Reverse_Crunch | movekit:515  # Decline Reverse Crunch | Reverse Crunch
+keep free-exercise-db:Double_Kettlebell_Alternating_Hang_Clean | free-exercise-db:Alternating_Hang_Clean  # Double Kettlebell Alternating Hang Clean | Alternating Hang Clean
+keep free-exercise-db:Double_Kettlebell_Push_Press | movekit:165  # Double Kettlebell Push Press | Kettlebell Push Press
+keep free-exercise-db:Dumbbell_Bicep_Curl | free-exercise-db:Dumbbell_Alternate_Bicep_Curl  # Dumbbell Bicep Curl | Dumbbell Alternate Bicep Curl
+keep free-exercise-db:Dumbbell_Prone_Incline_Curl | movekit:111  # Dumbbell Prone Incline Curl | Dumbbell Incline Curl
+keep free-exercise-db:Dumbbell_Seated_One-Leg_Calf_Raise | movekit:131  # Dumbbell Seated One-Leg Calf Raise | Dumbbell Single Leg Calf Raise
+keep free-exercise-db:Dumbbell_Seated_One-Leg_Calf_Raise | movekit:362  # Dumbbell Seated One-Leg Calf Raise | Single-Leg Standing Calf Raise
+keep free-exercise-db:EZ-Bar_Curl | seed:23  # EZ-Bar Curl | Barbell Curl
+keep free-exercise-db:Flexor_Incline_Dumbbell_Curls | movekit:111  # Flexor Incline Dumbbell Curls | Dumbbell Incline Curl
+keep free-exercise-db:Floor_Press_with_Chains | free-exercise-db:Floor_Press  # Floor Press with Chains | Floor Press
+keep free-exercise-db:Front_Barbell_Squat_To_A_Bench | movekit:279  # Front Barbell Squat To A Bench | Front Squat
+keep free-exercise-db:Front_Barbell_Squat_To_A_Bench | free-exercise-db:Barbell_Squat_To_A_Bench  # Front Barbell Squat To A Bench | Barbell Squat To A Bench
+keep free-exercise-db:Hamstring_Stretch | movekit:649  # Hamstring Stretch | Suspension Hamstring Stretch
+keep free-exercise-db:Incline_Cable_Chest_Press | movekit:67  # Incline Cable Chest Press | Cable Chest Press
+keep free-exercise-db:Incline_Push-Up_Close-Grip | movekit:87  # Incline Push-Up Close-Grip | Close-Grip Push-Up
+keep free-exercise-db:Incline_Push-Up_Close-Grip | free-exercise-db:Close-Grip_Push-Up_off_of_a_Dumbbell  # Incline Push-Up Close-Grip | Close-Grip Push-Up off of a Dumbbell
+keep free-exercise-db:Incline_Push-Up_Depth_Jump | movekit:488  # Incline Push-Up Depth Jump | Decline Push-Up Depth Jump
+keep free-exercise-db:Internal_Rotation_with_Band | movekit:214  # Internal Rotation with Band | Band External Rotation
+keep free-exercise-db:Inverted_Row | movekit:652  # Inverted Row | Suspension Inverted Row
+keep free-exercise-db:Inverted_Row_with_Straps | free-exercise-db:Inverted_Row  # Inverted Row with Straps | Inverted Row
+keep free-exercise-db:Kettlebell_Hang_Clean | free-exercise-db:Alternating_Hang_Clean  # Kettlebell Hang Clean | Alternating Hang Clean
+keep free-exercise-db:Kettlebell_Turkish_Get-Up_Squat_style | free-exercise-db:Kettlebell_Turkish_Get-Up_Lunge_style  # Kettlebell Turkish Get-Up (Squat style) | Kettlebell Turkish Get-Up (Lunge style)
+keep free-exercise-db:Kipping_Muscle_Up | movekit:504  # Kipping Muscle Up | Muscle-up
+keep free-exercise-db:Kneeling_Squat | free-exercise-db:Kneeling_Jump_Squat  # Kneeling Squat | Kneeling Jump Squat
+keep free-exercise-db:Lying_Face_Up_Plate_Neck_Resistance | free-exercise-db:Lying_Face_Down_Plate_Neck_Resistance  # Lying Face Up Plate Neck Resistance | Lying Face Down Plate Neck Resistance
+keep free-exercise-db:Machine_Bench_Press | movekit:368  # Machine Bench Press | Smith Machine Bench Press
+keep free-exercise-db:Oblique_Crunches | free-exercise-db:Decline_Oblique_Crunch  # Oblique Crunches | Decline Oblique Crunch
+keep free-exercise-db:Oblique_Crunches_-_On_The_Floor | free-exercise-db:Oblique_Crunches  # Oblique Crunches - On The Floor | Oblique Crunches
+keep free-exercise-db:One-Arm_Kettlebell_Jerk | free-exercise-db:One-Arm_Kettlebell_Clean_and_Jerk  # One-Arm Kettlebell Jerk | One-Arm Kettlebell Clean and Jerk
+keep free-exercise-db:One-Arm_Kettlebell_Push_Press | free-exercise-db:One-Arm_Kettlebell_Para_Press  # One-Arm Kettlebell Push Press | One-Arm Kettlebell Para Press
+keep free-exercise-db:One-Arm_Kettlebell_Split_Jerk | free-exercise-db:One-Arm_Kettlebell_Clean_and_Jerk  # One-Arm Kettlebell Split Jerk | One-Arm Kettlebell Clean and Jerk
+keep free-exercise-db:One-Arm_Kettlebell_Split_Jerk | free-exercise-db:One-Arm_Kettlebell_Jerk  # One-Arm Kettlebell Split Jerk | One-Arm Kettlebell Jerk
+keep free-exercise-db:One-Arm_Kettlebell_Split_Snatch | free-exercise-db:One-Arm_Kettlebell_Snatch  # One-Arm Kettlebell Split Snatch | One-Arm Kettlebell Snatch
+keep free-exercise-db:One-Arm_Kettlebell_Split_Snatch | free-exercise-db:One-Arm_Kettlebell_Split_Jerk  # One-Arm Kettlebell Split Snatch | One-Arm Kettlebell Split Jerk
+keep free-exercise-db:One_Arm_Dumbbell_Preacher_Curl | movekit:135  # One Arm Dumbbell Preacher Curl | Dumbbell Standing Single Arm Curl
+keep free-exercise-db:One_Arm_Pronated_Dumbbell_Triceps_Extension | movekit:355  # One Arm Pronated Dumbbell Triceps Extension | Single-Arm Tricep Extension
+keep free-exercise-db:One_Arm_Supinated_Dumbbell_Triceps_Extension | movekit:355  # One Arm Supinated Dumbbell Triceps Extension | Single-Arm Tricep Extension
+keep free-exercise-db:One_Arm_Supinated_Dumbbell_Triceps_Extension | free-exercise-db:One_Arm_Pronated_Dumbbell_Triceps_Extension  # One Arm Supinated Dumbbell Triceps Extension | One Arm Pronated Dumbbell Triceps Extension
+keep free-exercise-db:Pallof_Press_With_Rotation | movekit:446  # Pallof Press With Rotation | Cable Pallof Press
+keep free-exercise-db:Palms-Up_Barbell_Wrist_Curl_Over_A_Bench | free-exercise-db:Palms-Down_Wrist_Curl_Over_A_Bench  # Palms-Up Barbell Wrist Curl Over A Bench | Palms-Down Wrist Curl Over A Bench
+keep free-exercise-db:Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench | free-exercise-db:Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench  # Palms-Up Dumbbell Wrist Curl Over A Bench | Palms-Down Dumbbell Wrist Curl Over A Bench
+keep free-exercise-db:Power_Clean_from_Blocks | free-exercise-db:Power_Clean  # Power Clean from Blocks | Power Clean
+keep free-exercise-db:Push_Press_-_Behind_the_Neck | movekit:226  # Push Press - Behind the Neck | Behind-the-Neck Press
+keep free-exercise-db:Quad_Stretch | free-exercise-db:On-Your-Back_Quad_Stretch  # Quad Stretch | On-Your-Back Quad Stretch
+keep free-exercise-db:Quad_Stretch | free-exercise-db:On_Your_Side_Quad_Stretch  # Quad Stretch | On Your Side Quad Stretch
+keep free-exercise-db:Reverse_Band_Box_Squat | movekit:584  # Reverse Band Box Squat | Box Squats
+keep free-exercise-db:Reverse_Barbell_Curl | movekit:146  # Reverse Barbell Curl | EZ Bar Reverse Preacher Curl
+keep free-exercise-db:Reverse_Barbell_Preacher_Curls | movekit:145  # Reverse Barbell Preacher Curls | EZ Bar Preacher Curl
+keep free-exercise-db:Reverse_Barbell_Preacher_Curls | movekit:146  # Reverse Barbell Preacher Curls | EZ Bar Reverse Preacher Curl
+keep free-exercise-db:Reverse_Barbell_Preacher_Curls | free-exercise-db:Reverse_Barbell_Curl  # Reverse Barbell Preacher Curls | Reverse Barbell Curl
+keep free-exercise-db:Reverse_Plate_Curls | movekit:146  # Reverse Plate Curls | EZ Bar Reverse Preacher Curl
+keep free-exercise-db:Reverse_Plate_Curls | free-exercise-db:Reverse_Barbell_Curl  # Reverse Plate Curls | Reverse Barbell Curl
+keep free-exercise-db:Reverse_Plate_Curls | free-exercise-db:Reverse_Barbell_Preacher_Curls  # Reverse Plate Curls | Reverse Barbell Preacher Curls
+keep free-exercise-db:Reverse_Plate_Curls | free-exercise-db:Reverse_Cable_Curl  # Reverse Plate Curls | Reverse Cable Curl
+keep free-exercise-db:Reverse_Triceps_Bench_Press | free-exercise-db:Reverse_Band_Bench_Press  # Reverse Triceps Bench Press | Reverse Band Bench Press
+keep free-exercise-db:Seated_Band_Hamstring_Curl | movekit:284  # Seated Band Hamstring Curl | Hamstring Curl
+keep free-exercise-db:Seated_Bent-Over_Rear_Delt_Raise | free-exercise-db:Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench  # Seated Bent-Over Rear Delt Raise | Bent Over Dumbbell Rear Delt Raise With Head On Bench
+keep free-exercise-db:Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension | free-exercise-db:Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension  # Seated Bent-Over Two-Arm Dumbbell Triceps Extension | Seated Bent-Over One-Arm Dumbbell Triceps Extension
+keep free-exercise-db:Seated_Cable_Shoulder_Press | free-exercise-db:Cable_Shoulder_Press  # Seated Cable Shoulder Press | Cable Shoulder Press
+keep free-exercise-db:Seated_Dumbbell_Inner_Biceps_Curl | free-exercise-db:Incline_Inner_Biceps_Curl  # Seated Dumbbell Inner Biceps Curl | Incline Inner Biceps Curl
+keep free-exercise-db:Seated_Dumbbell_Palms-Up_Wrist_Curl | free-exercise-db:Seated_Dumbbell_Palms-Down_Wrist_Curl  # Seated Dumbbell Palms-Up Wrist Curl | Seated Dumbbell Palms-Down Wrist Curl
+keep free-exercise-db:Seated_Flat_Bench_Leg_Pull-In | free-exercise-db:Flat_Bench_Leg_Pull-In  # Seated Flat Bench Leg Pull-In | Flat Bench Leg Pull-In
+keep free-exercise-db:Seated_Hamstring | free-exercise-db:Seated_Band_Hamstring_Curl  # Seated Hamstring | Seated Band Hamstring Curl
+keep free-exercise-db:Seated_Hamstring_and_Calf_Stretch | free-exercise-db:Seated_Floor_Hamstring_Stretch  # Seated Hamstring and Calf Stretch | Seated Floor Hamstring Stretch
+keep free-exercise-db:Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl | free-exercise-db:Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl  # Seated One-Arm Dumbbell Palms-Up Wrist Curl | Seated One-Arm Dumbbell Palms-Down Wrist Curl
+keep free-exercise-db:Seated_Overhead_Stretch | free-exercise-db:Overhead_Stretch  # Seated Overhead Stretch | Overhead Stretch
+keep free-exercise-db:Seated_Palms-Down_Barbell_Wrist_Curl | free-exercise-db:Seated_Palm-Up_Barbell_Wrist_Curl  # Seated Palms-Down Barbell Wrist Curl | Seated Palm-Up Barbell Wrist Curl
+keep free-exercise-db:Single-Leg_Hop_Progression | movekit:536  # Single-Leg Hop Progression | Single-Leg Hop
+keep free-exercise-db:Single-Leg_Lateral_Hop | movekit:536  # Single-Leg Lateral Hop | Single-Leg Hop
+keep free-exercise-db:Single-Leg_Lateral_Hop | free-exercise-db:Single-Leg_Hop_Progression  # Single-Leg Lateral Hop | Single-Leg Hop Progression
+keep free-exercise-db:Single-Leg_Leg_Extension | movekit:183  # Single-Leg Leg Extension | Machine Leg Extension
+keep free-exercise-db:Single_Leg_Butt_Kick | free-exercise-db:Double_Leg_Butt_Kick  # Single Leg Butt Kick | Double Leg Butt Kick
+keep free-exercise-db:Sled_Overhead_Triceps_Extension | movekit:123  # Sled Overhead Triceps Extension | Dumbbell Seated Overhead Tricep Extension
+keep free-exercise-db:Sled_Overhead_Triceps_Extension | movekit:240  # Sled Overhead Triceps Extension | Cable Rope Overhead Tricep Extension
+keep free-exercise-db:Sled_Overhead_Triceps_Extension | free-exercise-db:Kettlebell_Overhead_Triceps_Extension  # Sled Overhead Triceps Extension | Kettlebell Overhead Triceps Extension
+keep free-exercise-db:Sled_Reverse_Flye | free-exercise-db:Reverse_Flyes  # Sled Reverse Flye | Reverse Flyes
+keep free-exercise-db:Sled_Reverse_Flye | free-exercise-db:Reverse_Machine_Flyes  # Sled Reverse Flye | Reverse Machine Flyes
+keep free-exercise-db:Smith_Incline_Shoulder_Raise | free-exercise-db:Barbell_Incline_Shoulder_Raise  # Smith Incline Shoulder Raise | Barbell Incline Shoulder Raise
+keep free-exercise-db:Smith_Machine_Leg_Press | free-exercise-db:Leg_Press  # Smith Machine Leg Press | Leg Press
+keep free-exercise-db:Smith_Machine_Pistol_Squat | movekit:373  # Smith Machine Pistol Squat | Smith Machine Squat
+keep free-exercise-db:Smith_Machine_Reverse_Calf_Raises | movekit:370  # Smith Machine Reverse Calf Raises | Smith Machine Calf Raise
+keep free-exercise-db:Snatch_Balance | free-exercise-db:Heaving_Snatch_Balance  # Snatch Balance | Heaving Snatch Balance
+keep free-exercise-db:Snatch_from_Blocks | free-exercise-db:Power_Snatch_from_Blocks  # Snatch from Blocks | Power Snatch from Blocks
+keep free-exercise-db:Speed_Box_Squat | movekit:584  # Speed Box Squat | Box Squats
+keep free-exercise-db:Speed_Squats | free-exercise-db:Speed_Box_Squat  # Speed Squats | Speed Box Squat
+keep free-exercise-db:Split_Squat_with_Dumbbells | free-exercise-db:Plie_Dumbbell_Squat  # Split Squat with Dumbbells | Plie Dumbbell Squat
+keep free-exercise-db:Squat_Jerk | free-exercise-db:Jerk_Dip_Squat  # Squat Jerk | Jerk Dip Squat
+keep free-exercise-db:Squat_with_Chains | free-exercise-db:Box_Squat_with_Chains  # Squat with Chains | Box Squat with Chains
+keep free-exercise-db:Standing_Barbell_Calf_Raise | free-exercise-db:Rocking_Standing_Calf_Raise  # Standing Barbell Calf Raise | Rocking Standing Calf Raise
+keep free-exercise-db:Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension | free-exercise-db:Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension  # Standing Bent-Over One-Arm Dumbbell Triceps Extension | Seated Bent-Over One-Arm Dumbbell Triceps Extension
+keep free-exercise-db:Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension | free-exercise-db:Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension  # Standing Bent-Over Two-Arm Dumbbell Triceps Extension | Seated Bent-Over Two-Arm Dumbbell Triceps Extension
+keep free-exercise-db:Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension | free-exercise-db:Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension  # Standing Bent-Over Two-Arm Dumbbell Triceps Extension | Standing Bent-Over One-Arm Dumbbell Triceps Extension
+keep free-exercise-db:Standing_Concentration_Curl | movekit:92  # Standing Concentration Curl | Dumbbell Concentration Curl
+keep free-exercise-db:Standing_Dumbbell_Calf_Raise | free-exercise-db:Calf_Raise_On_A_Dumbbell  # Standing Dumbbell Calf Raise | Calf Raise On A Dumbbell
+keep free-exercise-db:Standing_Dumbbell_Reverse_Curl | free-exercise-db:Reverse_Plate_Curls  # Standing Dumbbell Reverse Curl | Reverse Plate Curls
+keep free-exercise-db:Standing_Hamstring_and_Calf_Stretch | free-exercise-db:Seated_Hamstring_and_Calf_Stretch  # Standing Hamstring and Calf Stretch | Seated Hamstring and Calf Stretch
+keep free-exercise-db:Standing_Inner-Biceps_Curl | free-exercise-db:Incline_Inner_Biceps_Curl  # Standing Inner-Biceps Curl | Incline Inner Biceps Curl
+keep free-exercise-db:Standing_Inner-Biceps_Curl | free-exercise-db:Seated_Dumbbell_Inner_Biceps_Curl  # Standing Inner-Biceps Curl | Seated Dumbbell Inner Biceps Curl
+keep free-exercise-db:Standing_Long_Jump | free-exercise-db:Side_Standing_Long_Jump  # Standing Long Jump | Side Standing Long Jump
+keep free-exercise-db:Standing_One-Arm_Dumbbell_Triceps_Extension | movekit:355  # Standing One-Arm Dumbbell Triceps Extension | Single-Arm Tricep Extension
+keep free-exercise-db:Standing_One-Arm_Dumbbell_Triceps_Extension | free-exercise-db:One_Arm_Pronated_Dumbbell_Triceps_Extension  # Standing One-Arm Dumbbell Triceps Extension | One Arm Pronated Dumbbell Triceps Extension
+keep free-exercise-db:Standing_One-Arm_Dumbbell_Triceps_Extension | free-exercise-db:One_Arm_Supinated_Dumbbell_Triceps_Extension  # Standing One-Arm Dumbbell Triceps Extension | One Arm Supinated Dumbbell Triceps Extension
+keep free-exercise-db:Standing_Overhead_Barbell_Triceps_Extension | free-exercise-db:Sled_Overhead_Triceps_Extension  # Standing Overhead Barbell Triceps Extension | Sled Overhead Triceps Extension
+keep free-exercise-db:Standing_Rope_Crunch | free-exercise-db:Rope_Crunch  # Standing Rope Crunch | Rope Crunch
+keep free-exercise-db:Sumo_Deadlift | free-exercise-db:Reverse_Band_Sumo_Deadlift  # Sumo Deadlift | Reverse Band Sumo Deadlift
+keep free-exercise-db:Sumo_Deadlift_with_Chains | free-exercise-db:Sumo_Deadlift  # Sumo Deadlift with Chains | Sumo Deadlift
+keep free-exercise-db:Supine_Two-Arm_Overhead_Throw | free-exercise-db:Supine_One-Arm_Overhead_Throw  # Supine Two-Arm Overhead Throw | Supine One-Arm Overhead Throw
+keep free-exercise-db:Suspended_Reverse_Crunch | movekit:515  # Suspended Reverse Crunch | Reverse Crunch
+keep free-exercise-db:Suspended_Reverse_Crunch | free-exercise-db:Cable_Reverse_Crunch  # Suspended Reverse Crunch | Cable Reverse Crunch
+keep free-exercise-db:Suspended_Split_Squat | free-exercise-db:Split_Squat_with_Dumbbells  # Suspended Split Squat | Split Squat with Dumbbells
+keep free-exercise-db:Triceps_Stretch | free-exercise-db:Tricep_Side_Stretch  # Triceps Stretch | Tricep Side Stretch
+keep free-exercise-db:Two-Arm_Dumbbell_Preacher_Curl | free-exercise-db:One_Arm_Dumbbell_Preacher_Curl  # Two-Arm Dumbbell Preacher Curl | One Arm Dumbbell Preacher Curl
+keep free-exercise-db:Weighted_Bench_Dip | movekit:44  # Weighted Bench Dip | Bench Dips
+keep free-exercise-db:Weighted_Sit-Ups_-_With_Bands | movekit:132  # Weighted Sit-Ups - With Bands | Dumbbell Situp
+keep free-exercise-db:Weighted_Sit-Ups_-_With_Bands | movekit:576  # Weighted Sit-Ups - With Bands | Sit-Up
+keep free-exercise-db:Weighted_Squat | seed:38  # Weighted Squat | Barbell Squat
+keep free-exercise-db:Weighted_Squat | movekit:218  # Weighted Squat | Band Squat
+keep free-exercise-db:Weighted_Squat | movekit:470  # Weighted Squat | Dumbbell Squat
+keep free-exercise-db:Weighted_Squat | free-exercise-db:Bodyweight_Squat  # Weighted Squat | Bodyweight Squat
+keep free-exercise-db:Wide-Grip_Decline_Barbell_Bench_Press | movekit:403  # Wide-Grip Decline Barbell Bench Press | Wide-Grip Barbell Bench Press
+keep free-exercise-db:Wide-Grip_Rear_Pull-Up | movekit:406  # Wide-Grip Rear Pull-Up | Wide-Grip Pull-Up
+keep free-exercise-db:Zottman_Preacher_Curl | movekit:117  # Zottman Preacher Curl | Dumbbell Preacher Curl
+keep free-exercise-db:Zottman_Preacher_Curl | movekit:412  # Zottman Preacher Curl | Zottman Curl
+keep free-exercise-db:Box_Squat_with_Bands | movekit:584  # Box Squat with Bands | Box Squats
+keep free-exercise-db:Rack_Pulls | free-exercise-db:Rack_Pull_with_Bands  # Rack Pulls | Rack Pull with Bands
+keep free-exercise-db:Reverse_Band_Box_Squat | free-exercise-db:Box_Squat_with_Bands  # Reverse Band Box Squat | Box Squat with Bands
+keep free-exercise-db:Reverse_Band_Deadlift | free-exercise-db:Deadlift_with_Bands  # Reverse Band Deadlift | Deadlift with Bands
+keep free-exercise-db:Reverse_Band_Power_Squat | free-exercise-db:Reverse_Band_Box_Squat  # Reverse Band Power Squat | Reverse Band Box Squat
+keep free-exercise-db:Sumo_Deadlift_with_Bands | free-exercise-db:Reverse_Band_Sumo_Deadlift  # Sumo Deadlift with Bands | Reverse Band Sumo Deadlift
+keep free-exercise-db:Sumo_Deadlift_with_Bands | free-exercise-db:Sumo_Deadlift  # Sumo Deadlift with Bands | Sumo Deadlift
+keep free-exercise-db:Weighted_Sit-Ups_-_With_Bands | free-exercise-db:Janda_Sit-Up  # Weighted Sit-Ups - With Bands | Janda Sit-Up
