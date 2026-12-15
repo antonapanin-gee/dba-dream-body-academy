@@ -22,6 +22,7 @@ supabase/
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
     _shared/pending-invitations.js                      token-less acceptance (unit-tested from Node)
     _shared/failure-log.js                              sanitised stage-tagged error logs (unit-tested)
+    _shared/invitation-token.js                         token, hash, AES-GCM sealing and the exact RPC payload
     _shared/build-info.ts                               X-DBA-Build marker ('dev'; CI stamps the commit)
     _shared/                                            Edge Function CORS and authentication helpers
   seed.sql                    global exercise + food catalogues (no users, no secrets)
@@ -29,6 +30,7 @@ supabase/
     supabase_shim.sql         LOCAL ONLY: minimal auth/storage/roles so migrations run on plain Postgres
     010_rls_and_flows.sql     83 RLS and flow assertions
     0x0_*.sql                 feature assertions; 070_service_role_grants.sql guards service_role grants
+scripts/sql-invite-payload-test.mjs  generated SQL test: send-invite's real payload -> issue_client_invitation
 scripts/validate-sql.sh       throwaway Postgres cluster: shim + migrations + seed + tests + "RLS on every table" check
 js/supabase/                  browser modules (auth, accounts, voice chat, nutrition, workouts)
 ```
@@ -179,6 +181,18 @@ public table, plus default privileges for later tables. The SQL shim now reprodu
 hosted default ACL, so a table a migration forgets to grant fails `npm run test:sql`.
 **Rule:** every new table needs explicit grants for `authenticated` (least privilege); the
 default privileges cover `service_role`.
+
+**2026-12-15 finding, second layer.** With the grants applied, the deploy smoke test failed at
+`send-invite failed {"stage":"issue","code":"22023","message":"invalid invitation data"}`:
+`issue_client_invitation` requires `p_token_ciphertext ~ '^[0-9a-f]{96}$'` (AES-GCM of the raw
+32 token bytes: 32 + 16-byte tag = 48 bytes), but `send-invite` encrypted the token's
+64-character hex **text** (64 + 16 = 80 bytes = 160 hex). The SQL tests used hand-written
+`repeat('f', 96)` values and the unit tests mocked the function, so nothing ever sent the
+function's real output to the RPC. `_shared/invitation-token.js` now builds the payload
+(encrypting the raw bytes) for both functions, `tests/invitation-token.test.js` checks it
+against the patterns parsed from the migration, and `scripts/sql-invite-payload-test.mjs`
+(run by `npm run test:sql`) sends that exact payload, plus the failing legacy shape, through
+the RPC on the local cluster.
 
 ### After applying
 - Dashboard → Authentication → URL Configuration: Site URL `https://dba.geepix.art`,
