@@ -165,32 +165,36 @@ jobs:
               sleep 5
             done
           }
-          logs "Sanity: requests logged by the API gateway" "select count(*) as edge_logs from edge_logs"
-          logs "PostgREST/Auth calls made by the invitation functions" "
-            select timestamp, request.method as method, request.path as path, response.status_code as status_code
-              from edge_logs
-              cross join unnest(metadata) as m
-              cross join unnest(m.request) as request
-              cross join unnest(m.response) as response
-             where request.path like '%invitation%'
-                or request.path like '/auth/v1/invite%'
-                or request.path like '/auth/v1/otp%'
-                or request.path like '/auth/v1/admin/users%'
-                or ((request.path like '/rest/v1/profiles%' or request.path like '/auth/v1/user%')
-                    and response.status_code >= 400)
+          # ClickHouse SQL over the unified `logs` table (source + flat log_attributes map).
+          logs "Sources and attribute keys (row counts per source)" "
+            select source, count() as n, any(arrayStringConcat(mapKeys(log_attributes), ',')) as attribute_keys
+              from logs group by source order by source"
+          logs "Edge Function invocations (send-invite / accept-invite)" "
+            select toString(timestamp) as ts, event_message
+              from logs
+             where source = 'function_edge_logs'
+               and (event_message like '%send-invite%' or event_message like '%accept-invite%')
+             order by timestamp desc limit 50"
+          logs "API gateway calls on the invitation path (method, path, status)" "
+            select toString(timestamp) as ts,
+                   log_attributes['request.method'] as method,
+                   log_attributes['request.path'] as path,
+                   log_attributes['response.status_code'] as status
+              from logs
+             where source = 'edge_logs'
+               and (log_attributes['request.path'] like '%invitation%'
+                    or log_attributes['request.path'] like '/auth/v1/invite%'
+                    or log_attributes['request.path'] like '/auth/v1/otp%'
+                    or log_attributes['request.path'] like '/auth/v1/admin/users%'
+                    or log_attributes['request.path'] like '/functions/v1/%invite%'
+                    or ((log_attributes['request.path'] like '/rest/v1/profiles%'
+                         or log_attributes['request.path'] like '/auth/v1/user%')
+                        and log_attributes['response.status_code'] not like '2%'))
              order by timestamp desc limit 100"
-          logs "Edge Function invocations" "
-            select timestamp, request.method as method, request.pathname as path, response.status_code as status_code
-              from function_edge_logs
-              cross join unnest(metadata) as m
-              cross join unnest(m.request) as request
-              cross join unnest(m.response) as response
-             where request.pathname like '%send-invite%' or request.pathname like '%accept-invite%'
-             order by timestamp desc limit 100"
-          logs "Edge Function runtime lines at warning/error level" "
-            select timestamp, metadata.level as level, metadata.function_id as function_id, substr(event_message, 1, 240) as msg
-              from function_logs cross join unnest(metadata) as metadata
-             where metadata.level in ('error', 'warning')
+          logs "Edge Function runtime log lines" "
+            select toString(timestamp) as ts, substring(event_message, 1, 240) as msg
+              from logs
+             where source = 'function_logs'
              order by timestamp desc limit 50"
       - name: API key types, legacy keys, JWT signing keys, function secret NAMES
         run: |
