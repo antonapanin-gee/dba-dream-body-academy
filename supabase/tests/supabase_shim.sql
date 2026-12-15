@@ -77,8 +77,15 @@ grant execute on function storage.foldername(text) to anon, authenticated, servi
 
 create publication supabase_realtime;
 
--- Hosted Supabase default privileges on the public schema.
+-- Hosted Supabase default privileges on the public schema, as reported by the
+-- live project (yhojzgomqmqvudcmnnob, `diagnose-invites`) for objects created by
+-- `postgres`, i.e. by migrations:
+--   tables    anon/authenticated/service_role = Dxtm  (no SELECT/INSERT/UPDATE/DELETE)
+--   functions postgres only                          (no EXECUTE for PUBLIC or API roles)
+--   sequences postgres only
+-- So every table and function a migration creates must be granted explicitly,
+-- including to service_role (Edge Functions, backend workers). MAINTAIN (the "m")
+-- exists only on PostgreSQL 17+, so it is not reproduced here.
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;
+alter default privileges in schema public revoke execute on functions from public;
