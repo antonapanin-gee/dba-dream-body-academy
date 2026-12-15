@@ -1,5 +1,9 @@
-# Manually applies supabase/migrations to the hosted project
-# dba-dream-body-academy (ref yhojzgomqmqvudcmnnob).
+# Deploys to the hosted project dba-dream-body-academy (ref yhojzgomqmqvudcmnnob):
+#   push       (job) supabase/migrations via `db push` - manual runs only; PRs get a dry run
+#   functions  (job) Edge Functions send-invite + accept-invite, then verifies the live
+#              version and runs the invitation smoke test (scripts/e2e-invite.mjs).
+#              Runs on every push to main that touches supabase/functions/** or
+#              supabase/config.toml, and after a manual run with dry_run = false.
 #
 # Required GitHub Actions secrets (Settings -> Secrets and variables -> Actions):
 #   SUPABASE_ACCESS_TOKEN  personal access token (supabase.com -> Account -> Access Tokens)
@@ -7,6 +11,13 @@
 name: Supabase deploy
 
 on:
+  # Merged Edge Function changes are deployed automatically (functions job only;
+  # migrations stay manual).
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/**"
+      - "supabase/config.toml"
   # Pull requests that touch the database get an automatic DRY RUN against the
   # hosted project (lists pending migrations, applies nothing).
   pull_request:
@@ -23,6 +34,10 @@ on:
         description: "Also run supabase/seed.sql (global exercise/food catalogues)"
         type: boolean
         default: false
+      deploy_functions:
+        description: "With dry_run = false on main: also deploy the Edge Functions afterwards"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -35,7 +50,10 @@ jobs:
   push:
     runs-on: ubuntu-24.04
     # Secrets are not available to fork PRs; only run for same-repo PRs.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    # Never on push: migrations are applied only by a manual run.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     # No GitHub environment for now: the job uses the REPOSITORY secrets only
     # (an environment secret of the same name would override them). Restore
     # `environment: production` once its secrets are known to be correct.
@@ -110,3 +128,112 @@ jobs:
             select 'messages in realtime publication',
                    case when exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages') then 'yes' else 'no' end
             ;"
+
+  functions:
+    needs: push
+    # After the migrations job on a manual run with dry_run = false (or without it on a
+    # push to main, where that job is skipped). Only from main.
+    if: >-
+      always()
+      && (needs.push.result == 'success' || needs.push.result == 'skipped')
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push'
+          || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.deploy_functions))
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: yhojzgomqmqvudcmnnob
+      SUPABASE_URL: https://yhojzgomqmqvudcmnnob.supabase.co
+      MGMT: https://api.supabase.com/v1
+      FUNCTIONS: "send-invite accept-invite"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check secrets are configured
+        run: test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::SUPABASE_ACCESS_TOKEN secret is missing"; exit 1; }
+      - name: Live versions before deploy
+        run: |
+          date -u +%s > "$RUNNER_TEMP/deploy-start"
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions" \
+            | tee "$RUNNER_TEMP/functions-before.json" \
+            | jq -r '.[] | "\(.slug): version \(.version), verify_jwt \(.verify_jwt)"'
+      - name: Stamp the build marker (X-DBA-Build)
+        run: |
+          printf "// Written by the Supabase deploy workflow.\nexport const BUILD = '%s';\n" "$GITHUB_SHA" \
+            > supabase/functions/_shared/build-info.ts
+          cat supabase/functions/_shared/build-info.ts
+      - name: Deploy Edge Functions
+        # --use-api bundles on Supabase's side (no Docker). verify_jwt comes from config.toml.
+        run: npx --yes supabase@3.6.0 functions deploy $FUNCTIONS --remote="$PROJECT_REF" --use-api --yes
+      - name: Verify the live functions are this build
+        run: |
+          start="$(cat "$RUNNER_TEMP/deploy-start")"
+          after="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions")"
+          fail=0
+          for fn in $FUNCTIONS; do
+            before_v="$(jq -r --arg s "$fn" '[.[] | select(.slug == $s) | .version][0] // 0' "$RUNNER_TEMP/functions-before.json")"
+            read -r v upd jwt status < <(jq -r --arg s "$fn" '.[] | select(.slug == $s) | "\(.version) \((.updated_at // 0) / 1000 | floor) \(.verify_jwt) \(.status)"' <<<"$after") || true
+            want_jwt=true; [ "$fn" = accept-invite ] && want_jwt=false
+            echo "$fn: version $before_v -> $v, updated $(date -u -d "@$upd" +%FT%TZ), verify_jwt $jwt, $status"
+            [ "${v:-0}" -gt "$before_v" ] || { echo "::error::$fn version did not increase"; fail=1; }
+            [ "${upd:-0}" -ge "$((start - 60))" ] || { echo "::error::$fn updated_at is older than this run"; fail=1; }
+            [ "$jwt" = "$want_jwt" ] || { echo "::error::$fn verify_jwt is $jwt, expected $want_jwt"; fail=1; }
+            [ "$status" = ACTIVE ] || { echo "::error::$fn status is $status"; fail=1; }
+          done
+          # Re-download the deployed source and look for this commit's markers.
+          for fn in $FUNCTIONS; do
+            dir="$RUNNER_TEMP/deployed-$fn"; mkdir -p "$dir/supabase/functions"
+            npx --yes supabase@3.6.0 functions download "$fn" --remote="$PROJECT_REF" --use-api --workdir "$dir" >/dev/null 2>&1 \
+              || { echo "::error::could not download deployed $fn"; fail=1; continue; }
+            has() { grep -rqF -- "$1" "$dir/supabase/functions"; }
+            has "$GITHUB_SHA" && echo "$fn: deployed source carries build $GITHUB_SHA" \
+              || { echo "::error::deployed $fn does not carry build $GITHUB_SHA"; fail=1; }
+            marker=p_token_ciphertext; [ "$fn" = accept-invite ] && marker=accept-pending
+            has "$marker" && echo "$fn: deployed source has '$marker'" || { echo "::error::deployed $fn lacks '$marker'"; fail=1; }
+          done
+          exit "$fail"
+      - name: Migrations applied? (the invitation smoke test needs them)
+        id: migrations
+        run: |
+          q="select coalesce(string_agg(version, ' ' order by version), '') as versions from supabase_migrations.schema_migrations"
+          remote="$(curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+                     -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" | jq -r '.[0].versions')"
+          pending=""
+          for f in supabase/migrations/*.sql; do
+            v="$(basename "$f" | cut -d_ -f1)"
+            grep -qw "$v" <<<"$remote" || pending="$pending $(basename "$f")"
+          done
+          if [ -n "$pending" ]; then
+            echo "::warning::Migrations not yet applied to $PROJECT_REF:$pending. Run Actions -> Supabase deploy with dry_run = false; the invitation smoke test is skipped until then."
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "all migrations applied"
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keys for the smoke test (public key from repo config; admin key masked)
+        if: steps.migrations.outputs.pending == 'false'
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Invitation smoke test (trainer invites -> client accepts -> trainer sees an active client)
+        if: steps.migrations.outputs.pending == 'false'
+        env:
+          EXPECT_BUILD: ${{ github.sha }}
+        run: node scripts/e2e-invite.mjs
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always() && steps.migrations.outputs.pending == 'false'
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'

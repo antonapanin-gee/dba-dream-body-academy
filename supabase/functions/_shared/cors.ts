@@ -1,3 +1,5 @@
+import { BUILD } from './build-info.ts';
+
 const ALLOWED_ORIGINS = new Set([
   'https://dba.geepix.art',
   'https://antonapanin-gee.github.io',
@@ -17,9 +19,12 @@ export function corsHeaders(request: Request): Record<string, string> {
       : 'https://dba.geepix.art',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Expose-Headers': 'X-DBA-Build',
     'Access-Control-Max-Age': '86400',
     'Cache-Control': 'no-store',
     Vary: 'Origin',
+    // Which deployed commit answered (see build-info.ts); visible in DevTools → Network.
+    'X-DBA-Build': BUILD,
   };
 }
 

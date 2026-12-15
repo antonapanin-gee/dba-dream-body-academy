@@ -16,15 +16,19 @@ supabase/
     20261211090400_workouts.sql                     M05–M06: exercises, templates, plans, sessions, exercises, sets, template->session RPC
     20261213100000_client_invitations.sql               M04: client invitations, token RPCs and RLS
     20261213110000_client_invitation_resend_and_links.sql M04: encrypted link recovery and resend cooldown
+    20261215090000_service_role_table_grants.sql        service_role DML on public tables (Edge Functions)
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
     _shared/pending-invitations.js                      token-less acceptance (unit-tested from Node)
+    _shared/failure-log.js                              sanitised stage-tagged error logs (unit-tested)
+    _shared/build-info.ts                               X-DBA-Build marker ('dev'; CI stamps the commit)
     _shared/                                            Edge Function CORS and authentication helpers
   seed.sql                    global exercise + food catalogues (no users, no secrets)
   tests/
     supabase_shim.sql         LOCAL ONLY: minimal auth/storage/roles so migrations run on plain Postgres
     010_rls_and_flows.sql     83 RLS and flow assertions
+    0x0_*.sql                 feature assertions; 070_service_role_grants.sql guards service_role grants
 scripts/validate-sql.sh       throwaway Postgres cluster: shim + migrations + seed + tests + "RLS on every table" check
 js/supabase/                  browser modules (auth, accounts, voice chat, nutrition, workouts)
 ```
@@ -61,16 +65,38 @@ they are never returned by invitation table queries. Encrypted token material is
 invitation is accepted, expired, or revoked. The database records delivery state and a sanitized
 provider error code, not the provider response or personal data.
 
-The only owner-side setup for delivery is in **Dashboard → Authentication**:
+Both functions log failures to the project's function logs with the failing stage and the
+error code and message only (`_shared/failure-log.js`: e-mails, tokens and JWTs masked, `details`
+never logged), e.g. `send-invite failed {"stage":"profile","code":"42501",...}`. `send-invite`
+also logs why an e-mail was not sent (`send-invite degraded {"stage":"email-invite",...}`).
+Every response carries `X-DBA-Build: <commit>`.
 
-1. Enable custom SMTP and enter the provider host, port, username, password, sender name, and
-   sender email address. Verify SPF, DKIM, and DMARC for the sender domain.
-2. Set the **Invite User** email template to link through `{{ .ConfirmationURL }}`.
-3. Set the **Magic Link** email template to link through `{{ .ConfirmationURL }}`.
-4. Set the **Reset Password** email template to link through `{{ .ConfirmationURL }}`.
+### E-mail delivery (custom SMTP)
 
-All of this belongs on the live project `yhojzgomqmqvudcmnnob` (the one `supabase-config.js`
-points at). No SMTP credentials belong in this repository.
+The live project has **no custom SMTP**. Supabase's built-in mailer then only delivers to
+members of the Supabase organisation that owns the project, a few messages per hour, so a
+client's address normally gets no e-mail: `send-invite` answers `email_status: "failed"` and the
+trainer copies the link instead. Creating the invitation, the copy-link button and acceptance all
+work without SMTP.
+
+To turn on e-mail **without dashboard access** (the repository's `SUPABASE_ACCESS_TOKEN` can
+change Auth settings through the Management API):
+
+1. Get SMTP credentials from a provider (e.g. Resend, Brevo, Postmark, or the ones entered by
+   mistake on the twin project `swqysklvvyglrnfpmtsg`) and a sender address on a domain you
+   control, with SPF, DKIM and DMARC set up for it.
+2. Add repository secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
+   `SMTP_SENDER_EMAIL`, `SMTP_SENDER_NAME` (Settings → Secrets and variables → Actions).
+3. Actions → **Supabase app check** → `set-smtp` (optionally `email_rate_limit`, default 30/h).
+   It sets only the SMTP fields and the e-mail rate limit and reads back
+   `custom_smtp_configured` (the password is never printed). If any secret is missing it fails
+   and changes nothing.
+4. `inspect` then reports `custom_smtp_configured: true`.
+
+The default Invite User, Magic Link and Reset Password templates already link through
+`{{ .ConfirmationURL }}`; keep that if you customise them. No SMTP credentials belong in this
+repository. Once SMTP is on, each `invite-e2e` / deploy smoke-test run sends one invitation to a
+reserved `@example.com` test address, which bounces.
 
 ### Landing from e-mail links
 
@@ -82,11 +108,8 @@ pending invitations (magic link). The redirect must be in the project's allowed 
 **with the `/**` wildcard** — `https://dba.geepix.art/**` and the GitHub Pages `/**` URL (see
 `config.toml`). Without it GoTrue falls back to the Site URL and drops `?invite=<token>`; the app
 then accepts the pending invitations for the client's verified e-mail through `accept-invite`
-(`list-pending` / `accept-pending`), which needs the updated function deployed:
-
-```bash
-npx supabase@3.6.0 functions deploy accept-invite --project-ref yhojzgomqmqvudcmnnob
-```
+(`list-pending` / `accept-pending`); the **Supabase deploy** workflow deploys it (see
+"Deploy Edge Functions" below).
 
 The `supabase-app-check` workflow's `inspect` task prints `site_url` and `uri_allow_list`;
 `set-auth-urls` sets the allow-list. `npm run test:auth-landing` (needs Playwright) drives the
@@ -114,6 +137,49 @@ Paste each file of `supabase/migrations/` **in order** into Dashboard → SQL Ed
 (then optionally `supabase/seed.sql`). The CLI migration history will not know about them;
 prefer A or B.
 
+### Deploy Edge Functions
+
+The **Supabase deploy** workflow's `functions` job deploys `send-invite` and `accept-invite`:
+
+- automatically on every push to `main` that touches `supabase/functions/**` or
+  `supabase/config.toml` (migrations are **not** applied on push);
+- after a manual run with `dry_run = false` (and `deploy_functions`, default on), once the
+  migrations are applied.
+
+It stamps `_shared/build-info.ts` with the commit, runs
+`supabase functions deploy send-invite accept-invite --remote=yhojzgomqmqvudcmnnob --use-api`
+(`verify_jwt` from `config.toml`: `send-invite` true, `accept-invite` false), then verifies:
+
+1. each function's live `version` rose, `updated_at` is from this run, `verify_jwt` matches;
+2. the re-downloaded live source carries the commit SHA and the current code markers;
+3. `scripts/e2e-invite.mjs`: a temporary trainer invites a temporary client, the client accepts
+   the link, the trainer sees an active client, every response has `X-DBA-Build = <commit>`.
+   Skipped with a warning while a migration in the repo is not yet applied on the project.
+
+Local alternative: `npx supabase@3.6.0 functions deploy send-invite accept-invite
+--remote=yhojzgomqmqvudcmnnob --use-api` with `SUPABASE_ACCESS_TOKEN` exported.
+
+### Diagnose the invitation path (read-only)
+
+Actions → **Supabase app check** → `diagnose-invites` prints, without secrets or e-mails:
+deployed function versions, `verify_jwt` and source markers; invitation RPC signatures;
+invitation and trainer-client counts; `service_role` privileges on every public table and the
+schema's default ACLs; request and function logs for the last 48 h (status codes, paths, the
+sanitised error lines); API key types, JWT signing keys and function secret **names**.
+`invite-e2e` runs the smoke test against whatever is live.
+
+**2026-12-15 finding.** Invitation creation failed with
+«Не удалось создать приглашение. Попробуйте позже.» because `send-invite`'s first query
+(`profiles`, through the service-role client) got `42501 permission denied for table profiles`.
+The deployed code and the database schema matched. On this project the default ACL for tables
+created by migrations gives `anon` / `authenticated` / `service_role` only TRUNCATE, REFERENCES,
+TRIGGER and MAINTAIN, and no migration had granted `service_role` anything except
+`client_invitations`. `20261215090000_service_role_table_grants.sql` grants it DML on every
+public table, plus default privileges for later tables. The SQL shim now reproduces that
+hosted default ACL, so a table a migration forgets to grant fails `npm run test:sql`.
+**Rule:** every new table needs explicit grants for `authenticated` (least privilege); the
+default privileges cover `service_role`.
+
 ### After applying
 - Dashboard → Authentication → URL Configuration: Site URL `https://dba.geepix.art`,
   redirect URLs as in `config.toml` (including the `/**` forms).
@@ -121,6 +187,31 @@ prefer A or B.
 - Dashboard → Database → Publications: `supabase_realtime` includes `messages`,
   `conversation_participants`.
 - Run the Security Advisor; expected: no "RLS disabled" findings.
+
+## Owner checklist: invitations in the browser
+
+After the migration is applied (Supabase deploy, `dry_run = false`) and the `functions` job is green:
+
+1. **Supabase app check** → `diagnose-invites`: `service_role privileges: profiles:
+   DELETE,INSERT,SELECT,UPDATE`; both functions carry the latest `main` commit.
+2. Sign in at https://dba.geepix.art as the trainer → «Мои подопечные» → «Пригласить клиента»
+   → an e-mail with no DBA account → «Пригласить». Expected: no error, toast «Письмо не
+   отправлено — ссылка готова» (or «Приглашение отправлено» once SMTP is set). DevTools →
+   Network → `send-invite`: 200, header `X-DBA-Build` = latest `main` commit.
+3. The address appears under «Ожидают ответа» («Не активен», «Приглашение создано: <дата>»).
+   Click «Скопировать ссылку-приглашение».
+4. In a private window open the link, enter the **same e-mail**, a password (8+ characters,
+   letters and digits) and a name → signed in as the client. No e-mail is needed.
+5. In the trainer window reload «Мои подопечные»: the client is under «Активные» with
+   «Принял приглашение: <сегодня>» and gone from «Ожидают ответа». There is no push, e-mail or
+   realtime notification to the trainer; a reload is needed.
+6. Open the client and assign a workout or package.
+7. With SMTP configured: invite another fresh address; the e-mail link opens `#/auth/complete`
+   → set password and name → the client appears under «Активные» after a reload.
+
+Edge cases: an address that already has a **confirmed** account must use that account's
+password; a trainer address cannot accept (403); «Повторить приглашение» has a 24 h cooldown,
+use «Скопировать ссылку-приглашение» to re-share.
 
 ## Local validation
 

@@ -1,7 +1,16 @@
 # App <-> Supabase checks for project dba-dream-body-academy (ref yhojzgomqmqvudcmnnob).
 #
-#   inspect        print the PUBLIC (publishable/anon) key and non-secret Auth settings
+#   inspect          print the PUBLIC (publishable/anon) key and non-secret Auth settings
+#   diagnose-invites READ-ONLY: deployed Edge Function versions/source markers, invitation RPC
+#                    signatures, invitation counts, request logs (status codes and paths only),
+#                    API key types and Edge Function secret NAMES (never values)
+#   invite-e2e       invitation smoke test against the LIVE functions (scripts/e2e-invite.mjs):
+#                    temporary trainer invites a temporary client, client accepts the link,
+#                    trainer sees an active client; both test users are deleted at the end
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
+#   set-smtp         configure custom SMTP on the live project from repository secrets
+#                    SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SENDER_EMAIL,
+#                    SMTP_SENDER_NAME (values are never printed)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
@@ -26,7 +35,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, set-auth-urls, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, set-auth-urls, set-smtp, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -40,6 +49,14 @@ on:
         description: "e2e: assert the database has this many global exercises (empty = skip)"
         type: string
         default: ""
+      expected_build:
+        description: "invite-e2e: commit SHA the X-DBA-Build header must report (empty = just print it)"
+        type: string
+        default: ""
+      email_rate_limit:
+        description: "set-smtp: Auth e-mails per hour (rate_limit_email_sent)"
+        type: string
+        default: "30"
 
 permissions:
   contents: read
@@ -81,6 +98,209 @@ jobs:
           for u in https://dba.geepix.art/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
             echo "$u -> $(curl -s -o /dev/null -w '%{http_code} (final: %{url_effective})' -L --max-time 15 "$u")"
           done
+
+  diagnose-invites:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'diagnose-invites'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      DO_NOT_TRACK: "1"
+    steps:
+      - name: Deployed Edge Functions (metadata)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions" | jq '
+            [.[] | {slug, version, status, verify_jwt, entrypoint_path,
+                    created_at: ((.created_at // 0) / 1000 | floor | todate),
+                    updated_at: ((.updated_at // 0) / 1000 | floor | todate),
+                    ezbr_sha256}]'
+      - name: Deployed source markers (yes/no only; source is not printed)
+        run: |
+          yn() { if grep -rqF -- "$2" "$1" 2>/dev/null; then echo yes; else echo no; fi; }
+          for fn in send-invite accept-invite; do
+            dir="$RUNNER_TEMP/deployed-$fn"; mkdir -p "$dir/supabase/functions"
+            if npx --yes supabase@3.6.0 functions download "$fn" --remote="$PROJECT_REF" --use-api --workdir "$dir" >"$dir.log" 2>&1; then
+              src="$dir/supabase/functions"
+              echo "$fn: downloaded $(find "$src" -type f | wc -l) file(s)"
+              if [ "$fn" = send-invite ]; then
+                echo "  calls 5-arg issue_client_invitation (p_token_ciphertext): $(yn "$src" p_token_ciphertext)"
+                echo "  has copy-link action:                                  $(yn "$src" copy-link)"
+                echo "  logs stage-tagged errors (send-invite failed):         $(yn "$src" 'send-invite failed')"
+              else
+                echo "  has accept-pending action (PR #28):                    $(yn "$src" accept-pending)"
+                echo "  logs stage-tagged errors (accept-invite failed):       $(yn "$src" 'accept-invite failed')"
+              fi
+              echo "  X-DBA-Build header:                                    $(yn "$src" X-DBA-Build)"
+            else
+              echo "$fn: download failed (not deployed?)"; tail -n 5 "$dir.log"
+            fi
+          done
+      - name: Invitation RPC signatures and invitation counts (no personal data)
+        run: |
+          q="select 'rpc' as kind, p.oid::regprocedure::text as value
+               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname in ('issue_client_invitation',
+                'record_client_invitation_delivery','inspect_client_invitation',
+                'accept_client_invitation','find_auth_user_for_invitation')
+             union all
+             select 'invitations', status::text || '/' || delivery_status || ': ' || count(*)
+               from public.client_invitations group by status, delivery_status
+             union all
+             select 'trainer profiles', count(*)::text from public.profiles where account_role = 'trainer'
+             union all
+             select 'trainer_clients', status::text || ': ' || count(*) from public.trainer_clients group by status
+             union all
+             select 'service_role privileges', c.relname || ': ' || coalesce((
+                      select string_agg(p, ',' order by p) from unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+                       where has_table_privilege('service_role', c.oid, p)), 'none')
+               from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname = 'public' and c.relkind = 'r'
+             union all
+             select 'default privileges in public', pg_get_userbyid(d.defaclrole)::text || ' ' || d.defaclobjtype::text || ': ' || d.defaclacl::text
+               from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
+              where n.nspname = 'public'
+             order by 1, 2"
+          body="$(curl -sS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query")"
+          jq -r 'if type == "array" then .[] | "\(.kind): \(.value)" else "query failed: \(tostring | .[0:400])" end' <<<"$body"
+      - name: Logs, last 48 h (timestamps, status codes, paths; emails masked)
+        run: |
+          # The logs endpoint is strictly rate limited: few calls, spaced out, retried on throttling.
+          logs() { # $1 = label, $2 = SQL; two 24 h windows
+            echo "== $1"
+            now=$(date -u +%s)
+            for back in 48 24; do
+              start=$(date -u -d "@$((now - back * 3600))" +%Y-%m-%dT%H:%M:%SZ)
+              end=$(date -u -d "@$((now - (back - 24) * 3600))" +%Y-%m-%dT%H:%M:%SZ)
+              for attempt in 1 2 3 4 5 6; do
+                body="$(curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                     --data-urlencode "sql=$2" --data-urlencode "iso_timestamp_start=$start" \
+                     --data-urlencode "iso_timestamp_end=$end" \
+                     "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs")"
+                grep -q 'Too Many Requests' <<<"$body" || break
+                sleep $((attempt * 15))
+              done
+              jq -r --arg w "$start .. $end" '
+                  if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
+                  elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
+                  elif (.result | type) != "array" then "  [\($w)] no result: \(tostring | .[0:200])"
+                  else "  [\($w)] \(.result | length) row(s)",
+                       (.result[] | "    " + ([(.timestamp // empty | if type == "number" then (. / 1000000 | floor | todate) else tostring end)] + (del(.timestamp) | [.[] | tostring]) | join("  ")))
+                  end' <<<"$body" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g'
+              sleep 5
+            done
+          }
+          # ClickHouse SQL over the unified `logs` table (source + flat log_attributes map).
+          logs "Rows per log source" "
+            select source, count() as n from logs group by source order by source"
+          logs "Edge Function invocations (send-invite / accept-invite)" "
+            select toString(timestamp) as ts, event_message
+              from logs
+             where source = 'function_edge_logs'
+               and (event_message like '%send-invite%' or event_message like '%accept-invite%')
+             order by timestamp desc limit 50"
+          logs "API gateway calls on the invitation path (method, path, status)" "
+            select toString(timestamp) as ts,
+                   log_attributes['request.method'] as method,
+                   log_attributes['request.path'] as path,
+                   log_attributes['response.status_code'] as status
+              from logs
+             where source = 'edge_logs'
+               and (log_attributes['request.path'] like '%invitation%'
+                    or log_attributes['request.path'] like '/auth/v1/invite%'
+                    or log_attributes['request.path'] like '/auth/v1/otp%'
+                    or log_attributes['request.path'] like '/auth/v1/admin/users%'
+                    or log_attributes['request.path'] like '/functions/v1/%invite%'
+                    or ((log_attributes['request.path'] like '/rest/v1/profiles%'
+                         or log_attributes['request.path'] like '/auth/v1/user%')
+                        and log_attributes['response.status_code'] not like '2%'))
+             order by timestamp desc limit 100"
+          logs "Edge Function runtime log lines" "
+            select toString(timestamp) as ts, substring(event_message, 1, 240) as msg
+              from logs
+             where source = 'function_logs'
+             order by timestamp desc limit 50"
+      - name: API key types, legacy keys, JWT signing keys, function secret NAMES
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/$1"; }
+          echo "api keys:        $(api 'api-keys?reveal=false' | jq -r '[.[] | (.type // "legacy") + ":" + .name] | join(", ")')"
+          echo "legacy keys:     $(api 'api-keys/legacy' | jq -c '.' 2>/dev/null)"
+          echo "jwt signing keys: $(api 'config/auth/signing-keys' | jq -c '[(.keys // .)[]? | {algorithm, status}]' 2>/dev/null)"
+          echo "function secret names: $(api 'secrets' | jq -r '[.[].name] | sort | join(", ")')"
+
+  invite-e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'invite-e2e'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Invitation smoke test
+        env:
+          EXPECT_BUILD: ${{ inputs.expected_build }}
+        run: node scripts/e2e-invite.mjs
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+
+  set-smtp:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-smtp'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      SMTP_SENDER_EMAIL: ${{ secrets.SMTP_SENDER_EMAIL }}
+      SMTP_SENDER_NAME: ${{ secrets.SMTP_SENDER_NAME }}
+      EMAIL_RATE_LIMIT: ${{ inputs.email_rate_limit }}
+    steps:
+      - name: Check the SMTP secrets are configured (names only)
+        run: |
+          missing=""
+          for name in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER_EMAIL SMTP_SENDER_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings -> Secrets and variables -> Actions). Nothing was changed."
+            exit 1
+          fi
+          [[ "$SMTP_PORT" =~ ^[0-9]+$ ]] || { echo "::error::SMTP_PORT must be a number"; exit 1; }
+          [[ "$EMAIL_RATE_LIMIT" =~ ^[0-9]+$ ]] || { echo "::error::email_rate_limit must be a number"; exit 1; }
+      - name: Set custom SMTP on the live project (no other Auth setting is touched)
+        run: |
+          body="$(jq -n --arg host "$SMTP_HOST" --arg port "$SMTP_PORT" --arg user "$SMTP_USER" --arg pass "$SMTP_PASS" \
+                        --arg from "$SMTP_SENDER_EMAIL" --arg name "$SMTP_SENDER_NAME" --argjson rate "$EMAIL_RATE_LIMIT" \
+                  '{smtp_host: $host, smtp_port: $port, smtp_user: $user, smtp_pass: $pass,
+                    smtp_admin_email: $from, smtp_sender_name: $name, rate_limit_email_sent: $rate}')"
+          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" >/dev/null
+          echo "PATCH accepted"
+      - name: Read back (non-secret fields only)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
+            custom_smtp_configured: ((.smtp_host // "") != ""),
+            smtp_host, smtp_port, smtp_admin_email, smtp_sender_name,
+            smtp_password_set: ((.smtp_pass // "") != ""),
+            rate_limit_email_sent }'
 
   set-auth-urls:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-auth-urls'
