@@ -196,7 +196,38 @@ S.trainerWorkouts.forEach(w=>w.exercises=(w.exercises||[]).map(parseExercise));
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
+// DBA-M15 + DBA-M01: Supabase Auth e-mail links (invite, recovery, magic link) land on
+// «/#access_token=…&type=…» or «/#error=…». supabase-js consumes the fragment itself; the
+// router must not read it as a page path (it used to fall through to «Страница не найдена»).
+// readAuthFragment mirrors parseAuthRedirect() in js/supabase/auth-redirect.js (kept inline
+// because it must run before the first render; tests/router.test.js checks both agree).
+const AUTH_FLOW_KEY='dba-auth-flow';
+function readAuthFragment(hash,search){
+ const raw=String(hash||'').replace(/^#/,''),fragment=raw&&!raw.startsWith('/')?new URLSearchParams(raw):null;
+ const query=new URLSearchParams(String(search||'').replace(/^\?/,''));
+ const isError=p=>!!(p&&(p.get('error')||p.get('error_code')||p.get('error_description')));
+ const linkType=p=>['invite','recovery','magiclink','signup','email_change'].includes(p&&p.get('type'))?p.get('type'):'unknown';
+ const ep=isError(fragment)?fragment:isError(query)?query:null;
+ if(ep)return{kind:'error',type:linkType(ep),code:ep.get('error_code')||ep.get('error')||'unknown',description:ep.get('error_description')||''};
+ if(fragment&&fragment.get('access_token'))return{kind:'session',type:linkType(fragment)};
+ return null}
+function isAuthFragment(hash){const raw=String(hash||'').replace(/^#/,'');
+ return !!raw&&!raw.startsWith('/')&&/(^|&)(access_token|error|error_code|error_description)=/.test(raw)}
+// The link type survives the hash being cleared (and a reload of #/auth/complete).
+let authFlow=(()=>{const found=readAuthFragment(location.hash,location.search);
+ try{if(found){sessionStorage.setItem(AUTH_FLOW_KEY,JSON.stringify(found));return found}
+  if(location.hash==='#/auth/complete')return JSON.parse(sessionStorage.getItem(AUTH_FLOW_KEY)||'null')}catch{}
+ return found})();
+function setAuthFlow(next){authFlow=next;try{if(next)sessionStorage.setItem(AUTH_FLOW_KEY,JSON.stringify(next));else sessionStorage.removeItem(AUTH_FLOW_KEY)}catch{}}
+function authFlowPending(){return !!authFlow&&authFlow.kind==='session'&&!authFlow.done}
+window.dbaAuthFlow=()=>authFlow;
+// An error link needs no supabase-js work: drop the error parameters and open the screen now.
+if(authFlow&&authFlow.kind==='error'){
+ const q=new URLSearchParams(location.search);['error','error_code','error_description'].forEach(k=>q.delete(k));
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+'#/auth/complete')}
 function routeFromHash(){
+ if(isAuthFragment(location.hash))return{type:'auth-callback',key:'auth-callback'};
+ if(location.hash==='#/auth/complete')return{type:'auth-complete',key:'auth-complete'};
  const invite=new URLSearchParams(location.search).get('invite');
  if(invite)return{type:'invite',token:invite,key:'invite:'+invite};
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
@@ -228,10 +259,11 @@ function routeFromHash(){
 function navigate(path,replace=false){
  const hash='#'+path;
  if(location.hash===hash){render();return}
- if(replace)history.replaceState(null,'',location.pathname+location.search+hash);
+ if(replace){history.replaceState(null,'',location.pathname+location.search+hash);render()}
  else location.hash=path;
 }
 function go(v){navigate(v==='catalog'?'/clubs':'/'+v)}
+function roleHome(role){return role==='trainer'?'/trainer':role==='client'?'/client':role==='club'?'/club':'/home'}
 function goTrainer(pg){navigate(({profile:'/trainer',clients:'/trainees',workouts:'/workouts',packages:'/packages'})[pg]||'/trainer')}
 function nav(){
  const destinations=[['#/home','О приложении'],['#/clubs','Каталог клубов']];
@@ -288,7 +320,9 @@ function dbaSetSessionUser(p){
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  if(user&&user.id===p.id&&user.role===role){if(user.name!==p.name||user.email!==p.email){user.name=p.name;user.email=p.email;nav()}return}
  user={id:p.id,role,name:p.name,email:p.email};
- if(['home','account'].includes(routeFromHash().type))navigate(role==='trainer'?'/trainer':role==='client'?'/client':'/club');
+ const routeType=routeFromHash().type;
+ if(authFlowPending()&&['home','auth-callback'].includes(routeType))navigate('/auth/complete',true);
+ else if(['home','account'].includes(routeType))navigate(roleHome(role));
  else render();
  if(role==='trainer')refreshTrainerData()}
 async function refreshTrainerData(){
@@ -769,6 +803,13 @@ async function acceptClientInvite(event){
  }catch(err){error.textContent=err?.message||String(err)}
  finally{if($('invite-accept'))$('invite-accept').disabled=false}
 }
+// DBA-M01: landing from a Supabase Auth e-mail link.
+function authCallbackView(){return `<div class="card" aria-live="polite"><h1>Проверяем ссылку…</h1><p class="mut">Это займёт несколько секунд.</p></div>`}
+function authComplete(){
+ if(authFlow&&authFlow.kind==='error')return `<div class="card"><h1>Ссылка устарела или уже использована</h1>
+  <p>Откройте последнее письмо или запросите новую ссылку.</p><a class="btnlink" href="account.html?next=./">Войти с паролем</a></div>`;
+ if(!user)return authFlowPending()?authCallbackView():`<div class="card"><h1>Вход по ссылке</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
+ return `<div class="card"><h1>Вы вошли</h1><a class="btnlink" href="#${roleHome(user.role)}">Перейти в приложение</a></div>`}
 function accept(id){const t=S.trainers.find(x=>x.id===id);t.status='active';
  const i=S.invites.find(x=>x.name===t.name);if(i)i.status='подтверждено тренером';save();render();toast('Тренер добавлен в клуб')}
 function savePlan(){['k','p','f','c'].forEach(x=>S.kbju.plan[x]=+$('plan_'+x).value||0);save();toast('План КБЖУ сохранён')}
@@ -861,6 +902,8 @@ function routeContent(route){
   case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
   case'invite':return inviteAcceptance(route.token);
+  case'auth-callback':return authCallbackView();
+  case'auth-complete':return authComplete();
   case'not-found':return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="${user?.role==='trainer'?'#/trainer':'#/home'}">Вернуться</a></div>`;
   case'catalogue':case'favorites':return '';
   default:return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="#/home">Вернуться на главную</a></div>`;
@@ -875,7 +918,9 @@ function render(){
  $('app').innerHTML=routeContent(route);
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
 }
-window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');render()});
+window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');
+ if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
+ render()});
 if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
  history.replaceState(null,'',location.pathname+location.search+'#/home');
 render();

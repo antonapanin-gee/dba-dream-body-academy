@@ -1,0 +1,69 @@
+// DBA-M15 router: Supabase Auth redirect fragments must never reach the
+// «Страница не найдена» route. The router lives inline in index.html (classic
+// script), so its functions are extracted from the page source and run here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseAuthRedirect } from '../js/supabase/auth-redirect.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+/** Source of `function <name>(…){…}` from index.html, by brace matching. @param {string} name */
+function extract(name) {
+  const start = html.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `index.html defines ${name}()`);
+  let depth = 0;
+  for (let i = html.indexOf('{', start); i < html.length; i += 1) {
+    if (html[i] === '{') depth += 1;
+    else if (html[i] === '}' && (depth -= 1) === 0) return html.slice(start, i + 1);
+  }
+  throw new Error(`unterminated ${name}()`);
+}
+
+const source = ['readAuthFragment', 'isAuthFragment', 'routeFromHash'].map(extract).join('\n');
+
+/** @param {string} href */
+function router(href) {
+  const url = new URL(href);
+  const location = { hash: url.hash, search: url.search };
+  return new Function('location', `${source}\nreturn { readAuthFragment, isAuthFragment, routeFromHash };`)(location);
+}
+
+const BASE = 'https://dba.geepix.art/';
+const TOKEN = 'a'.repeat(64);
+const session = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_in=3600&refresh_token=r1&token_type=bearer&type=${type}`;
+const expired = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+
+test('auth fragments route to the auth callback, never to not-found', () => {
+  for (const hash of [session('invite'), session('recovery'), session('magiclink'), expired, '#error=server_error']) {
+    assert.equal(router(BASE + hash).routeFromHash().type, 'auth-callback', hash);
+    assert.equal(router(`${BASE}?invite=${TOKEN}${hash}`).routeFromHash().type, 'auth-callback', `?invite ${hash}`);
+  }
+});
+
+test('#/auth/complete is its own route, also with ?invite= kept in the URL', () => {
+  assert.deepEqual(router(`${BASE}#/auth/complete`).routeFromHash(), { type: 'auth-complete', key: 'auth-complete' });
+  assert.equal(router(`${BASE}?invite=${TOKEN}#/auth/complete`).routeFromHash().type, 'auth-complete');
+});
+
+test('existing routes are unchanged and unknown paths are still not-found', () => {
+  assert.equal(router(`${BASE}#/home`).routeFromHash().type, 'home');
+  assert.equal(router(`${BASE}#/trainees/abc`).routeFromHash().type, 'trainee');
+  assert.equal(router(`${BASE}?invite=${TOKEN}`).routeFromHash().type, 'invite');
+  assert.equal(router(`${BASE}#/invite/${TOKEN}`).routeFromHash().type, 'invite');
+  assert.equal(router(`${BASE}#/does-not-exist`).routeFromHash().type, 'not-found');
+  assert.equal(router(`${BASE}#nonsense`).routeFromHash().type, 'not-found');
+});
+
+test('the inline fragment parser agrees with parseAuthRedirect()', () => {
+  const cases = [
+    ['', ''], ['#', ''], ['#/home', ''], ['#/auth/complete', ''], [session('invite'), ''], [session('recovery'), ''],
+    [session('magiclink'), ''], [session('bogus'), ''], ['#access_token=x', ''], [expired, ''], ['#error=server_error', ''],
+    ['#/home', '?error=access_denied&error_code=otp_expired&error_description=x'], ['', `?invite=${TOKEN}`],
+  ];
+  const { readAuthFragment, isAuthFragment } = router(BASE);
+  for (const [hash, search] of cases) {
+    assert.deepEqual(readAuthFragment(hash, search), parseAuthRedirect(hash, search), `${hash} ${search}`);
+    if (!search) assert.equal(isAuthFragment(hash), parseAuthRedirect(hash) !== null, `isAuthFragment ${hash}`);
+  }
+});
