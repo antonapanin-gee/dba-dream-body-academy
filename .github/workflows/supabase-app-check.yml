@@ -153,6 +153,7 @@ jobs:
                 | jq -r --arg w "$start .. $end" '
                     if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
                     elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
+                    elif (.result | type) != "array" then "  [\($w)] no result array; keys: \(keys | join(",")); body: \(tostring | .[0:200])"
                     else "  [\($w)] \((.result // []) | length) row(s)",
                          ((.result // [])[] | "    " + ([(.timestamp // empty | if type == "number" then (. / 1000000 | floor | todate) else tostring end)] + (del(.timestamp) | [.[] | tostring]) | join("  ")))
                     end'
