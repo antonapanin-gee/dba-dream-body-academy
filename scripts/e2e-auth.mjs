@@ -132,9 +132,12 @@ try {
   if (userId) {
     const del = await fetch(`${url}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: adminHeaders });
     check('test user deleted', del.ok);
-    const { data: left } = await createClient(url, adminKey, { auth: { persistSession: false } })
+    // An error here (e.g. 42501: service_role lacks SELECT on profiles) must not
+    // read as "no rows left".
+    const { data: left, error: leftError } = await createClient(url, adminKey, { auth: { persistSession: false } })
       .from('profiles').select('id').eq('id', userId);
-    check('profile removed with user (cascade)', (left ?? []).length === 0);
+    check('profile removed with user (cascade)', !leftError && (left ?? []).length === 0,
+      leftError ? `query failed: ${leftError.code || leftError.message}` : '');
   }
 }
 
