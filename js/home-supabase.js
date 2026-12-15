@@ -91,8 +91,10 @@ async function render() {
       <div class="dba-cards" id="dba-exercise-cards"></div>
       <button type="button" id="dba-exercise-more" hidden>Показать ещё</button>
       <p class="mut dba-credit">Часть каталога упражнений: данные <a href="https://movekit.com" rel="noopener">MoveKit</a>,
-        лицензия <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener nofollow">CC BY 4.0</a>
-        (названия переведены на русский).</p>
+        лицензия <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener nofollow">CC BY 4.0</a>,
+        и <a href="https://github.com/yuhonas/free-exercise-db" rel="noopener">free-exercise-db</a>
+        (общественное достояние, <a href="https://unlicense.org/" rel="noopener nofollow">Unlicense</a>);
+        названия переведены на русский, источник и лицензия указаны в описании каждого упражнения.</p>
       <h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
       <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>`;
     ui = freshUi();
