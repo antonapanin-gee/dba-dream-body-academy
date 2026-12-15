@@ -1,0 +1,96 @@
+{
+  "_comment": "Term glossary for Russian exercise names, taken from the MoveKit translations (scripts/movekit/names-ru.txt) so new names use the same words. A unit test checks every imported name: when the English name matches a term, the Russian name must contain one of its stems, unless the English name is listed in exceptions with the reason.",
+  "terms": {
+    "\\bshrugs?\\b": [
+      "шраг"
+    ],
+    "\\bdeadlifts?\\b": [
+      "тяга"
+    ],
+    "\\bbench press\\b": [
+      "жим"
+    ],
+    "\\bsquats?\\b": [
+      "присед",
+      "пистолетик"
+    ],
+    "\\blunges?\\b": [
+      "выпад"
+    ],
+    "\\bcurls?\\b": [
+      "сгибан",
+      "сгибания",
+      "разгибан",
+      "Зоттмана"
+    ],
+    "\\bcrunch(es)?\\b": [
+      "скручиван"
+    ],
+    "\\bfly(e|es)?s?\\b|\\bflies\\b": [
+      "разведен",
+      "сведен"
+    ],
+    "\\bpulldowns?\\b": [
+      "тяга"
+    ],
+    "\\bpush ?-?ups?\\b|\\bpushups?\\b": [
+      "отжиман"
+    ],
+    "\\bpull ?-?ups?\\b|\\bpullups?\\b|\\bchin ?-?ups?\\b|\\bchins\\b": [
+      "подтягиван"
+    ],
+    "\\bgood mornings?\\b": [
+      "гуд морнинг"
+    ],
+    "\\bkettlebells?\\b": [
+      "гир"
+    ],
+    "\\bdumbbells?\\b": [
+      "гантел"
+    ],
+    "\\bsmith\\b": [
+      "Смит"
+    ],
+    "\\bstretch\\b": [
+      "растяжк",
+      "растяжение"
+    ],
+    "-smr\\b": [
+      "самомассаж"
+    ],
+    "\\bsnatch\\b": [
+      "рывок",
+      "рывков"
+    ],
+    "\\bclean\\b": [
+      "взяти",
+      "тяга",
+      "шраги",
+      "длинный цикл",
+      "толчок"
+    ],
+    "\\bjerk\\b": [
+      "толчок",
+      "толчка",
+      "длинный цикл"
+    ],
+    "\\bcalf raises?\\b": [
+      "на носк",
+      "на носок"
+    ],
+    "\\bpreacher\\b": [
+      "Скотта"
+    ],
+    "\\bswings?\\b": [
+      "мах",
+      "удар"
+    ]
+  },
+  "exceptions": {
+    "Middle Back Shrug": "a scapular retraction lying on an incline bench: «Сведение лопаток…»",
+    "Jerk Dip Squat": "the dip of the jerk: «Подсед для толчка»",
+    "Squat Jerk": "a jerk caught in a squat: «Толчок в сед»",
+    "Lower Back Curl": "a prone back raise, not an arm curl: «Подъём корпуса лёжа на животе»",
+    "Rocky Pull-Ups/Pulldowns": "pull-ups to the chest and behind the neck: «Подтягивания «Рокки»…»"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "_comment": "free-exercise-db value -> DBA-M05 muscle-group code / Russian text. Approved 2026-12-15: abductors -> glutes. Every source value must be listed; the build fails on an unknown one.",
+  "muscleCodes": {
+    "abdominals": "abs", "abductors": "glutes", "adductors": "adductors", "biceps": "biceps", "calves": "calves",
+    "chest": "chest", "forearms": "forearms", "glutes": "glutes", "hamstrings": "hamstrings", "lats": "back",
+    "lower back": "lower_back", "middle back": "back", "neck": "neck", "quadriceps": "quads", "shoulders": "shoulders",
+    "traps": "traps", "triceps": "triceps"
+  },
+  "muscles": {
+    "abdominals": "пресс", "abductors": "отводящие мышцы бедра", "adductors": "приводящие", "biceps": "бицепс",
+    "calves": "икры", "chest": "грудь", "forearms": "предплечья", "glutes": "ягодицы",
+    "hamstrings": "задняя поверхность бедра", "lats": "широчайшие", "lower back": "поясница",
+    "middle back": "середина спины", "neck": "шея", "quadriceps": "квадрицепсы", "shoulders": "плечи",
+    "traps": "трапеции", "triceps": "трицепс"
+  },
+  "equipment": {
+    "body only": "собственный вес", "barbell": "штанга", "other": null, "dumbbell": "гантели", "cable": "блок",
+    "machine": "тренажёр", "kettlebells": "гиря", "bands": "резинка", "medicine ball": "медбол",
+    "exercise ball": "фитбол", "foam roll": "ролик", "e-z curl bar": "EZ-гриф"
+  },
+  "categories": {
+    "strength": "силовое", "stretching": "растяжка", "plyometrics": "плиометрика", "powerlifting": "пауэрлифтинг",
+    "olympic weightlifting": "тяжёлая атлетика", "cardio": "кардио", "strongman": "стронгмен"
+  },
+  "mechanics": { "compound": "базовое", "isolation": "изолирующее" },
+  "forces": { "push": "толкающее", "pull": "тянущее", "static": "статическое" },
+  "levels": { "beginner": "начальный", "intermediate": "средний", "expert": "продвинутый" }
+}

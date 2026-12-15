@@ -1,0 +1,34 @@
+{
+  "_comment": "wger value -> DBA-M05 muscle-group code. Muscles are keyed by wger's Latin muscle name (/api/v2/muscle/ 'name'). Approved 2026-12-15: Serratus anterior -> chest, Brachialis -> biceps. Exercises with no primary muscle fall back to categoryCodes; null there = ambiguous (Arms, Legs, Cardio): the exercise is not imported and is listed in the report. groupOverrides: wger exercise id -> codes, for owner-approved manual fixes.",
+  "muscleCodes": {
+    "Biceps brachii": "biceps", "Brachialis": "biceps", "Anterior deltoid": "shoulders", "Serratus anterior": "chest",
+    "Pectoralis major": "chest", "Triceps brachii": "triceps", "Rectus abdominis": "abs",
+    "Obliquus externus abdominis": "abs", "Gastrocnemius": "calves", "Soleus": "calves", "Gluteus maximus": "glutes",
+    "Trapezius": "traps", "Quadriceps femoris": "quads", "Biceps femoris": "hamstrings", "Latissimus dorsi": "back"
+  },
+  "muscles": {
+    "Biceps brachii": "бицепс", "Brachialis": "плечевая мышца", "Anterior deltoid": "передняя дельта",
+    "Serratus anterior": "передняя зубчатая", "Pectoralis major": "большая грудная", "Triceps brachii": "трицепс",
+    "Rectus abdominis": "прямая мышца живота", "Obliquus externus abdominis": "косые мышцы живота",
+    "Gastrocnemius": "икроножная", "Soleus": "камбаловидная", "Gluteus maximus": "большая ягодичная",
+    "Trapezius": "трапеции", "Quadriceps femoris": "квадрицепсы", "Biceps femoris": "бицепс бедра",
+    "Latissimus dorsi": "широчайшие"
+  },
+  "categoryCodes": {
+    "Abs": "abs", "Back": "back", "Calves": "calves", "Chest": "chest", "Shoulders": "shoulders",
+    "Arms": null, "Legs": null, "Cardio": null
+  },
+  "categories": {
+    "Abs": "пресс", "Arms": "руки", "Back": "спина", "Calves": "икры", "Cardio": "кардио", "Chest": "грудь",
+    "Legs": "ноги", "Shoulders": "плечи"
+  },
+  "equipment": {
+    "Barbell": "штанга", "SZ-Bar": "EZ-гриф", "Dumbbell": "гантели", "Gym mat": "коврик", "Swiss Ball": "фитбол",
+    "Pull-up bar": "турник", "none (bodyweight exercise)": "собственный вес", "Bench": "скамья",
+    "Incline bench": "наклонная скамья", "Kettlebell": "гиря", "Resistance band": "резинка", "Cable": "блок",
+    "Machine": "тренажёр", "Smith machine": "тренажёр Смита", "Medicine ball": "медбол", "Plate": "блин",
+    "Foam roller": "ролик", "Suspension trainer": "петли", "Rings": "кольца", "TRX": "петли TRX", "Box": "ящик",
+    "Step": "степ-платформа"
+  },
+  "groupOverrides": {}
+}
