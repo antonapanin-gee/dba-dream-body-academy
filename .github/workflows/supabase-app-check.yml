@@ -154,10 +154,12 @@ jobs:
                     if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
                     elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
                     else "  [\($w)] \((.result // []) | length) row(s)",
-                         ((.result // [])[] | "    \(.timestamp | if type == "number" then (. / 1000000 | floor | todate) else . end)  \(.status_code // "")  \(.method // "")  \(.path // "")  \(.level // "")  \(.msg // "")")
+                         ((.result // [])[] | "    " + ([(.timestamp // empty | if type == "number" then (. / 1000000 | floor | todate) else tostring end)] + (del(.timestamp) | [.[] | tostring]) | join("  ")))
                     end'
             done
           }
+          logs "Sanity: total requests logged (edge_logs / function_edge_logs)" "
+            select (select count(*) from edge_logs) as edge_logs, (select count(*) from function_edge_logs) as function_edge_logs"
           logs "PostgREST/Auth calls made by the invitation functions" "
             select timestamp, request.method as method, request.path as path, response.status_code as status_code
               from edge_logs
