@@ -20,9 +20,12 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Purpose:** Sign-up/sign-in via Supabase Auth; every user has exactly one account role.
 - **Key entities:** `auth.users`, `public.profiles.account_role` (`trainer` / `client` / `club`), trigger `private.handle_new_user`.
 - **Dependencies:** none.
-- **Status:** Schema+API (`js/supabase/auth.js`); Prototype UI (test logins in `index.html`).
+- **Status:** Schema+API (`js/supabase/auth.js`, `js/supabase/auth-redirect.js`); Prototype UI (test logins in `index.html`); e-mail-link landing screen `#/auth/complete`.
+- **E-mail links (2026-12-15):** Supabase Auth invite / recovery / magic links land on `/#access_token=…&type=…` (or `/#error=…`). supabase-js consumes the fragment; the app keeps the link type and opens `#/auth/complete`:
+  «Завершите регистрацию» (invite: name + password, role fixed by the invitation, inviting trainer shown), «Новый пароль» (recovery), «Принять приглашение» (magic link with pending invitations), or an expired-link explanation. `account.html` has «Забыли пароль?». Completion is recorded in `user_metadata.registration_completed_at`; an invited account without it is sent back to the form.
 - **Acceptance criteria:**
   - Sign-up with `options.data.account_role` creates a `profiles` row automatically; an invalid/missing role falls back to `client`.
+  - An invite, recovery or magic link never shows «Страница не найдена»; an invited user sets a password and name before using the app; an expired or reused link explains what to do next.
   - Anonymous (`anon`) role has no access to any table or RPC.
   - No service-role/secret key can be loaded by client code (`js/supabase/config.js` rejects it).
   - Account role cannot be changed after onboarding is completed.
@@ -61,6 +64,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - Only **active** links grant access to client data (intake, plans, diary, workout logs, chat start).
   - Ending a link immediately revokes the trainer's access.
   - At most one open (pending/active) link per trainer–client pair.
+- When the invite link's `?invite=<token>` does not survive the Supabase e-mail redirect, `accept-invite` (`list-pending` / `accept-pending`) accepts the pending invitations addressed to the client's **verified** e-mail instead; acceptance still goes through `accept_client_invitation`.
 - Trainers see active clients and pending invitations from Supabase; pending invitations can be resent once per 24 hours or have their original link copied without sending another email.
 - In the prototype, the trainer's list is the `#/trainees` page and each active client opens a deep-linkable `#/trainees/<client-id>` page; navigation is provided by DBA-M15.
 - **[ASSUMPTION]** When a club admin pairs a trainer with a client, the client confirms (the trainer is assumed to agree as club staff).
@@ -162,7 +166,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M15 — App shell & navigation
 - **Purpose:** Shared application shell, page routing, deep links, and navigation between feature-owned pages.
-- **Key entities:** Hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/trainees/<client-id>`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue`, `#/account`, `#/client`, `#/club`); right-side navigation drawer; shared CSS spacing tokens.
+- **Key entities:** Hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/trainees/<client-id>`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue`, `#/account`, `#/client`, `#/club`, `#/auth/complete`); Supabase Auth fragments (`#access_token=…`, `#error=…`) are recognised and never treated as page paths; right-side navigation drawer; shared CSS spacing tokens.
 - **Dependencies:** M01–M05 (routes connect their screens; feature data and behavior remain owned by those modules).
 - **Status:** Prototype UI (`index.html`); static-hosting-compatible hash router.
 - **Acceptance criteria:**

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acceptClientInvite, getClientInviteLink, listMyClientInvitations, listMyClients, sendClientInvite,
+  acceptClientInvite, acceptPendingInvitations, getClientInviteLink, listMyClientInvitations, listMyClients,
+  listPendingInvitations, sendClientInvite,
 } from '../js/supabase/accounts.js';
 import { createFakeSupabase } from './fake-supabase.js';
 
@@ -81,4 +82,14 @@ test('Edge Function errors are surfaced to the UI', async () => {
     acceptClientInvite(client, { token: 'a'.repeat(64) }),
     /This invitation has expired/,
   );
+});
+
+test('listPendingInvitations / acceptPendingInvitations call accept-invite without a token', async () => {
+  const listed = fakeClient({ data: { eligible: true, invitations: [], expired: 0 }, error: null });
+  assert.deepEqual(await listPendingInvitations(listed), { eligible: true, invitations: [], expired: 0 });
+  assert.deepEqual(listed.calls, [{ name: 'accept-invite', options: { body: { action: 'list-pending' } } }]);
+
+  const accepted = fakeClient({ data: { status: 'accepted', accepted: [{ trainer_name: 'Данил' }], expired: 0, failed: 0 }, error: null });
+  assert.equal((await acceptPendingInvitations(accepted)).status, 'accepted');
+  assert.deepEqual(accepted.calls, [{ name: 'accept-invite', options: { body: { action: 'accept-pending' } } }]);
 });
