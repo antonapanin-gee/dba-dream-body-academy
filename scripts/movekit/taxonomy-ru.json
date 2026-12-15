@@ -5,6 +5,12 @@
     "Lower Back": "поясница", "Neck": "шея", "Quadriceps": "квадрицепсы", "Shoulders": "плечи",
     "Tibialis": "передняя большеберцовая", "Trapezius": "трапеции", "Triceps": "трицепс"
   },
+  "muscleCodes": {
+    "Adductors": "adductors", "Back": "back", "Biceps": "biceps", "Calves": "calves", "Chest": "chest",
+    "Core": "abs", "Forearms": "forearms", "Glutes": "glutes", "Hamstrings": "hamstrings",
+    "Lower Back": "lower_back", "Neck": "neck", "Quadriceps": "quads", "Shoulders": "shoulders",
+    "Tibialis": "calves", "Trapezius": "traps", "Triceps": "triceps"
+  },
   "equipment": {
     "Backpack": "рюкзак", "Band": "резинка", "Barbell": "штанга", "Battle Ropes": "канаты", "Bench": "скамья",
     "Bicycle": "велосипед", "Bodyweight": "собственный вес", "Box": "ящик", "Cable Machine": "блок",
