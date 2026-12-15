@@ -138,29 +138,34 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
             | jq -r '.[] | "\(.kind): \(.value)"'
-      - name: Request logs, last 48 h (timestamps, status codes and paths only)
+      - name: Logs, last 48 h (timestamps, status codes, paths; emails masked)
         run: |
-          logs() { # $1 = label, $2 = SQL; queried in 12 h windows
+          # The logs endpoint is strictly rate limited: few calls, spaced out, retried on throttling.
+          logs() { # $1 = label, $2 = SQL; two 24 h windows
             echo "== $1"
             now=$(date -u +%s)
-            for back in 48 36 24 12; do
+            for back in 48 24; do
               start=$(date -u -d "@$((now - back * 3600))" +%Y-%m-%dT%H:%M:%SZ)
-              end=$(date -u -d "@$((now - (back - 12) * 3600))" +%Y-%m-%dT%H:%M:%SZ)
-              curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-                   --data-urlencode "sql=$2" --data-urlencode "iso_timestamp_start=$start" \
-                   --data-urlencode "iso_timestamp_end=$end" \
-                   "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
-                | jq -r --arg w "$start .. $end" '
-                    if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
-                    elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
-                    elif (.result | type) != "array" then "  [\($w)] no result array; keys: \(keys | join(",")); body: \(tostring | .[0:200])"
-                    else "  [\($w)] \((.result // []) | length) row(s)",
-                         ((.result // [])[] | "    " + ([(.timestamp // empty | if type == "number" then (. / 1000000 | floor | todate) else tostring end)] + (del(.timestamp) | [.[] | tostring]) | join("  ")))
-                    end'
+              end=$(date -u -d "@$((now - (back - 24) * 3600))" +%Y-%m-%dT%H:%M:%SZ)
+              for attempt in 1 2 3 4 5 6; do
+                body="$(curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                     --data-urlencode "sql=$2" --data-urlencode "iso_timestamp_start=$start" \
+                     --data-urlencode "iso_timestamp_end=$end" \
+                     "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all")"
+                grep -q 'Too Many Requests' <<<"$body" || break
+                sleep $((attempt * 15))
+              done
+              jq -r --arg w "$start .. $end" '
+                  if (type != "object") then "  [\($w)] unexpected response: \(tostring | .[0:200])"
+                  elif .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
+                  elif (.result | type) != "array" then "  [\($w)] no result: \(tostring | .[0:200])"
+                  else "  [\($w)] \(.result | length) row(s)",
+                       (.result[] | "    " + ([(.timestamp // empty | if type == "number" then (. / 1000000 | floor | todate) else tostring end)] + (del(.timestamp) | [.[] | tostring]) | join("  ")))
+                  end' <<<"$body" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g'
+              sleep 5
             done
           }
-          logs "Sanity: total requests logged (edge_logs / function_edge_logs)" "
-            select (select count(*) from edge_logs) as edge_logs, (select count(*) from function_edge_logs) as function_edge_logs"
+          logs "Sanity: requests logged by the API gateway" "select count(*) as edge_logs from edge_logs"
           logs "PostgREST/Auth calls made by the invitation functions" "
             select timestamp, request.method as method, request.path as path, response.status_code as status_code
               from edge_logs
@@ -171,6 +176,8 @@ jobs:
                 or request.path like '/auth/v1/invite%'
                 or request.path like '/auth/v1/otp%'
                 or request.path like '/auth/v1/admin/users%'
+                or ((request.path like '/rest/v1/profiles%' or request.path like '/auth/v1/user%')
+                    and response.status_code >= 400)
              order by timestamp desc limit 100"
           logs "Edge Function invocations" "
             select timestamp, request.method as method, request.pathname as path, response.status_code as status_code
@@ -180,36 +187,11 @@ jobs:
               cross join unnest(m.response) as response
              where request.pathname like '%send-invite%' or request.pathname like '%accept-invite%'
              order by timestamp desc limit 100"
-          logs "Failed reads of profiles / auth user (H2: unusable server keys)" "
-            select timestamp, request.method as method, request.path as path, response.status_code as status_code
-              from edge_logs
-              cross join unnest(metadata) as m
-              cross join unnest(m.request) as request
-              cross join unnest(m.response) as response
-             where (request.path like '/rest/v1/profiles%' or request.path like '/auth/v1/user%')
-               and response.status_code in (401, 403)
+          logs "Edge Function runtime lines at warning/error level" "
+            select timestamp, metadata.level as level, metadata.function_id as function_id, substr(event_message, 1, 240) as msg
+              from function_logs cross join unnest(metadata) as metadata
+             where metadata.level in ('error', 'warning')
              order by timestamp desc limit 50"
-      - name: Edge Function runtime log lines at warning/error level, last 48 h (emails masked)
-        run: |
-          now=$(date -u +%s)
-          sql="select timestamp, metadata.level as level, metadata.function_id as path, substr(event_message, 1, 240) as msg
-                 from function_logs cross join unnest(metadata) as metadata
-                where metadata.level in ('error', 'warning')
-                order by timestamp desc limit 50"
-          for back in 48 36 24 12; do
-            start=$(date -u -d "@$((now - back * 3600))" +%Y-%m-%dT%H:%M:%SZ)
-            end=$(date -u -d "@$((now - (back - 12) * 3600))" +%Y-%m-%dT%H:%M:%SZ)
-            curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-                 --data-urlencode "sql=$sql" --data-urlencode "iso_timestamp_start=$start" \
-                 --data-urlencode "iso_timestamp_end=$end" \
-                 "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
-              | jq -r --arg w "$start .. $end" '
-                  if .error then "  [\($w)] query error: \(.error | tostring | .[0:300])"
-                  else "  [\($w)] \((.result // []) | length) row(s)",
-                       ((.result // [])[] | "    \(.timestamp | if type == "number" then (. / 1000000 | floor | todate) else . end)  \(.level)  \(.path)  \(.msg)")
-                  end' \
-              | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g'
-          done
       - name: API key types, legacy keys, JWT signing keys, function secret NAMES
         run: |
           api() { curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/$1"; }
