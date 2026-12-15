@@ -141,13 +141,13 @@ jobs:
                from pg_class c join pg_namespace n on n.oid = c.relnamespace
               where n.nspname = 'public' and c.relkind = 'r'
              union all
-             select 'default privileges in public', pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype || ': ' || d.defaclacl::text
+             select 'default privileges in public', pg_get_userbyid(d.defaclrole)::text || ' ' || d.defaclobjtype::text || ': ' || d.defaclacl::text
                from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
               where n.nspname = 'public'
              order by 1, 2"
-          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
-            | jq -r '.[] | "\(.kind): \(.value)"'
+          body="$(curl -sS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query")"
+          jq -r 'if type == "array" then .[] | "\(.kind): \(.value)" else "query failed: \(tostring | .[0:400])" end' <<<"$body"
       - name: Logs, last 48 h (timestamps, status codes, paths; emails masked)
         run: |
           # The logs endpoint is strictly rate limited: few calls, spaced out, retried on throttling.
@@ -176,9 +176,8 @@ jobs:
             done
           }
           # ClickHouse SQL over the unified `logs` table (source + flat log_attributes map).
-          logs "Sources and attribute keys (row counts per source)" "
-            select source, count() as n, any(arrayStringConcat(mapKeys(log_attributes), ',')) as attribute_keys
-              from logs group by source order by source"
+          logs "Rows per log source" "
+            select source, count() as n from logs group by source order by source"
           logs "Edge Function invocations (send-invite / accept-invite)" "
             select toString(timestamp) as ts, event_message
               from logs
