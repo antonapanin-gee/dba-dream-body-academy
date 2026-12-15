@@ -23,7 +23,11 @@ select tests.ok((select count(*) from public.exercises where source = 'movekit')
 select tests.ok((select count(*) from public.exercises where owner_id is null) = 697, 're-run adds no duplicates');
 select tests.ok((select muscle_group from public.exercises where owner_id is null and name = 'Приседания со штангой') = 'ноги (изменено)', 're-run does not touch seeded rows');
 select tests.ok((select count(*) from public.exercises where owner_id = '00000000-0000-0000-0000-000000000002' and name = 'Приземление с двух ног на одну' and source is null) = 1, 're-run does not touch user rows');
-update public.exercises set muscle_group = 'ноги' where owner_id is null and name = 'Приседания со штангой';
+-- Unknown text clears the muscle-group codes (DBA-M05 trigger); restore them.
+select tests.ok((select muscle_groups = '{}' from public.exercises where owner_id is null and name = 'Приседания со штангой'), 'unmappable text leaves the row without a muscle group');
+update public.exercises set muscle_groups = '{quads,glutes}' where owner_id is null and name = 'Приседания со штангой';
+select tests.ok((select muscle_group = 'Квадрицепс, Ягодицы' from public.exercises where owner_id is null and name = 'Приседания со штангой'), 'restored codes rewrite the display text');
+select tests.ok((select count(*) from public.exercises where source = 'movekit' and cardinality(muscle_groups) = 0) = 0, 're-run keeps a muscle group on every MoveKit row');
 
 -- Users cannot claim or block a catalogue key, and see the whole catalogue.
 select tests.login('00000000-0000-0000-0000-000000000002');

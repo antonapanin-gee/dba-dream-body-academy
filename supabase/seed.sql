@@ -2,25 +2,27 @@
 -- locally; on the hosted project run it once manually if you want the
 -- global catalogues (see README).
 
-insert into public.exercises (owner_id, name, muscle_group, equipment) values
-  (null, 'Приседания со штангой',        'ноги',          'штанга'),
-  (null, 'Жим ногами',                   'ноги',          'тренажёр'),
-  (null, 'Сгибание ног лёжа',            'ноги',          'тренажёр'),
-  (null, 'Румынская тяга',               'ноги',          'штанга'),
-  (null, 'Выпады с гантелями',           'ноги',          'гантели'),
-  (null, 'Жим лёжа',                     'грудь',         'штанга'),
-  (null, 'Жим гантелей на наклонной',    'грудь',         'гантели'),
-  (null, 'Отжимания',                    'грудь',         'собственный вес'),
-  (null, 'Тяга верхнего блока',          'спина',         'блок'),
-  (null, 'Тяга штанги в наклоне',        'спина',         'штанга'),
-  (null, 'Тяга гантели в наклоне',       'спина',         'гантели'),
-  (null, 'Гиперэкстензия',               'спина',         'тренажёр'),
-  (null, 'Жим гантелей сидя',            'плечи',         'гантели'),
-  (null, 'Махи гантелями в стороны',     'плечи',         'гантели'),
-  (null, 'Подъём штанги на бицепс',      'руки',          'штанга'),
-  (null, 'Разгибание рук на блоке',      'руки',          'блок'),
-  (null, 'Планка',                       'кор',           'собственный вес'),
-  (null, 'Скручивания',                  'кор',           'собственный вес')
+-- Muscle groups are codes from public.muscle_groups (DBA-M05); the display text
+-- exercises.muscle_group is filled in from them by a trigger.
+insert into public.exercises (owner_id, name, muscle_groups, equipment) values
+  (null, 'Приседания со штангой',     '{quads,glutes}',     'штанга'),
+  (null, 'Жим ногами',                '{quads,glutes}',     'тренажёр'),
+  (null, 'Сгибание ног лёжа',         '{hamstrings}',       'тренажёр'),
+  (null, 'Румынская тяга',            '{hamstrings,glutes}','штанга'),
+  (null, 'Выпады с гантелями',        '{quads,glutes}',     'гантели'),
+  (null, 'Жим лёжа',                  '{chest}',            'штанга'),
+  (null, 'Жим гантелей на наклонной', '{chest}',            'гантели'),
+  (null, 'Отжимания',                 '{chest}',            'собственный вес'),
+  (null, 'Тяга верхнего блока',       '{back}',             'блок'),
+  (null, 'Тяга штанги в наклоне',     '{back}',             'штанга'),
+  (null, 'Тяга гантели в наклоне',    '{back}',             'гантели'),
+  (null, 'Гиперэкстензия',            '{lower_back,glutes}','тренажёр'),
+  (null, 'Жим гантелей сидя',         '{shoulders}',        'гантели'),
+  (null, 'Махи гантелями в стороны',  '{shoulders}',        'гантели'),
+  (null, 'Подъём штанги на бицепс',   '{biceps}',           'штанга'),
+  (null, 'Разгибание рук на блоке',   '{triceps}',          'блок'),
+  (null, 'Планка',                    '{abs}',              'собственный вес'),
+  (null, 'Скручивания',               '{abs}',              'собственный вес')
 on conflict do nothing;
 
 insert into public.foods (owner_id, name, calories_per_100g, protein_per_100g, fat_per_100g, carbs_per_100g) values

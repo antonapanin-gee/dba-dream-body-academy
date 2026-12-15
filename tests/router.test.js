@@ -67,3 +67,12 @@ test('the inline fragment parser agrees with parseAuthRedirect()', () => {
     if (!search) assert.equal(isAuthFragment(hash), parseAuthRedirect(hash) !== null, `isAuthFragment ${hash}`);
   }
 });
+
+test('DBA-M05: #/catalogue?muscle=<code> opens the catalogue filtered by a muscle group', () => {
+  assert.deepEqual(router(`${BASE}#/catalogue?muscle=neck`).routeFromHash(), { type: 'catalogue', key: 'catalogue', muscle: 'neck' });
+  assert.deepEqual(router(`${BASE}#/catalogue?muscle=_none`).routeFromHash(), { type: 'catalogue', key: 'catalogue', muscle: '_none' });
+  assert.deepEqual(router(`${BASE}#/catalogue?x=1`).routeFromHash(), { type: 'catalogue', key: 'catalogue', muscle: '' });
+  assert.deepEqual(router(`${BASE}#/catalogue`).routeFromHash(), { type: 'catalogue', key: 'catalogue' });
+  assert.equal(router(`${BASE}#/favorites?muscle=neck`).routeFromHash().type, 'not-found', 'only the catalogue takes a filter');
+  assert.equal(router(`${BASE}#/catalogue/neck`).routeFromHash().type, 'not-found');
+});

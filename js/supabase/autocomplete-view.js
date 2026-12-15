@@ -2,6 +2,7 @@
 // Pure HTML for the exercise-name autocomplete dropdown (no I/O). All values
 // from the database are HTML-escaped.
 import { esc, targetText } from './catalogue-cards.js';
+import { groupLabels } from './muscle-groups.js';
 
 export const AC_LIMIT = 8;
 export const AC_MIN_CHARS = 2;
@@ -26,15 +27,15 @@ export function highlight(text, query) {
 }
 
 /**
- * One option row: name, original name + muscles + equipment, and a «+» badge
+ * One option row: name, original name + muscle groups + equipment, and a «+» badge
  * (a check mark if the exercise is already in the workout).
- * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, equipment?: string | null,
+ * @param {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, muscle_groups?: string[] | null, equipment?: string | null,
  *           owner_id?: string | null, default_sets?: number | null, default_reps?: number | null }} ex
  * @param {number} index @param {string} listId @param {string} query @param {number} inWorkout  block number or 0
  */
 export function suggestionRow(ex, index, listId, query, inWorkout) {
   const own = !!ex.owner_id;
-  const meta = [ex.name_en && ex.name_en !== ex.name ? ex.name_en : '', ex.muscle_group, ex.equipment,
+  const meta = [ex.name_en && ex.name_en !== ex.name ? ex.name_en : '', groupLabels(ex).join(', '), ex.equipment,
     own ? targetText(ex.default_sets, ex.default_reps) : ''].filter(Boolean);
   const label = inWorkout ? `Уже в тренировке (упражнение ${inWorkout})` : 'Добавить в тренировку';
   return `<li role="option" id="${listId}-opt-${index}" class="dba-ac-opt${inWorkout ? ' is-added' : ''}" aria-selected="false"`

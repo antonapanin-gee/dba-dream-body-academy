@@ -69,6 +69,9 @@ if (app) new MutationObserver(onAppRender).observe(app, { childList: true });
 onAppRender();
 
 window.addEventListener('dba:favourites-changed', () => { if (host()) load(); else present = false; });
+// «Найти в каталоге» opens the catalogue in a new tab (the workout being built
+// stays here): refresh the favourites when the trainer comes back.
+window.addEventListener('focus', () => { if (host() && st.state === 'ready') load(); });
 loadDba().then((dba) => dba.auth.onAuthChange(() => setTimeout(() => { if (host()) load(); else present = false; }, 0))).catch(() => {});
 
 document.addEventListener('click', (e) => {

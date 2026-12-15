@@ -2,9 +2,10 @@
 // cards. Uses the same client/config as account.html, so the session is shared
 // (supabase-js keeps it in localStorage under a project-specific key).
 // Runs independently of the localStorage prototype in index.html.
-import { exerciseCard, foodCard, favStarButton, esc } from './supabase/catalogue-cards.js';
+import { exerciseCard, foodCard, favStarButton, groupEditorHtml, esc } from './supabase/catalogue-cards.js';
 import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
-import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts } from './supabase/favourites-view.js';
+import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
+import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder } from './supabase/muscle-groups.js';
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +57,7 @@ async function render() {
   const profile = await dba.auth.getMyProfile().catch(() => null);
   if (seq !== renderSeq) return;
   isTrainer = profile?.account_role === 'trainer';
+  myId = session.user.id;
   const name = profile?.full_name || session.user.email;
   // DBA-M01: what the user still has to fill in after an e-mail link (index.html #/auth/complete).
   const flow = win().dbaAuthFlow?.();
@@ -73,14 +75,18 @@ async function render() {
   section.dataset.state = 'loading';
   $('dba-catalogue-body').innerHTML = '<p class="mut">Загрузка каталогов…</p>';
   try {
-    const [total, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods(), loadFavourites()]);
+    const [total, foods, groups] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods(),
+      dba.workouts.hasMuscleGroups().catch(() => false), loadFavourites()]);
+    groupsReady = groups;
+    catalogueMuscle = validMuscle(requestedMuscle);
     if (seq !== renderSeq) return;
     $('dba-catalogue-body').innerHTML = `
       <h2>Упражнения <span class="tag" id="dba-exercise-count">${total}</span></h2>
       <div id="dba-tools" class="dba-tools"></div>
       <div id="dba-fav" class="card dba-draft dba-fav-panel" hidden></div>
       <div id="dba-own" class="card dba-own" hidden></div>
-      <div class="row"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off"></div>
+      <div class="row dba-ex-filters"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off">
+        ${groupsReady ? `<select id="dba-exercise-muscle" aria-label="Группа мышц">${catalogueMuscleOptions()}</select>` : ''}</div>
       <p class="mut" id="dba-exercise-shown"></p>
       <div class="dba-cards" id="dba-exercise-cards"></div>
       <button type="button" id="dba-exercise-more" hidden>Показать ещё</button>
@@ -94,6 +100,10 @@ async function render() {
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     let timer;
     search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadExercises(search.value, true, seq), 300); });
+    $('dba-exercise-muscle')?.addEventListener('change', (e) => {
+      catalogueMuscle = requestedMuscle = /** @type {HTMLSelectElement} */ (e.target).value;
+      loadExercises(search.value, true, seq);
+    });
     $('dba-exercise-more').addEventListener('click', () => loadExercises(search.value, false, seq));
     await loadExercises('', true, seq);
     if (seq !== renderSeq) return;
@@ -105,9 +115,23 @@ async function render() {
 }
 
 // Exercise cards are paged (the catalogue has ~700 rows): search runs on the
-// server over the Russian and original names; "Показать ещё" loads the next page.
+// server over the Russian and original names, the muscle-group select filters
+// by group (DBA-M05); "Показать ещё" loads the next page.
 const PAGE = 24;
 let exState = { query: '', loaded: 0, total: 0, seq: 0 };
+let myId = '';
+/** The muscle-group migration is on the server (see workouts.hasMuscleGroups). */
+let groupsReady = false;
+/** Catalogue muscle-group filter: a group code, NO_GROUP or '' (all); also set by #/catalogue?muscle=<code>. */
+let catalogueMuscle = '';
+/** Filter asked for by the URL / a link, applied once the catalogue knows the server has muscle groups. */
+let requestedMuscle = '';
+const validMuscle = (/** @type {string} */ m) => (groupsReady && (m === NO_GROUP || isMuscleCode(m)) ? m : '');
+const catalogueMuscleOptions = () => muscleOptionsHtml({ muscle: catalogueMuscle, emptyLabel: 'Все группы мышц', noGroup: isTrainer });
+const canEditGroups = (/** @type {any} */ ex) => groupsReady && isTrainer && !!ex.owner_id && ex.owner_id === myId;
+const cardHtml = (/** @type {any} */ ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id), editGroups: canEditGroups(ex) });
+/** Rows on screen by id (for the muscle-group editor on own cards). */
+const shownExercises = new Map();
 async function loadExercises(query, reset, seq) {
   const cards = $('dba-exercise-cards');
   if (!cards) return;
@@ -116,18 +140,30 @@ async function loadExercises(query, reset, seq) {
   if (reset) exState = { query: q, loaded: 0, total: 0, seq: mySeq };
   const list = $('dba-exercise-cards');
   list.dataset.state = 'loading';
-  const [rows, total] = await Promise.all([
-    dba.workouts.listExercises(q, { limit: PAGE, offset: exState.loaded }),
-    reset ? dba.workouts.countExercises(q) : Promise.resolve(exState.total),
-  ]);
+  const muscle = catalogueMuscle;
+  let rows, total;
+  try {
+    [rows, total] = await Promise.all([
+      dba.workouts.listExercises(q, { limit: PAGE, offset: exState.loaded, muscle }),
+      reset ? dba.workouts.countExercises(q, { muscle }) : Promise.resolve(exState.total),
+    ]);
+  } catch (err) {
+    if (mySeq !== exState.seq) return;
+    list.dataset.state = 'error';
+    $('dba-exercise-shown').textContent = 'Не удалось загрузить упражнения: ' + friendlyError(err);
+    return;
+  }
   if (mySeq !== exState.seq || seq !== renderSeq) return;
-  if (reset) list.innerHTML = '';
-  list.insertAdjacentHTML('beforeend', rows.map((ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id) })).join(''));
+  if (reset) { list.innerHTML = ''; shownExercises.clear(); }
+  for (const ex of rows) shownExercises.set(ex.id, ex);
+  list.insertAdjacentHTML('beforeend', rows.map(cardHtml).join(''));
   exState.loaded += rows.length;
   exState.total = total;
-  $('dba-exercise-shown').textContent = q
-    ? `Найдено: ${total}. Показано ${exState.loaded}.`
+  const where = muscle === NO_GROUP ? ' без группы мышц' : muscle ? ` в группе «${muscleLabel(muscle)}»` : '';
+  $('dba-exercise-shown').textContent = q || muscle
+    ? `Найдено${where}: ${total}. Показано ${exState.loaded}.`
     : `Показано ${exState.loaded} из ${total}.`;
+  if (!total && muscle === NO_GROUP) $('dba-exercise-shown').textContent = 'Все ваши упражнения разнесены по группам мышц.';
   $('dba-exercise-more').hidden = exState.loaded >= total;
   list.dataset.state = 'ready';
 }
@@ -159,7 +195,7 @@ async function loadFavourites() {
 }
 
 const freshUi = () => ({ favOpen: false, ownOpen: false, building: false, buildTitle: '', busy: false, saved: null, lastBuiltId: null,
-  query: '', muscle: '', picked: /** @type {string[]} */ ([]) });
+  query: '', muscle: '', picked: /** @type {string[]} */ ([]), ownGroups: /** @type {string[]} */ ([]) });
 // UI state of the trainer tools (two buttons + their panels).
 let ui = freshUi();
 let favoritesRoute = false;
@@ -185,8 +221,8 @@ function renderTools() {
       title: ui.buildTitle, busy: ui.busy, saved: ui.saved, lastBuiltId: ui.lastBuiltId });
   }
   own.hidden = !ui.ownOpen;
-  if (!ui.ownOpen) own.innerHTML = '';
-  else if (!$('dba-own-form')) own.innerHTML = ownFormHtml();
+  if (!ui.ownOpen) { own.innerHTML = ''; ui.ownGroups = []; }
+  else if (!$('dba-own-form')) own.innerHTML = ownFormHtml({ groups: ui.ownGroups, chips: groupsReady });
 }
 
 /** Only the list (keeps focus in the search box while typing). */
@@ -240,7 +276,7 @@ async function onOwnSave(e) {
   const data = Object.fromEntries(new FormData(form));
   let values;
   try {
-    values = dba.workouts.validateOwnExercise(data);
+    values = dba.workouts.validateOwnExercise({ ...data, groups: ui.ownGroups });
   } catch (err) {
     msg.textContent = err.message;
     form.querySelector(/Повтор/.test(err.message) ? '#dba-own-reps' : /Подход/.test(err.message) ? '#dba-own-sets' : /Замет/.test(err.message) ? '#dba-own-notes' : '#dba-own-name')?.focus();
@@ -263,6 +299,7 @@ async function onOwnSave(e) {
     notify(`Упражнение «${ex.name}» сохранено в ваш каталог`);
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     search.value = ex.name;
+    setCatalogueMuscle('');
     await loadExercises(ex.name, true, renderSeq);
     const count = $('dba-exercise-count');
     if (count) count.textContent = String(Number(count.textContent || 0) + 1);
@@ -273,6 +310,79 @@ async function onOwnSave(e) {
       ? `Упражнение «${values.name}» уже есть в вашем каталоге.`
       : 'Не удалось сохранить: ' + friendlyError(err);
   }
+}
+
+// --- Muscle groups of own exercises (DBA-M05) ---------------------------------
+/** Chip ticked / unticked: keep the picking order (first = main group) and the limit. @param {HTMLInputElement} input */
+function onGroupChip(input) {
+  const box = /** @type {HTMLElement} */ (input.closest('[data-group-chips]'));
+  const form = input.closest('form');
+  const isOwnForm = form?.id === 'dba-own-form';
+  const current = isOwnForm ? ui.ownGroups : (box.dataset.order || '').split(',').filter(Boolean);
+  const order = nextGroupOrder(current, input.value, input.checked);
+  if (input.checked && !order.includes(input.value)) input.checked = false;
+  if (isOwnForm) ui.ownGroups = order; else box.dataset.order = order.join(',');
+  const full = order.length >= MAX_OWN_GROUPS;
+  box.querySelectorAll('input[type="checkbox"]').forEach((el) => {
+    const cb = /** @type {HTMLInputElement} */ (el);
+    const at = order.indexOf(cb.value);
+    cb.checked = at >= 0;
+    cb.disabled = at < 0 && full;
+    cb.closest('label')?.classList.toggle('on', at >= 0);
+    cb.closest('label')?.classList.toggle('main', at === 0);
+  });
+}
+
+/** «Указать группу мышц» on an own card: show the chips in the card. @param {string} id */
+function openGroupEditor(id) {
+  const card = document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"]`);
+  const ex = shownExercises.get(id);
+  if (!card || !ex) return;
+  card.querySelector('.dba-group-edit')?.remove();
+  const picked = groupsOf(ex);
+  card.querySelector('[data-own-groups]')?.insertAdjacentHTML('afterend', groupEditorHtml(ex, picked));
+  const box = /** @type {HTMLElement | null} */ (card.querySelector('[data-group-chips]'));
+  if (box) box.dataset.order = picked.join(',');
+  /** @type {HTMLElement | null} */ (card.querySelector('[data-own-groups]'))?.setAttribute('hidden', '');
+  /** @type {HTMLElement | null} */ (card.querySelector('.dba-group-edit input:not([disabled])'))?.focus();
+}
+
+/** Re-draws one card from a fresh row. @param {any} ex */
+function replaceCard(ex) {
+  shownExercises.set(ex.id, ex);
+  const card = document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(ex.id)}"]`);
+  if (card) card.outerHTML = cardHtml(ex);
+}
+
+/** @param {HTMLFormElement} form */
+async function onGroupSave(form) {
+  const id = form.dataset.groupEdit || '';
+  const box = /** @type {HTMLElement} */ (form.querySelector('[data-group-chips]'));
+  const codes = (box.dataset.order || '').split(',').filter(isMuscleCode);
+  const msg = form.querySelector('.dba-own-msg');
+  const btn = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
+  btn.disabled = true;
+  try {
+    const ex = await dba.workouts.setOwnExerciseGroups(id, codes);
+    replaceCard(ex);
+    document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"] [data-own-groups]`)?.focus();
+    if (favIds.has(id)) { await loadFavourites(); renderTools(); favouritesChanged(); }
+    notify(codes.length ? `Группы мышц сохранены: ${codes.map(muscleLabel).join(', ')}` : `Упражнение «${ex.name}» теперь без группы мышц`);
+  } catch (err) {
+    btn.disabled = false;
+    if (msg) msg.textContent = 'Не удалось сохранить: ' + friendlyError(err);
+  }
+}
+
+/** Sets the catalogue filter (select + list), e.g. from #/catalogue?muscle=<code>. @param {string} muscle */
+function setCatalogueMuscle(muscle) {
+  requestedMuscle = muscle;
+  const value = validMuscle(muscle);
+  if (value === catalogueMuscle) return false;
+  catalogueMuscle = value;
+  const select = /** @type {HTMLSelectElement | null} */ ($('dba-exercise-muscle'));
+  if (select) select.innerHTML = catalogueMuscleOptions();
+  return true;
 }
 
 /** Card stars follow the favourites list. */
@@ -344,12 +454,22 @@ async function onCatalogueClick(e) {
   }
   if (target.closest('[data-build-cancel]')) { ui.building = false; renderFavBuild(); $('dba-build-btn')?.focus(); return; }
   if (target.closest('[data-fav-clear]')) { ui.picked = []; ui.building = false; renderFavResults(); renderFavBuild(); return; }
+  const groupBtn = /** @type {HTMLElement | null} */ (target.closest('[data-own-groups]'));
+  if (groupBtn) { openGroupEditor(groupBtn.dataset.ownGroups || ''); return; }
+  if (target.closest('[data-group-cancel]')) {
+    const id = /** @type {HTMLElement} */ (target.closest('[data-group-edit]')).dataset.groupEdit || '';
+    const ex = shownExercises.get(id);
+    if (ex) replaceCard(ex);
+    document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"] [data-own-groups]`)?.focus();
+    return;
+  }
   if (star) await toggleFavourite(star);
 }
 
 /** Tick boxes, quick search and the muscle filter inside the favourites panel. */
 function onCatalogueInput(e) {
   const t = /** @type {HTMLInputElement} */ (e.target);
+  if (t.matches?.('[data-group-chips] input')) { if (e.type === 'change') onGroupChip(t); return; }
   if (!t.closest?.('#dba-fav')) return;
   if (t.matches('[data-fav-search]')) { ui.query = t.value; renderFavResults(); return; }
   if (t.matches('[data-fav-muscle]')) { ui.muscle = t.value; renderFavResults(); return; }
@@ -365,14 +485,22 @@ function onCatalogueInput(e) {
 
 $('dba-catalogue-body').addEventListener('click', onCatalogueClick);
 $('dba-catalogue-body').addEventListener('input', onCatalogueInput);
-$('dba-catalogue-body').addEventListener('change', (e) => { if (/** @type {HTMLElement} */ (e.target).matches?.('[data-fav-muscle]')) onCatalogueInput(e); });
+$('dba-catalogue-body').addEventListener('change', (e) => {
+  if (/** @type {HTMLElement} */ (e.target).matches?.('[data-fav-muscle], [data-group-chips] input')) onCatalogueInput(e);
+});
 $('dba-catalogue-body').addEventListener('submit', (e) => {
-  const id = /** @type {HTMLElement} */ (e.target).id;
-  if (id === 'dba-build-form') onBuild(e);
-  else if (id === 'dba-own-form') onOwnSave(e);
+  const form = /** @type {HTMLFormElement} */ (e.target);
+  if (form.id === 'dba-build-form') onBuild(e);
+  else if (form.id === 'dba-own-form') onOwnSave(e);
+  else if (form.matches('[data-group-edit]')) { e.preventDefault(); onGroupSave(form); }
 });
 
 function syncNavigation(event) {
+  // #/catalogue?muscle=<code> (e.g. «Найти в каталоге» in the constructor) filters the catalogue.
+  if (event.detail?.type === 'catalogue' && event.detail.muscle !== undefined && setCatalogueMuscle(event.detail.muscle)) {
+    const search = /** @type {HTMLInputElement | null} */ ($('dba-exercise-search'));
+    if (search) loadExercises(search.value, true, renderSeq);
+  }
   const next = event.detail?.type === 'favorites';
   if (next === favoritesRoute) return;
   favoritesRoute = next;
@@ -382,6 +510,10 @@ function syncNavigation(event) {
   if (next) loadSaved().then(() => { if (favoritesRoute) renderTools(); });
 }
 window.addEventListener('dba:route', syncNavigation);
+{
+  const m = location.hash.match(/^#\/catalogue\?(.*)$/);
+  if (m) setCatalogueMuscle(new URLSearchParams(m[1]).get('muscle') || '');
+}
 syncNavigation({ detail: { type: location.hash === '#/favorites' ? 'favorites' : '' } });
 
 // «Выйти» in the app menu signs out of Supabase (one session for app + catalogues).
