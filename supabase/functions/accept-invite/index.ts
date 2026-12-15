@@ -1,6 +1,7 @@
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
 import { isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
 import { logFailure } from '../_shared/failure-log.js';
+import { hashInvitationToken } from '../_shared/invitation-token.js';
 import {
   acceptPendingInvitations,
   loadPendingInvitations,
@@ -24,11 +25,6 @@ function validPassword(value: unknown): value is string {
     && value.length >= 8
     && /[A-Za-z]/.test(value)
     && /\d/.test(value);
-}
-
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function accountForInvitation(service: ReturnType<typeof createServiceClient>, email: string, password: string, fullName: string) {
@@ -127,7 +123,7 @@ Deno.serve(async (request) => {
 
     stage = 'inspect';
     const service = createServiceClient();
-    const hash = await hashToken(token);
+    const hash = await hashInvitationToken(token);
     const { data: invitation, error: inspectError } = await service.rpc('inspect_client_invitation', {
       p_token_hash: hash,
     });
