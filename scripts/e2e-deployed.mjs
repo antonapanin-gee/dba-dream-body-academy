@@ -320,7 +320,9 @@ try {
   await signInFromHome();
   c = await countCards();
   check(`single sign-in returns home with catalogue cards ${PAGE} / 14 (no second login)`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
-  check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-toggle');
+  check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-close');
   await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#status[data-state="signed-in"], #status[data-state="signed-out"], #status[data-state="error"]', { timeout: 30000 });
   check('home sign-in also signs in account.html', (await page.getAttribute('#status', 'data-state')) === 'signed-in');
@@ -367,6 +369,7 @@ try {
   const favState = await page.getAttribute('[data-fav-picker]', 'data-state');
   check('constructor shows «Избранные упражнения» first', favState === (truth.fav ? 'ready' : 'unavailable'), favState);
   if (truth.fav && truth.own) {
+    await page.waitForFunction(() => document.querySelectorAll('[data-fav-picker] .dba-favpick-item').length >= 3, null, { timeout: 15000 }).catch(() => {});
     const favOrder = await page.locator('[data-fav-picker] .dba-favpick-item .dba-ac-name').allTextContents();
     check('constructor favourites sorted by use (most used first, 3 items)', favOrder.length === 3, favOrder.join(' | '));
   }
