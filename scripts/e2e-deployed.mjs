@@ -92,7 +92,10 @@ try {
     ex: await page.locator('#dba-exercise-cards .dba-card').count(),
     food: await page.locator('#dba-food-cards .dba-card').count(),
   });
-  await page.goto(home, { waitUntil: 'domcontentloaded' });
+  // Since the M15 hash router the catalogue lives on its own route and the
+  // section stays hidden on #/home — open it directly (same pattern as
+  // e2e-muscle-groups.mjs). All "home page" checks below run in this view.
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
   await homeReady();
   check('home page recognises the account.html session', (await page.getAttribute('#dba-catalogue', 'data-state')) === 'ready'
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
@@ -281,10 +284,11 @@ try {
   check('home: no prototype login / test credentials in the page (signed out)', await noPrototypeLogin());
   const loginTargets = [await page.getAttribute('#dba-auth-link', 'href'), await page.getAttribute('#dba-signin-link', 'href')];
   for (const sel of ['#nav button.pri:text-is("Войти")', '.hero button.pri:text-is("Войти в приложение")']) {
+    await page.goto(home, { waitUntil: 'domcontentloaded' });
     await page.click(sel);
     await page.waitForURL(/account\.html/, { timeout: 15000 });
     { const u = new URL(page.url()); loginTargets.push(u.pathname.split('/').pop() + u.search); }
-    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
   }
   check('header, hero and catalogue «Войти» all lead to the single Supabase sign-in', loginTargets.every((t) => t === 'account.html?next=./'), loginTargets.join(' | '));
@@ -294,7 +298,7 @@ try {
 
   // The single sign-in: home «Войти» -> account.html -> back to the home page.
   const signInFromHome = async () => {
-    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
     await page.click('#nav button.pri:text-is("Войти")');
     await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 30000 });
@@ -302,6 +306,7 @@ try {
     await page.fill('#signin-password', password);
     await page.click('#signin-btn');
     await page.waitForURL((u) => !u.pathname.endsWith('account.html'), { timeout: 30000 });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 30000 });
   };
   await signInFromHome();
@@ -412,6 +417,7 @@ try {
   // «Выйти» in the app menu signs out of the single Supabase session too.
   await page.click('#nav button:has-text("Выйти")');
   await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   check('app «Выйти» signs out of Supabase (catalogue locked again)', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
 
