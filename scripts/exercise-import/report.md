@@ -57,17 +57,17 @@ Corrections go into `free-exercise-db/names-ru.txt` (or `wger/names-ru.txt`); th
 |---:|---|---|---|---|
 | 1 | free-exercise-db:90_90_Hamstring | 90/90 Hamstring | Растяжка задней поверхности бедра 90/90 | hamstrings |
 | 2 | free-exercise-db:Alternate_Incline_Dumbbell_Curl | Alternate Incline Dumbbell Curl | Попеременные сгибания рук с гантелями на наклонной скамье | biceps |
-| 3 | free-exercise-db:Alternating_Deltoid_Raise | Alternating Deltoid Raise | Попеременные подъёмы гантелей на дельты | shoulders |
+| 3 | free-exercise-db:Alternating_Deltoid_Raise | Alternating Deltoid Raise | Попеременные подъёмы гантелей перед собой | shoulders |
 | 4 | free-exercise-db:Alternating_Kettlebell_Row | Alternating Kettlebell Row | Попеременная тяга гирь в наклоне | back |
 | 5 | free-exercise-db:Back_Flyes_-_With_Bands | Back Flyes - With Bands | Разведения рук назад с резинкой | shoulders |
 | 6 | free-exercise-db:Backward_Medicine_Ball_Throw | Backward Medicine Ball Throw | Бросок медбола назад через голову | shoulders |
 | 7 | free-exercise-db:Balance_Board | Balance Board | Балансировочная доска | calves |
-| 8 | free-exercise-db:Band_Good_Morning | Band Good Morning | Гуд морнинг с резинкой стоя на ней | hamstrings |
+| 8 | free-exercise-db:Band_Good_Morning | Band Good Morning | Наклоны вперёд с резинкой (гуд морнинг) | hamstrings |
 | 9 | free-exercise-db:Band_Hip_Adductions | Band Hip Adductions | Приведение бедра с резинкой | adductors |
 | 10 | free-exercise-db:Barbell_Deadlift | Barbell Deadlift | Становая тяга со штангой | lower_back |
 | 11 | free-exercise-db:Barbell_Step_Ups | Barbell Step Ups | Зашагивания на скамью со штангой | quads |
 | 12 | free-exercise-db:Behind_Head_Chest_Stretch | Behind Head Chest Stretch | Растяжка груди с руками за головой | chest |
-| 13 | free-exercise-db:Bench_Jump | Bench Jump | Прыжки через скамью | quads |
+| 13 | free-exercise-db:Bench_Jump | Bench Jump | Прыжки на скамью | quads |
 | 14 | free-exercise-db:Bench_Press_with_Chains | Bench Press with Chains | Жим лёжа с цепями | triceps |
 | 15 | free-exercise-db:Body_Tricep_Press | Body Tricep Press | Отжимания на трицепс от перекладины | triceps |
 | 16 | free-exercise-db:Bodyweight_Flyes | Bodyweight Flyes | Разведения в упоре на роликах | chest |
@@ -95,7 +95,7 @@ Corrections go into `free-exercise-db/names-ru.txt` (or `wger/names-ru.txt`); th
 | 38 | free-exercise-db:Front_Cone_Hops_or_hurdle_hops | Front Cone Hops (or hurdle hops) | Прыжки вперёд через конусы или барьеры | quads |
 | 39 | free-exercise-db:Hammer_Grip_Incline_DB_Bench_Press | Hammer Grip Incline DB Bench Press | Жим гантелей на наклонной скамье нейтральным хватом | chest |
 | 40 | free-exercise-db:Hamstring-SMR | Hamstring-SMR | Самомассаж задней поверхности бедра на ролике | hamstrings |
-| 41 | free-exercise-db:Hanging_Bar_Good_Morning | Hanging Bar Good Morning | Гуд морнинг со штангой на подвесах | hamstrings |
+| 41 | free-exercise-db:Hanging_Bar_Good_Morning | Hanging Bar Good Morning | Наклоны вперёд со штангой на цепях (гуд морнинг) | hamstrings |
 | 42 | free-exercise-db:Heavy_Bag_Thrust | Heavy Bag Thrust | Толчок тяжёлого мешка | chest |
 | 43 | free-exercise-db:Hip_Extension_with_Bands | Hip Extension with Bands | Разгибание бедра с резинкой | glutes |
 | 44 | free-exercise-db:Hip_Lift_with_Band | Hip Lift with Band | Ягодичный мост с резинкой | glutes |
@@ -103,7 +103,7 @@ Corrections go into `free-exercise-db/names-ru.txt` (or `wger/names-ru.txt`); th
 | 46 | free-exercise-db:Inchworm | Inchworm | Гусеница | hamstrings |
 | 47 | free-exercise-db:Incline_Barbell_Triceps_Extension | Incline Barbell Triceps Extension | Французский жим штанги на наклонной скамье | triceps |
 | 48 | free-exercise-db:Intermediate_Groin_Stretch | Intermediate Groin Stretch | Растяжка паха лёжа, средний уровень | hamstrings |
-| 49 | free-exercise-db:Janda_Sit-Up | Janda Sit-Up | Подъём корпуса по Янде | abs |
+| 49 | free-exercise-db:Janda_Sit-Up | Janda Sit-Up | Подъём корпуса по методу Янды | abs |
 | 50 | free-exercise-db:Jefferson_Squats | Jefferson Squats | Приседания Джефферсона | quads |
 | 51 | free-exercise-db:Kettlebell_Arnold_Press | Kettlebell Arnold Press | Жим Арнольда с гирями | shoulders |
 | 52 | free-exercise-db:Kettlebell_Pass_Between_The_Legs | Kettlebell Pass Between The Legs | Передача гири между ног | abs |
@@ -145,15 +145,15 @@ Corrections go into `free-exercise-db/names-ru.txt` (or `wger/names-ru.txt`); th
 | 88 | free-exercise-db:Seated_Dumbbell_Palms-Down_Wrist_Curl | Seated Dumbbell Palms-Down Wrist Curl | Разгибание запястий с гантелями сидя | forearms |
 | 89 | free-exercise-db:Seated_Hamstring_and_Calf_Stretch | Seated Hamstring and Calf Stretch | Растяжка задней поверхности бедра и икр сидя | hamstrings |
 | 90 | free-exercise-db:Seated_Head_Harness_Neck_Resistance | Seated Head Harness Neck Resistance | Разгибание шеи с упряжью сидя | neck |
-| 91 | free-exercise-db:Shoulder_Press_-_With_Bands | Shoulder Press - With Bands | Жим резинки вверх стоя | shoulders |
+| 91 | free-exercise-db:Shoulder_Press_-_With_Bands | Shoulder Press - With Bands | Жим вверх с резинкой стоя | shoulders |
 | 92 | free-exercise-db:Side_to_Side_Box_Shuffle | Side to Side Box Shuffle | Перескоки через ящик в стороны | quads |
 | 93 | free-exercise-db:Single_Leg_Push-off | Single Leg Push-off | Отталкивание одной ногой от ящика | quads |
 | 94 | free-exercise-db:Single-Leg_Hop_Progression | Single-Leg Hop Progression | Серийные прыжки на одной ноге вперёд | quads |
-| 95 | free-exercise-db:Skating | Skating | Бег на коньках | quads |
+| 95 | free-exercise-db:Skating | Skating | Прыжки в стороны «конькобежец» | quads |
 | 96 | free-exercise-db:Sled_Reverse_Flye | Sled Reverse Flye | Разведения назад с тягой салазок | shoulders |
 | 97 | free-exercise-db:Smith_Incline_Shoulder_Raise | Smith Incline Shoulder Raise | Протракция плеч в Смите на наклонной скамье | shoulders |
 | 98 | free-exercise-db:Smith_Machine_Behind_the_Back_Shrug | Smith Machine Behind the Back Shrug | Шраги в Смите за спиной | traps |
-| 99 | free-exercise-db:Smith_Machine_Reverse_Calf_Raises | Smith Machine Reverse Calf Raises | Подъём на носки «обратный» в Смите | calves |
+| 99 | free-exercise-db:Smith_Machine_Reverse_Calf_Raises | Smith Machine Reverse Calf Raises | Подъём носков в Смите | calves |
 | 100 | free-exercise-db:Snatch_Shrug | Snatch Shrug | Рывковые шраги | traps |
 | 101 | free-exercise-db:Spider_Curl | Spider Curl | Сгибания рук «паук» лёжа грудью на наклонной скамье | biceps |
 | 102 | free-exercise-db:Spinal_Stretch | Spinal Stretch | Растяжка позвоночника сидя со скручиванием | back |

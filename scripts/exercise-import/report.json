@@ -289,7 +289,7 @@
   {
    "ref": "free-exercise-db:Alternating_Deltoid_Raise",
    "name_en": "Alternating Deltoid Raise",
-   "name_ru": "Попеременные подъёмы гантелей на дельты",
+   "name_ru": "Попеременные подъёмы гантелей перед собой",
    "groups": [
     "shoulders"
    ]
@@ -329,7 +329,7 @@
   {
    "ref": "free-exercise-db:Band_Good_Morning",
    "name_en": "Band Good Morning",
-   "name_ru": "Гуд морнинг с резинкой стоя на ней",
+   "name_ru": "Наклоны вперёд с резинкой (гуд морнинг)",
    "groups": [
     "hamstrings"
    ]
@@ -369,7 +369,7 @@
   {
    "ref": "free-exercise-db:Bench_Jump",
    "name_en": "Bench Jump",
-   "name_ru": "Прыжки через скамью",
+   "name_ru": "Прыжки на скамью",
    "groups": [
     "quads"
    ]
@@ -593,7 +593,7 @@
   {
    "ref": "free-exercise-db:Hanging_Bar_Good_Morning",
    "name_en": "Hanging Bar Good Morning",
-   "name_ru": "Гуд морнинг со штангой на подвесах",
+   "name_ru": "Наклоны вперёд со штангой на цепях (гуд морнинг)",
    "groups": [
     "hamstrings"
    ]
@@ -657,7 +657,7 @@
   {
    "ref": "free-exercise-db:Janda_Sit-Up",
    "name_en": "Janda Sit-Up",
-   "name_ru": "Подъём корпуса по Янде",
+   "name_ru": "Подъём корпуса по методу Янды",
    "groups": [
     "abs"
    ]
@@ -993,7 +993,7 @@
   {
    "ref": "free-exercise-db:Shoulder_Press_-_With_Bands",
    "name_en": "Shoulder Press - With Bands",
-   "name_ru": "Жим резинки вверх стоя",
+   "name_ru": "Жим вверх с резинкой стоя",
    "groups": [
     "shoulders"
    ]
@@ -1025,7 +1025,7 @@
   {
    "ref": "free-exercise-db:Skating",
    "name_en": "Skating",
-   "name_ru": "Бег на коньках",
+   "name_ru": "Прыжки в стороны «конькобежец»",
    "groups": [
     "quads"
    ]
@@ -1057,7 +1057,7 @@
   {
    "ref": "free-exercise-db:Smith_Machine_Reverse_Calf_Raises",
    "name_en": "Smith Machine Reverse Calf Raises",
-   "name_ru": "Подъём на носки «обратный» в Смите",
+   "name_ru": "Подъём носков в Смите",
    "groups": [
     "calves"
    ]
