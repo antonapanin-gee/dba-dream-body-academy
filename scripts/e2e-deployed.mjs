@@ -369,9 +369,33 @@ try {
   const favState = await page.getAttribute('[data-fav-picker]', 'data-state');
   check('constructor shows «Избранные упражнения» first', favState === (truth.fav ? 'ready' : 'unavailable'), favState);
   if (truth.fav && truth.own) {
-    await page.waitForFunction(() => document.querySelectorAll('[data-fav-picker] .dba-favpick-item').length >= 3, null, { timeout: 15000 }).catch(() => {});
-    const favOrder = await page.locator('[data-fav-picker] .dba-favpick-item .dba-ac-name').allTextContents();
-    check('constructor favourites sorted by use (most used first, 3 items)', favOrder.length === 3, favOrder.join(' | '));
+    // The constructor picker renders NO rows until a muscle group is chosen
+    // (or a search is typed): with nothing chosen it only shows the «Выберите
+    // группу мышц» hint, so waiting for rows in the unfiltered picker can
+    // never succeed. Walk every group the select credits with favourites
+    // (its options carry the counts, «Без группы» included) and collect the
+    // rows exactly as rendered; within a group the rows come out of the one
+    // global ranking, so their use counts must not grow down the list.
+    const favGroups = (await page.$$eval('#dba-favpick-muscle option', (o) => o.map((x) => [x.value, x.textContent || ''])))
+      .map(([v, t]) => [v, Number((t.split(' · ')[1] || '0'))]).filter(([v, n]) => v && n > 0);
+    const favSeen = new Map();
+    let favSorted = favGroups.length > 0;
+    for (const [group, count] of favGroups) {
+      await page.selectOption('#dba-favpick-muscle', group);
+      await page.waitForFunction((n) => {
+        const box = document.getElementById('dba-favpick-results');
+        return !!box && (box.querySelectorAll('.dba-favpick-item').length === n || !!box.querySelector('[data-fav-state="group-empty"]'));
+      }, count, { timeout: 15000 });
+      const rows = await page.$$eval('#dba-favpick-results .dba-favpick-item', (b) => b.map((x) => ({
+        name: (x.querySelector('.dba-ac-name')?.childNodes[0]?.textContent || '').trim(),
+        uses: Number(((x.querySelector('.dba-ac-meta')?.textContent || '').match(/\d+/) || ['0'])[0]),
+      })));
+      if (rows.length !== count || !rows.every((r, i) => i === 0 || r.uses <= rows[i - 1].uses)) favSorted = false;
+      for (const r of rows) favSeen.set(r.name, r.uses);
+    }
+    const favOrder = [...favSeen.entries()];
+    check('constructor favourites sorted by use (most used first, 3 items)', favOrder.length === 3 && favSorted,
+      favOrder.map(([n, u]) => `${n} (${u})`).join(' | '));
   }
 
   const dbCount = async (term) => (await dbQuery(`select count(*)::int as n from public.exercises where owner_id is null and (name ilike '%${term}%' or name_en ilike '%${term}%')`))?.[0]?.n;
