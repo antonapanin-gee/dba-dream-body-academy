@@ -154,6 +154,31 @@ body.menu-open{overflow:hidden}
 .auth-note{background:#f4fae4;border:1px solid #dfe6d2;border-radius:10px;padding:var(--space-3);margin:var(--space-3) 0}
 .btnlink--ghost{background:#fff;border-color:#d5dcc9}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
+/* DBA-M02 «Анкета клиента»: форма клиента и блок в карточке тренера */
+.intake-page{max-width:680px}
+.intake-lead{color:#4c5544;max-width:60ch;margin:0 0 var(--space-4)}
+.intake-form h2{margin:var(--space-6) 0 var(--space-3)}.intake-form h2:first-child{margin-top:0}
+.intake-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:0 var(--space-3)}
+.intake-field input,.intake-field textarea{margin-bottom:var(--space-1)}
+.intake-field [aria-invalid=true]{border-color:#9b2c16}
+.intake-hint{margin:0 0 var(--space-3)}
+.intake-error{color:#9b2c16;font-size:13px;margin:var(--space-1) 0 var(--space-3);flex-basis:100%}.intake-error:empty{display:none}
+.intake-choice{margin:var(--space-5) 0}
+.intake-choice .dba-chip:has(input:checked){background:#eef6d8;border-color:#9fc92e;font-weight:600}
+.intake-choice[aria-invalid=true] .dba-chip{border-color:#d9a99c}
+#intake-workouts_per_week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1)}
+#intake-workouts_per_week .dba-chip{justify-content:center;min-height:52px;padding:0;border-radius:10px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+#intake-workouts_per_week .dba-chip:has(~ .dba-chip input:checked){background:#eef6d8;border-color:#b7e33c}
+#intake-workouts_per_week .dba-chip:has(input:checked){background:#172012;border-color:#172012;color:#b7e33c}
+.intake-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-6)}.intake-actions button{min-height:48px;padding:0 var(--space-5)}
+.intake-list{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:var(--space-2) var(--space-5);margin:0 0 var(--space-3)}
+.intake-row{display:contents}.intake-row dt{color:#68705f;font-size:13px;padding-top:2px}.intake-row dd{margin:0;overflow-wrap:anywhere}
+.intake-text{white-space:pre-line}
+.intake-status{background:#fff4d6;color:#7a5d00;font-weight:600;margin:0}
+.intake-reminder{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;border-left:5px solid #b7e33c}
+.intake-reminder h2{margin:0 0 var(--space-1)}.intake-reminder p{margin:0}
+@media(max-width:600px){.intake-grid{grid-template-columns:1fr 1fr}.intake-grid .intake-field:first-child{grid-column:1/-1}
+ .intake-actions button{flex:1 1 100%}.intake-list{grid-template-columns:1fr;gap:var(--space-1)}.intake-row dd{margin-bottom:var(--space-2)}}
 </style></head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -199,6 +224,9 @@ let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDr
 let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
 // DBA-M01: state of the #/auth/complete screen and the client's pending trainer invitations.
 let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'idle',userId:'',items:[],expired:0};
+// DBA-M02: the client's own questionnaire (#/intake) and the questionnaire on the trainer's trainee card.
+const NO_INTAKE_UI={busy:false,errors:{},message:'',draft:null};
+let myIntake={status:'idle',userId:'',intake:null,stale:false},intakeUi={...NO_INTAKE_UI},traineeIntake={id:'',status:'idle',intake:null,error:''};
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 if(!S.packageDrafts||typeof S.packageDrafts!=='object'||Array.isArray(S.packageDrafts))S.packageDrafts={};
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
@@ -257,6 +285,9 @@ function routeFromHash(){
  const invite=new URLSearchParams(location.search).get('invite');
  if(invite)return{type:'invite',token:invite,key:'invite:'+invite};
  // DBA-M05: the catalogue may be opened filtered by a muscle group (#/catalogue?muscle=<code>).
+ // DBA-M02: «Моя анкета»; ?welcome=1 = the pop-up right after accepting a trainer's invitation.
+ const intakeQuery=location.hash.match(/^#\/intake(?:\?(.*))?$/);
+ if(intakeQuery)return{type:'intake',key:'intake',welcome:new URLSearchParams(intakeQuery[1]||'').get('welcome')==='1'};
  const catalogueQuery=location.hash.match(/^#\/catalogue\?(.*)$/);
  if(catalogueQuery)return{type:'catalogue',key:'catalogue',muscle:new URLSearchParams(catalogueQuery[1]).get('muscle')||''};
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
@@ -297,7 +328,7 @@ function goTrainer(pg){navigate(({profile:'/trainer',clients:'/trainees',workout
 function nav(){
  const destinations=[['#/home','О приложении'],['#/clubs','Каталог клубов']];
  if(user?.role==='trainer')destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные'],['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения']);
- if(user?.role==='client')destinations.push(['#/client','Мои тренировки']);
+ if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
  if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
  destinations.push(['#/catalogue','Каталоги упражнений и КБЖУ']);
  const current='#/'+routeFromHash().key.split(':')[0];
@@ -345,15 +376,16 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
+ if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
  if(user&&user.id===p.id&&user.role===role){
   const needsChanged=JSON.stringify(user.needs)!==JSON.stringify(needs);
-  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',needs});
+  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',needs,intakeDismissed:!!p.intakeDismissed});
   if(needsChanged&&!authUi.busy&&['auth-complete','invite'].includes(routeFromHash().type))render();else nav();
   return}
- user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',needs};
+ user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',needs,intakeDismissed:!!p.intakeDismissed};
+ myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};intakeUi={...NO_INTAKE_UI};
  const routeType=routeFromHash().type;
  // An invited account that never set its password goes back to the form on any page.
  if(needs.mode==='invite'&&!['auth-complete','auth-callback','invite'].includes(routeType))navigate('/auth/complete',true);
@@ -477,7 +509,7 @@ function trainerClientDetail(id){
  return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</h1>
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
- ${client?`${clientStats(client)}${results(client)}`:'<div class="card"><p class="mut">Подробная анкета пока недоступна.</p></div>'}`;
+ ${traineeIntakeBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 function trainerProfile(){const pr=S.trainerProfile;
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
@@ -845,7 +877,7 @@ async function acceptClientInvite(event){
    user.needs={mode:'none',password:false,name:false};
   }
   await window.dbaAcceptClientInvite(payload);
-  history.replaceState(null,'',location.pathname+'#/client');
+  history.replaceState(null,'',location.pathname+'#'+homeAfterInvite({accepted:true},'client'));
   toast('Приглашение принято');render();
  }catch(err){error.textContent=err?.message||String(err)}
  finally{if($('invite-accept'))$('invite-accept').disabled=false}
@@ -934,12 +966,12 @@ async function acceptInvitations(){
  const token=inviteToken();
  try{
   if(token){if(typeof window.dbaAcceptClientInvite!=='function')throw new Error('Сервис приглашений пока недоступен');
-   await window.dbaAcceptClientInvite({token});return{ok:true,summary:'Приглашение тренера принято',warnings:[]}}
+   await window.dbaAcceptClientInvite({token});return{ok:true,accepted:true,summary:'Приглашение тренера принято',warnings:[]}}
   if(typeof window.dbaAcceptPendingInvitations!=='function')throw new Error('Сервис приглашений пока недоступен');
   const r=await window.dbaAcceptPendingInvitations(),accepted=Array.isArray(r?.accepted)?r.accepted:[],warnings=[];
   if(r?.expired)warnings.push('Срок приглашения истёк — попросите тренера прислать новое.');
   if(r?.failed)warnings.push('Одно из приглашений принять не удалось — попросите тренера отправить его повторно.');
-  return{ok:accepted.length>0,summary:accepted.length?'Ваш тренер: '+accepted.map(a=>a.trainer_name).join(', '):'',warnings}
+  return{ok:accepted.length>0,accepted:accepted.length>0,summary:accepted.length?'Ваш тренер: '+accepted.map(a=>a.trainer_name).join(', '):'',warnings}
  }catch(err){return{ok:false,summary:'',warnings:['Не удалось принять приглашение: '+(err?.message||err)+'. Попросите тренера отправить ссылку ещё раз.']}}}
 function showAuthError(text,focusId){authUi.error=text;const box=$('auth-error');if(box)box.textContent=text;if(focusId&&$(focusId))$(focusId).focus()}
 async function submitAuthPassword(event){
@@ -964,7 +996,7 @@ async function acceptInvitationsNow(){
 // Done: forget the link, drop ?invite=… and the screen from history, go to the role home.
 function finishAuthFlow(title,result={summary:'',warnings:[]}){
  setAuthFlow(null);authUi={busy:false,error:'',name:null,result:null};
- const home=roleHome(user?user.role:''),lines=[result.summary&&result.summary+'.',...(result.warnings||[])].filter(Boolean);
+ const home=homeAfterInvite(result),lines=[result.summary&&result.summary+'.',...(result.warnings||[])].filter(Boolean);
  if(result.warnings&&result.warnings.length){authUi.result={title,lines,home};history.replaceState(null,'',location.pathname+'#/auth/complete');render();return}
  history.replaceState(null,'',location.pathname+'#'+home);render();toast(result.summary?title+'. '+result.summary:title)}
 function accept(id){const t=S.trainers.find(x=>x.id===id);t.status='active';
@@ -974,7 +1006,7 @@ function results(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status=
  return `<div class="card"><h2>Результаты клиента</h2>${done.length?done.map(w=>`<div><b>${esc(w.title)}</b> · ${esc(w.date)}
  <div class="mut">Энергия ${w.energy}/5 · усталость ${w.fatigue}/5 · легче: ${w.lighter} · тяжелее: ${w.heavier}</div>
  ${w.exercises.map(e=>`<div>${esc(e.name)}: план ${esc(e.plan)} → факт ${esc(e.fact||'—')}</div>`).join('')}</div>`).join(''):'<div class="mut">Завершённых тренировок пока нет</div>'}</div>`}
-function client(){return `<h1>Клиент · Алексей</h1>
+function client(){return `<h1>Клиент · Алексей</h1>${intakeReminder()}
  <div class="card"><h2>Мой пакет</h2>${S.packages.filter(p=>p.clientId==='u1').map(p=>`<div>${esc(p.name)}: осталось <b>${p.left}</b> из ${p.total}</div>`).join('')}</div>
  ${S.workouts.filter(w=>w.clientId==='u1').map(w=>`<div class="card"><h2>${esc(w.title)}</h2><div class="mut">${esc(w.date)} · ${w.status==='done'?'выполнена':'назначена тренером'}</div>
  <table><tr><th>Упражнение</th><th>План тренера</th><th>Мой факт</th></tr>
@@ -1000,7 +1032,82 @@ function finish(id){const w=S.workouts.find(x=>x.id===id);
  const p=S.packages.find(p=>p.clientId==='u1'&&p.left>0);if(p)p.left--;save();render();toast('Тренировка завершена, занятие списано из пакета')}
 function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
 function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
+// ---------------------------------------------------------------- DBA-M02 «Анкета клиента»
+// Views come from js/supabase/intake-view.js (window.dbaIntakeView), data from Supabase
+// through js/home-supabase.js. Every answer is optional; the trainer sees the saved answers.
+function ensureMyIntake(){
+ if(!user||user.role!=='client'||typeof window.dbaGetMyIntake!=='function')return;
+ if(myIntake.userId===user.id&&!myIntake.stale)return;
+ const forUser=user.id,prev=myIntake.userId===forUser&&myIntake.status==='ready'?myIntake.intake:undefined;
+ myIntake={status:prev===undefined?'loading':'ready',userId:forUser,intake:prev??null,stale:false};
+ window.dbaGetMyIntake().then(intake=>{if(myIntake.userId!==forUser)return;
+   const same=prev!==undefined&&(prev?.updated_at??null)===(intake?.updated_at??null);
+   myIntake={status:'ready',userId:forUser,intake,stale:false};
+   if(!same&&['intake','client'].includes(routeFromHash().type))render()})
+  .catch(err=>{if(myIntake.userId!==forUser)return;
+   myIntake={status:'error',userId:forUser,intake:null,stale:false,error:err?.message||String(err)};
+   if(['intake','client'].includes(routeFromHash().type))render()})}
+function reloadMyIntake(){myIntake={status:'idle',userId:'',intake:null,stale:false};render()}
+// Where a client goes after accepting a trainer's invitation: the questionnaire once, else home.
+function homeAfterInvite(result,role=user?.role){
+ const offer=window.dbaIntakeView?.shouldOfferIntake({role,accepted:!!(result&&result.accepted),
+  dismissed:!!user?.intakeDismissed,filled:myIntake.status==='ready'&&!!myIntake.intake});
+ return offer?'/intake?welcome=1':roleHome(role||'')}
+function intakeScreen(route){
+ if(!user)return `<div class="card auth-card"><h1>Моя анкета</h1><p>Войдите в аккаунт клиента, чтобы заполнить анкету.</p><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
+ if(user.role!=='client')return `<div class="card"><h1>Анкету заполняет клиент</h1><p class="mut">Ответы подопечных видны в их карточках.</p>${user.role==='trainer'?'<a class="btnlink" href="#/trainees">Мои подопечные</a>':''}</div>`;
+ ensureMyIntake();
+ const view=window.dbaIntakeView;
+ if(!view||['idle','loading'].includes(myIntake.status))return '<div class="card intake-page" aria-live="polite"><h1>Моя анкета</h1><p class="mut">Загрузка анкеты…</p></div>';
+ if(myIntake.status==='error')return `<div class="card intake-page"><h1>Моя анкета</h1><p>Не удалось загрузить анкету: ${esc(myIntake.error)}</p><button type="button" onclick="reloadMyIntake()">Загрузить снова</button></div>`;
+ const filled=!!myIntake.intake,welcome=route.welcome&&!filled;
+ const head=welcome
+  ?`<h1>Расскажите о себе тренеру</h1><p class="intake-lead">Это займёт пару минут. Тренер увидит ответы в вашей карточке и подберёт нагрузку. Все поля необязательные: анкету можно заполнить позже в разделе «Моя анкета».</p>`
+  :`<h1>Моя анкета</h1><p class="intake-lead">${filled?'Ваш тренер видит эти ответы. Обновляйте их, когда что-то меняется, например вес: тренер увидит динамику.':'Анкету видит только ваш тренер. Все поля необязательные.'}</p>`;
+ return `<section class="intake-page">${head}<div class="card">${view.intakeFormHtml({intake:intakeUi.draft||myIntake.intake,welcome,
+  busy:intakeUi.busy,errors:intakeUi.errors,message:intakeUi.message})}</div></section>`}
+async function saveIntake(event){
+ event.preventDefault();
+ const view=window.dbaIntakeView;
+ if(!view||typeof window.dbaSaveMyIntake!=='function')return toast('Анкета пока недоступна. Обновите страницу.');
+ const data=Object.fromEntries(new FormData(event.target)),route=routeFromHash(),checked=view.readIntakeForm(data);
+ if(!checked.ok){
+  intakeUi={busy:false,errors:checked.errors,message:'Проверьте отмеченные поля.',draft:data};render();
+  const first=Object.keys(checked.errors)[0];document.querySelector(`#intake-${first} input, #intake-${first}`)?.focus();return}
+ intakeUi={busy:true,errors:{},message:'',draft:data};render();
+ try{
+  const saved=await window.dbaSaveMyIntake(checked.intake);
+  myIntake={status:'ready',userId:user.id,intake:saved,stale:false};intakeUi={...NO_INTAKE_UI};
+  if(route.welcome)navigate('/client',true);else render();
+  toast('Анкета сохранена. Тренер её увидит.');
+ }catch(err){
+  intakeUi={busy:false,errors:{},message:'Анкета не сохранилась: '+(err?.message||err)+'. Попробуйте ещё раз.',draft:data};render()}}
+async function skipIntake(){
+ if(user)user.intakeDismissed=true;
+ navigate('/client',true);
+ toast('Анкета ждёт вас в меню, раздел «Моя анкета»');
+ try{await window.dbaDismissIntakePrompt?.()}catch{}}
+function intakeReminder(){
+ if(!user||user.role!=='client')return'';
+ ensureMyIntake();
+ if(myIntake.status!=='ready'||myIntake.intake)return'';
+ return `<div class="card intake-reminder"><div><h2>Заполните анкету</h2><p class="mut">Цель, опыт, травмы и питание: тренер учтёт их в ваших тренировках.</p></div><a class="btnlink" href="#/intake">Заполнить анкету</a></div>`}
+function ensureTraineeIntake(id){
+ if(traineeIntake.id===id&&traineeIntake.status!=='idle')return;
+ if(typeof window.dbaGetClientIntake!=='function')return;
+ traineeIntake={id,status:'loading',intake:null,error:''};
+ window.dbaGetClientIntake(id).then(intake=>{if(traineeIntake.id===id)traineeIntake={id,status:'ready',intake,error:''}})
+  .catch(err=>{if(traineeIntake.id===id)traineeIntake={id,status:'error',intake:null,error:err?.message||String(err)}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='trainee'&&r.id===id)render()})}
+function reloadTraineeIntake(){traineeIntake={id:'',status:'idle',intake:null,error:''};render()}
+function traineeIntakeBlock(id){
+ ensureTraineeIntake(id);
+ const view=window.dbaIntakeView;
+ if(!view||traineeIntake.id!==id||['idle','loading'].includes(traineeIntake.status))return '<div class="card"><h2>Анкета</h2><p class="mut">Загрузка анкеты…</p></div>';
+ if(traineeIntake.status==='error')return `<div class="card"><h2>Анкета</h2><p>Не удалось загрузить анкету: ${esc(traineeIntake.error)}</p><button type="button" onclick="reloadTraineeIntake()">Загрузить снова</button></div>`;
+ return view.intakeSummaryHtml(traineeIntake.intake)}
 function prepareRoute(route){
+ if(route.type!=='intake'&&!intakeUi.busy&&(intakeUi.draft||intakeUi.message))intakeUi={...NO_INTAKE_UI};
  if(route.type==='workouts'){
   workoutMode='list';editWorkoutId=null;workoutDraft=null;
  }
@@ -1058,6 +1165,7 @@ function routeContent(route){
    return `<h1>Мои пакеты</h1>${trainerPackages()}`;
   case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
+  case'intake':return intakeScreen(route);
   case'invite':return inviteAcceptance(route.token);
   case'auth-callback':return authCallbackView();
   case'auth-complete':return authComplete();
@@ -1076,6 +1184,10 @@ function render(){
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
 }
 window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');
+ // Fresh questionnaire data each time a screen that shows it is opened.
+ const next=routeFromHash().type;
+ if(next==='trainee')traineeIntake={id:'',status:'idle',intake:null,error:''};
+ if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
  render()});
 if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
