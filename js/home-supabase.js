@@ -7,6 +7,7 @@ import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './su
 import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
 import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder } from './supabase/muscle-groups.js';
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
+import * as intakeView from './supabase/intake-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -65,7 +66,7 @@ async function render() {
   // Same session opens the app (prototype areas by account role).
   win().dbaSetSessionUser?.({
     id: session.user.id, role: profile?.account_role, name, email: session.user.email,
-    fullName: profile?.full_name || '', needs,
+    fullName: profile?.full_name || '', needs, intakeDismissed: dba.intake.intakePromptDismissed(session.user),
   });
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
@@ -543,6 +544,12 @@ win().dbaPasswordProblem = passwordProblem;
 win().dbaAuthErrorMessage = authErrorMessage;
 win().dbaListPendingInvitations = () => dba.accounts.listPendingInvitations();
 win().dbaAcceptPendingInvitations = () => dba.accounts.acceptPendingInvitations();
+// DBA-M02 «Анкета клиента»: views (pure) and data for #/intake and the trainee card.
+win().dbaIntakeView = intakeView;
+win().dbaGetMyIntake = () => dba.intake.getMyIntake();
+win().dbaSaveMyIntake = (values) => dba.intake.saveMyIntake(values);
+win().dbaGetClientIntake = (clientId) => dba.intake.getClientIntake(clientId);
+win().dbaDismissIntakePrompt = () => dba.intake.dismissIntakePrompt();
 if (win().dbaAuthFlow?.()?.kind === 'session') {
   const { error } = await dba.supabase.auth.initialize().catch((err) => ({ error: err }));
   if (error) win().dbaAuthRedirectFailed?.(error.code || error.name || 'session_failed');

@@ -18,15 +18,21 @@ export function createClient() {
     }
     return { error: null };
   })();
-  const result = (table, op) => {
+  // S.tables[table]: rows for selects. client_intakes is a single row per client
+  // (null = not filled); an upsert stores the row so it reads back like the database.
+  const result = (table, op, arg) => {
     if (table === 'profiles') return { data: S.profile, error: null };
-    return { data: [], count: 0, error: null };
+    if (table === 'client_intakes') {
+      if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
+      return { data: S.intake ?? null, error: null };
+    }
+    return { data: (S.tables || {})[table] ?? [], count: 0, error: null };
   };
   const builder = (table) => {
-    let op = 'select';
+    let op = 'select', arg;
     const b = new Proxy({}, { get(_t, prop) {
-      if (prop === 'then') return (res, rej) => Promise.resolve(result(table, op)).then(res, rej);
-      return (...args) => { if (['update', 'insert', 'upsert', 'delete'].includes(prop)) { op = prop; S.calls.push([table + '.' + prop, args[0]]); } return b; };
+      if (prop === 'then') return (res, rej) => Promise.resolve(result(table, op, arg)).then(res, rej);
+      return (...args) => { if (['update', 'insert', 'upsert', 'delete'].includes(prop)) { op = prop; arg = args[0]; S.calls.push([table + '.' + prop, args[0]]); } return b; };
     } });
     return b;
   };

@@ -12,13 +12,14 @@ import * as accounts from './accounts.js';
 import * as chat from './voice-chat.js';
 import * as nutrition from './nutrition.js';
 import * as workouts from './workouts.js';
+import * as intake from './intake.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
 const supabase = createDbaClient({ createClient });
 
 // Pure helpers that do NOT take the client as first argument.
-const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter']);
+const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -32,4 +33,5 @@ export const dba = {
   chat: { ...bind(chat), VoiceRecorder, ...voiceUtils },
   nutrition: bind(nutrition),
   workouts: bind(workouts),
+  intake: bind(intake),
 };

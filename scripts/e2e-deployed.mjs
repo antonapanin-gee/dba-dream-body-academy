@@ -92,7 +92,10 @@ try {
     ex: await page.locator('#dba-exercise-cards .dba-card').count(),
     food: await page.locator('#dba-food-cards .dba-card').count(),
   });
-  await page.goto(home, { waitUntil: 'domcontentloaded' });
+  // Since the M15 hash router the catalogue lives on its own route and the
+  // section stays hidden on #/home — open it directly (same pattern as
+  // e2e-muscle-groups.mjs). All "home page" checks below run in this view.
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
   await homeReady();
   check('home page recognises the account.html session', (await page.getAttribute('#dba-catalogue', 'data-state')) === 'ready'
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
@@ -103,7 +106,9 @@ try {
       && (await page.locator('input[type="password"], #dba-signin-form').count()) === 0;
   };
   check('home: no prototype login / test credentials in the page (signed in)', await noPrototypeLogin());
-  check('home: the same session opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-toggle');
+  check('home: the same session opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-close');
   const authText = (await page.textContent('#dba-auth')) || '';
   check('home header shows name and email', authText.includes(name) && authText.includes(email));
   let c = await countCards();
@@ -269,22 +274,28 @@ try {
   const firstEx = (await page.textContent('#dba-exercise-cards .dba-card b')) || '';
   check('exercise card has a name', firstEx.trim().length > 0, firstEx);
   check('no exercise card links MoveKit media', (await page.locator('#dba-exercise-cards [src*="previews.movekit.com"], #dba-exercise-cards [href*="previews.movekit.com"]').count()) === 0);
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
   check('prototype app still renders', ((await page.innerHTML('#app')) || '').length > 100);
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
+  await homeReady();
 
+  await page.click('#menu-toggle');
   await page.click('#dba-signout-btn');
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   c = await countCards();
   check('sign-out from home: link to the single sign-in, no second form, no cards', c.ex + c.food === 0
     && (await page.getAttribute('#dba-signin-link', 'href')) === 'account.html?next=./' && (await page.locator('#dba-catalogue form, #dba-catalogue input[type="password"]').count()) === 0);
   check('home header shows sign-in link', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
-  check('sign-out from home also leaves the app', (await page.locator('#nav button', { hasText: 'О приложении' }).count()) === 1);
+  check('sign-out from home also leaves the app', (await page.locator('#nav a[href="#/home"]', { hasText: 'О приложении' }).count()) === 1);
   check('home: no prototype login / test credentials in the page (signed out)', await noPrototypeLogin());
   const loginTargets = [await page.getAttribute('#dba-auth-link', 'href'), await page.getAttribute('#dba-signin-link', 'href')];
-  for (const sel of ['#nav button.pri:text-is("Войти")', '.hero button.pri:text-is("Войти в приложение")']) {
+  for (const sel of ['#nav button.pri', '.hero button.pri:text-is("Войти в приложение")']) {
+    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    if (sel.startsWith('#nav')) await page.click('#menu-toggle');
     await page.click(sel);
     await page.waitForURL(/account\.html/, { timeout: 15000 });
     { const u = new URL(page.url()); loginTargets.push(u.pathname.split('/').pop() + u.search); }
-    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
   }
   check('header, hero and catalogue «Войти» all lead to the single Supabase sign-in', loginTargets.every((t) => t === 'account.html?next=./'), loginTargets.join(' | '));
@@ -294,20 +305,24 @@ try {
 
   // The single sign-in: home «Войти» -> account.html -> back to the home page.
   const signInFromHome = async () => {
-    await page.goto(home, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
-    await page.click('#nav button.pri:text-is("Войти")');
+    await page.click('#menu-toggle');
+    await page.click('#nav button.pri');
     await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 30000 });
     await page.fill('#signin-email', email);
     await page.fill('#signin-password', password);
     await page.click('#signin-btn');
     await page.waitForURL((u) => !u.pathname.endsWith('account.html'), { timeout: 30000 });
+    await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 30000 });
   };
   await signInFromHome();
   c = await countCards();
   check(`single sign-in returns home with catalogue cards ${PAGE} / 14 (no second login)`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
-  check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-toggle');
+  check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-close');
   await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#status[data-state="signed-in"], #status[data-state="signed-out"], #status[data-state="error"]', { timeout: 30000 });
   check('home sign-in also signs in account.html', (await page.getAttribute('#status', 'data-state')) === 'signed-in');
@@ -318,20 +333,30 @@ try {
   // --- Trainer area (opened by the Supabase trainer account): sticky menu ---
   await signInFromHome();
   const SECTIONS = [['Мой профиль', 'Мой профиль'], ['Мои подопечные', 'Мои подопечные'], ['Мои тренировки', 'Мои тренировки'], ['Мои пакеты', 'Мои пакеты']];
-  await page.waitForSelector('#nav button:has-text("Мой профиль")', { timeout: 15000 });
+  await page.click('#menu-toggle');
+  await page.waitForSelector('#nav a[href="#/trainer"]', { timeout: 15000 });
+  await page.click('#menu-close');
+  await page.goto(`${home}#/trainer`, { waitUntil: 'domcontentloaded' });
   const appButtons = (await page.locator('#app button').allTextContents()).map((t) => t.trim());
   check('duplicate trainer tiles removed from the page', !appButtons.some((t) => SECTIONS.some(([n]) => t.endsWith(n))), appButtons.filter((t) => /Мо[йи]/.test(t)).join(' | '));
   for (const [label, heading] of SECTIONS) {
-    const btn = page.locator('#nav button', { hasText: label });
-    const ok = (await btn.count()) === 1;
-    if (ok) await btn.click();
-    const h2 = ok ? await page.locator('#app h2').allTextContents() : [];
-    const on = ok ? ((await btn.getAttribute('class')) || '').includes('on') : false;
-    check(`sticky menu «${label}» opens its section`, ok && on && h2.some((t) => t.includes(heading)), h2.slice(0, 2).join(' | '));
+    await page.click('#menu-toggle');
+    const link = page.locator('#nav a', { hasText: label });
+    const ok = (await link.count()) === 1;
+    if (ok) await link.click();
+    const heads = ok ? await page.locator('#app h1, #app h2').allTextContents() : [];
+    let on = false;
+    if (ok) {
+      await page.click('#menu-toggle');
+      on = (await page.locator('#nav a', { hasText: label }).getAttribute('aria-current')) === 'page';
+      await page.click('#menu-close');
+    }
+    check(`menu «${label}» opens its section`, ok && on && heads.some((t) => t.includes(heading)), heads.slice(0, 2).join(' | '));
   }
   {
   // --- Exercise-name autocomplete in the workout constructor -------------
-  await page.locator('#nav button', { hasText: 'Мои тренировки' }).click();
+  await page.click('#menu-toggle');
+  await page.locator('#nav a[href="#/workouts"]').click();
   await page.locator('.createPlaque').click();
   const acInput = (i) => page.locator('[data-exercise-autocomplete]').nth(i);
   const acType = async (i, text) => { await acInput(i).click(); await acInput(i).fill(''); await page.keyboard.type(text, { delay: 40 }); };
@@ -344,8 +369,33 @@ try {
   const favState = await page.getAttribute('[data-fav-picker]', 'data-state');
   check('constructor shows «Избранные упражнения» first', favState === (truth.fav ? 'ready' : 'unavailable'), favState);
   if (truth.fav && truth.own) {
-    const favOrder = await page.locator('[data-fav-picker] .dba-favpick-item .dba-ac-name').allTextContents();
-    check('constructor favourites sorted by use (most used first, 3 items)', favOrder.length === 3, favOrder.join(' | '));
+    // The constructor picker renders NO rows until a muscle group is chosen
+    // (or a search is typed): with nothing chosen it only shows the «Выберите
+    // группу мышц» hint, so waiting for rows in the unfiltered picker can
+    // never succeed. Walk every group the select credits with favourites
+    // (its options carry the counts, «Без группы» included) and collect the
+    // rows exactly as rendered; within a group the rows come out of the one
+    // global ranking, so their use counts must not grow down the list.
+    const favGroups = (await page.$$eval('#dba-favpick-muscle option', (o) => o.map((x) => [x.value, x.textContent || ''])))
+      .map(([v, t]) => [v, Number((t.split(' · ')[1] || '0'))]).filter(([v, n]) => v && n > 0);
+    const favSeen = new Map();
+    let favSorted = favGroups.length > 0;
+    for (const [group, count] of favGroups) {
+      await page.selectOption('#dba-favpick-muscle', group);
+      await page.waitForFunction((n) => {
+        const box = document.getElementById('dba-favpick-results');
+        return !!box && (box.querySelectorAll('.dba-favpick-item').length === n || !!box.querySelector('[data-fav-state="group-empty"]'));
+      }, count, { timeout: 15000 });
+      const rows = await page.$$eval('#dba-favpick-results .dba-favpick-item', (b) => b.map((x) => ({
+        name: (x.querySelector('.dba-ac-name')?.childNodes[0]?.textContent || '').trim(),
+        uses: Number(((x.querySelector('.dba-ac-meta')?.textContent || '').match(/\d+/) || ['0'])[0]),
+      })));
+      if (rows.length !== count || !rows.every((r, i) => i === 0 || r.uses <= rows[i - 1].uses)) favSorted = false;
+      for (const r of rows) favSeen.set(r.name, r.uses);
+    }
+    const favOrder = [...favSeen.entries()];
+    check('constructor favourites sorted by use (most used first, 3 items)', favOrder.length === 3 && favSorted,
+      favOrder.map(([n, u]) => `${n} (${u})`).join(' | '));
   }
 
   const dbCount = async (term) => (await dbQuery(`select count(*)::int as n from public.exercises where owner_id is null and (name ilike '%${term}%' or name_en ilike '%${term}%')`))?.[0]?.n;
@@ -410,8 +460,10 @@ try {
   }
 
   // «Выйти» in the app menu signs out of the single Supabase session too.
+  await page.click('#menu-toggle');
   await page.click('#nav button:has-text("Выйти")');
-  await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
+  await page.waitForSelector('#nav button.pri', { timeout: 15000 });
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   check('app «Выйти» signs out of Supabase (catalogue locked again)', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
 

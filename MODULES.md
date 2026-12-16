@@ -33,13 +33,16 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M02 — Profiles & onboarding
 - **Purpose:** Personal data and the client onboarding questionnaire.
-- **Key entities:** `profiles` (name, avatar, bio, phone, locale, timezone, `onboarding_completed_at`), `client_intakes` (height, weight, goal, injuries, activity, diet notes).
+- **Key entities:** `profiles` (name, avatar, bio, phone, locale, timezone, `onboarding_completed_at`), `client_intakes` (birth date, height, weight, `goal_code`, `experience_level`, injuries, `dietary_notes`, `workouts_per_week`).
 - **Dependencies:** M01.
-- **Status:** Schema+API; Prototype UI (client quiz).
+- **Status:** Schema+API+UI for the client questionnaire (`js/supabase/intake.js`, `js/supabase/intake-view.js`).
+- **«Анкета клиента» (2026-12-16, owner decisions from the E2E test):** the questionnaire pops up right after a client accepts a trainer invitation (`#/intake?welcome=1`, every path: invite link, `#/auth/complete`, «Принять приглашение») and is optional — «Заполнить позже» stores `user_metadata.intake_prompt_dismissed_at` and leads to `#/client`, where a «Заполните анкету» card stays until it is filled. The client fills and edits it any time under «Моя анкета» (`#/intake`). Questions: birth date; height; weight; goal (`weight_loss` похудение / `muscle_gain` набор массы / `maintenance` поддержание / `definition` рельеф); experience (`none` / `lt_1y` до года / `1_3y` 1–3 года / `gt_3y` больше 3 лет); injuries and limitations; nutrition and allergies; workouts per week (1–7). The trainer sees the answers on the trainee card (`#/trainees/<id>`) or «Анкета не заполнена». Every weight change is written to `body_measurements` (M08) by trigger `client_intakes_weight_history`. Migration `20261216120000_client_intake_questionnaire.sql` (forward-only; the old free-text `goal` / `experience` columns stay, the UI no longer writes them).
+  - **[ASSUMPTION]** Every answer is optional (only ranges are checked); the questionnaire counts as filled once it has been saved; it pops up once per account.
 - **Acceptance criteria:**
   - Users edit only their own profile; only whitelisted columns are updatable.
   - Profiles of trainers are visible to all signed-in users (directory); client profiles only to themselves, their (pending/active) trainers and admins of their clubs.
-  - Intake is readable by the client and their **active** trainers only.
+  - Intake is readable by the client and their **active** trainers only; only the client writes it; club admins and former trainers see nothing (`supabase/tests/090_client_intake.sql`).
+  - After accepting an invitation the client is offered the questionnaire once and can put it off; «Моя анкета» is always in the client menu.
 - **[ASSUMPTION]** Trainer phone/bio are public to signed-in users.
 
 ## DBA-M03 — Clubs & memberships
@@ -110,9 +113,10 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M08 — Progress tracking
 - **Purpose:** Body metrics, photos and adherence over time.
-- **Key entities (planned):** `body_measurements` (weight, waist, body-fat %), `progress_photos` (private bucket), weekly adherence view over M06/M07.
+- **Key entities:** `body_measurements` (weight so far; `source` = `intake` from the questionnaire trigger or `manual`); planned: waist, body-fat %, `progress_photos` (private bucket), weekly adherence view over M06/M07.
 - **Dependencies:** M02, M06, M07.
-- **Status:** Planned; Prototype UI (weekly history bars).
+- **Status:** Schema+API for the weight history (`listWeightHistory` in `js/supabase/intake.js`, 2026-12-16); the rest Planned; Prototype UI (weekly history bars).
+- Weight history is append-only: the client reads and adds own manual rows, active trainers read, nobody edits or deletes; questionnaire rows are written only by the trigger.
 - **Acceptance criteria:** client-owned data, readable by active trainers; photos in a private bucket with signed URLs; weekly chart of workouts done vs planned and KBJU adherence.
 
 ## DBA-M09 — Chat
@@ -170,7 +174,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M15 — App shell & navigation
 - **Purpose:** Shared application shell, page routing, deep links, and navigation between feature-owned pages.
-- **Key entities:** Hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/trainees/<client-id>`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue` (with an optional `?muscle=<code>` filter owned by M05), `#/account`, `#/client`, `#/club`, `#/auth/complete`); Supabase Auth fragments (`#access_token=…`, `#error=…`) are recognised and never treated as page paths; right-side navigation drawer; shared CSS spacing tokens.
+- **Key entities:** Hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/trainees/<client-id>`, `#/intake` (client «Моя анкета», `?welcome=1` after an accepted invitation, owned by M02), `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue` (with an optional `?muscle=<code>` filter owned by M05), `#/account`, `#/client`, `#/club`, `#/auth/complete`); Supabase Auth fragments (`#access_token=…`, `#error=…`) are recognised and never treated as page paths; right-side navigation drawer; shared CSS spacing tokens.
 - **Dependencies:** M01–M05 (routes connect their screens; feature data and behavior remain owned by those modules).
 - **Status:** Prototype UI (`index.html`); static-hosting-compatible hash router.
 - **Acceptance criteria:**

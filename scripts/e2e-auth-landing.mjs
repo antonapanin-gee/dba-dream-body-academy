@@ -64,7 +64,10 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   await page.fill('#auth-name', 'Мария');
   await page.fill('#auth-password', 'abcd1234'); await page.fill('#auth-password2', 'abcd1234');
   await page.click('#auth-submit');
-  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  // DBA-M02: right after the invitation is accepted the questionnaire pops up (optional).
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 8000 });
+  await page.getByRole('heading', { name: 'Расскажите о себе тренеру' }).waitFor({ timeout: 8000 });
+  check('A invite: questionnaire pops up with «Заполнить позже»', await page.locator('#intake-later').isVisible());
   const c = await calls(page);
   check('A invite: password + name saved', c.some(([k, a]) => k === 'updateUser' && a.password === 'abcd1234' && a.data.full_name === 'Мария' && a.data.registration_completed_at));
   check('A invite: profile name updated', c.some(([k, a]) => k === 'profiles.update' && a.full_name === 'Мария'));
@@ -72,6 +75,17 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   check('A invite: toast', (await page.textContent('#toast')).includes('Регистрация завершена'));
   const seen = await h1s(page);
   check('A invite: never showed 404', !seen.includes('Страница не найдена'), seen.join(' → '));
+  await page.fill('#intake-weight_kg', '80');
+  await page.check('input[name="goal_code"][value="weight_loss"]');
+  await page.check('input[name="workouts_per_week"][value="3"]');
+  await page.fill('#intake-injuries', 'Правое колено');
+  await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  const saved = (await calls(page)).find(([k]) => k === 'client_intakes.upsert');
+  check('A questionnaire saved: only the answers given, others null', saved && saved[1].weight_kg === 80 && saved[1].goal_code === 'weight_loss'
+    && saved[1].workouts_per_week === 3 && saved[1].injuries === 'Правое колено' && saved[1].height_cm === null && saved[1].client_id === 'u1', JSON.stringify(saved));
+  check('A questionnaire saved: toast, no reminder on #/client', (await page.textContent('#toast')).includes('Анкета сохранена')
+    && !(await page.getByRole('heading', { name: 'Заполните анкету' }).count()));
   check('A invite: no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -135,7 +149,13 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   await page.getByRole('heading', { name: 'Приглашение от тренера' }).waitFor({ timeout: 8000 });
   check('E magic link: no password prompt', !(await page.locator('#auth-password').count()));
   await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 8000 });
+  await page.locator('#intake-later').waitFor({ timeout: 8000 });
+  await page.click('#intake-later');
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  await page.getByRole('heading', { name: 'Заполните анкету' }).waitFor({ timeout: 8000 });
+  check('E «Заполнить позже»: remembered in user metadata, reminder on #/client',
+    (await calls(page)).some(([k, a]) => k === 'updateUser' && a.data?.intake_prompt_dismissed_at));
   const c = await calls(page);
   check('E magic link: accepted via URL token', c.some(([k, n, b]) => k === 'invoke' && n === 'accept-invite' && b.token === TOKEN));
   check('E magic link: ?invite removed from URL', !page.url().includes('invite='), page.url());
@@ -148,6 +168,62 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   await page.waitForFunction(() => location.hash === '#/trainer', null, { timeout: 8000 });
   check('E2 plain magic link: trainer home', true);
   check('E2 plain magic link: never showed 404', !(await h1s(page)).includes('Страница не найдена'));
+  await ctx.close();
+}
+// E3. «Заполнить позже» earlier -> a later accepted invitation does not pop the questionnaire up
+{
+  const user = { id: 'u6', email: 'c6@example.com', user_metadata: { registration_completed_at: 'x', intake_prompt_dismissed_at: 'x' } };
+  const { page, ctx } = await open(`${BASE}?invite=${TOKEN}${linkHash('magiclink')}`, { hashValid: true, user, profile: { id: 'u6', account_role: 'client', full_name: 'Ира' },
+    functions: { 'list-pending': { data: { eligible: true, invitations: [{ id: 'i1', trainer_name: 'Анна', expires_at: 'x' }], expired: 0 }, error: null }, token: { data: { status: 'accepted' }, error: null } } });
+  await page.locator('#auth-submit').waitFor({ timeout: 8000 });
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  check('E3 put off before: straight to #/client', true);
+  await ctx.close();
+}
+// K. «Моя анкета» from the menu: filled answers, validation, save
+{
+  const user = { id: 'u7', email: 'c7@example.com', user_metadata: { registration_completed_at: 'x' } };
+  const intake = { client_id: 'u7', birth_date: '1995-04-20', height_cm: 168, weight_kg: 80, goal_code: 'definition', experience_level: '1_3y',
+    injuries: null, dietary_notes: 'Без лактозы', workouts_per_week: 4, updated_at: '2026-12-10T10:00:00Z' };
+  const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user, storedSession: true, intake,
+    profile: { id: 'u7', account_role: 'client', full_name: 'Ольга' } });
+  await page.locator('#menu-toggle').click();
+  await page.getByRole('link', { name: 'Моя анкета' }).click();
+  await page.getByRole('heading', { name: 'Моя анкета' }).waitFor({ timeout: 8000 });
+  check('K «Моя анкета»: answers pre-filled, no «Заполнить позже»', await page.inputValue('#intake-weight_kg') === '80'
+    && await page.isChecked('input[name="goal_code"][value="definition"]') && await page.isChecked('input[name="workouts_per_week"][value="4"]')
+    && !(await page.locator('#intake-later').count()));
+  await page.fill('#intake-height_cm', '400');
+  await page.fill('#intake-weight_kg', '78,5');
+  await page.click('#intake-save');
+  await page.locator('#intake-err-height_cm').waitFor({ timeout: 5000 });
+  check('K validation: message next to the field, focus on it, typed values kept', (await page.textContent('#intake-err-height_cm')).includes('от 50 до 260')
+    && await page.evaluate(() => document.activeElement?.id) === 'intake-height_cm' && await page.inputValue('#intake-weight_kg') === '78,5'
+    && !(await calls(page)).some(([k]) => k === 'client_intakes.upsert'));
+  await page.fill('#intake-height_cm', '168');
+  await page.click('#intake-save');
+  await page.waitForFunction(() => window.__stub.calls.some((c) => c[0] === 'client_intakes.upsert'), null, { timeout: 8000 });
+  const saved = (await calls(page)).find(([k]) => k === 'client_intakes.upsert')[1];
+  check('K save: new weight 78.5, other answers kept', saved.weight_kg === 78.5 && saved.height_cm === 168 && saved.goal_code === 'definition'
+    && saved.dietary_notes === 'Без лактозы' && saved.birth_date === '1995-04-20', JSON.stringify(saved));
+  check('K save: stays on «Моя анкета»', page.url().endsWith('#/intake'));
+  check('K no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// L. trainer's trainee card: «Анкета не заполнена» / the answers
+for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', birth_date: '1995-04-20', height_cm: 168, weight_kg: 78, goal_code: 'muscle_gain',
+  experience_level: 'lt_1y', injuries: 'Колено', dietary_notes: null, workouts_per_week: 3, updated_at: '2026-12-15T10:00:00Z' }]]) {
+  const user = { id: 't9', email: 't9@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + '#/trainees/c9', { hashValid: true, user, storedSession: true, intake,
+    profile: { id: 't9', account_role: 'trainer', full_name: 'Данил' },
+    tables: { trainer_clients: [{ id: 'l9', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'c9', full_name: 'Анна' } }] } });
+  await page.getByRole('heading', { name: 'Карточка клиента · Анна' }).waitFor({ timeout: 8000 });
+  await page.waitForFunction(() => !document.getElementById('app').textContent.includes('Загрузка анкеты'), null, { timeout: 8000 });
+  const text = await page.textContent('#app');
+  if (!intake) check('L card, empty: «Анкета не заполнена»', text.includes('Анкета не заполнена') && !text.includes('пока недоступна'));
+  else check('L card, filled: answers with Russian labels', ['Набор массы', 'До года', '3 тренировки', '168 см', '78 кг', 'Колено'].every((t) => text.includes(t)), text.slice(0, 400));
+  check(`L card (${label}): no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
 // F. unknown path still 404

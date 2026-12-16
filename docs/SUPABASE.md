@@ -17,6 +17,7 @@ supabase/
     20261213100000_client_invitations.sql               M04: client invitations, token RPCs and RLS
     20261213110000_client_invitation_resend_and_links.sql M04: encrypted link recovery and resend cooldown
     20261215090000_service_role_table_grants.sql        service_role DML on public tables (Edge Functions)
+    20261216120000_client_intake_questionnaire.sql      M02/M08: questionnaire answers (goal, experience, workouts/week), body_measurements + weight-history trigger
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -32,7 +33,7 @@ supabase/
     0x0_*.sql                 feature assertions; 070_service_role_grants.sql guards service_role grants
 scripts/sql-invite-payload-test.mjs  generated SQL test: send-invite's real payload -> issue_client_invitation
 scripts/validate-sql.sh       throwaway Postgres cluster: shim + migrations + seed + tests + "RLS on every table" check
-js/supabase/                  browser modules (auth, accounts, voice chat, nutrition, workouts)
+js/supabase/                  browser modules (auth, accounts, intake, voice chat, nutrition, workouts)
 ```
 
 ## Environment variable names
@@ -219,8 +220,20 @@ After the migration is applied (Supabase deploy, `dry_run = false`) and the `fun
 5. In the trainer window reload «Мои подопечные»: the client is under «Активные» with
    «Принял приглашение: <сегодня>» and gone from «Ожидают ответа». There is no push, e-mail or
    realtime notification to the trainer; a reload is needed.
-6. Open the client and assign a workout or package.
-7. With SMTP configured: invite another fresh address; the e-mail link opens `#/auth/complete`
+6. **Questionnaire (DBA-M02).** Right after step 4 the client lands on «Расскажите о себе
+   тренеру» (`#/intake?welcome=1`) with «Сохранить анкету» and «Заполнить позже».
+   - «Заполнить позже» → `#/client` with the card «Заполните анкету»; the trainer's card of this
+     client shows «Анкета не заполнена». The pop-up does not come back; the form stays in the
+     menu under «Моя анкета».
+   - Client: menu → «Моя анкета» → fill the eight answers (weight 80) → «Сохранить анкету»;
+     then change the weight to 78 and save again.
+   - Trainer: open the client's card → the «Анкета» block shows every answer in Russian
+     (age from the birth date, goal, experience, «3 тренировки», injuries, nutrition).
+     The weight history (80 → 78) is stored in `body_measurements` and shown on the card in the
+     next increment (Задача 2, мини-прогресс).
+   - After the trainer–client link is ended the trainer no longer sees the questionnaire.
+7. Open the client and assign a workout or package.
+8. With SMTP configured: invite another fresh address; the e-mail link opens `#/auth/complete`
    → set password and name → the client appears under «Активные» after a reload.
 
 Edge cases: an address that already has a **confirmed** account must use that account's

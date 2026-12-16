@@ -76,3 +76,17 @@ test('DBA-M05: #/catalogue?muscle=<code> opens the catalogue filtered by a muscl
   assert.equal(router(`${BASE}#/favorites?muscle=neck`).routeFromHash().type, 'not-found', 'only the catalogue takes a filter');
   assert.equal(router(`${BASE}#/catalogue/neck`).routeFromHash().type, 'not-found');
 });
+
+test('DBA-M02 «Моя анкета»: #/intake and the pop-up after an accepted invitation', () => {
+  assert.deepEqual(router(`${BASE}#/intake`).routeFromHash(), { type: 'intake', key: 'intake', welcome: false });
+  assert.deepEqual(router(`${BASE}#/intake?welcome=1`).routeFromHash(), { type: 'intake', key: 'intake', welcome: true });
+  assert.equal(router(`${BASE}#/intake?welcome=0`).routeFromHash().welcome, false);
+  assert.equal(router(`${BASE}#/intake/extra`).routeFromHash().type, 'not-found');
+  assert.equal(router(`${BASE}#/intakes`).routeFromHash().type, 'not-found');
+});
+
+test('DBA-M02: the client menu links to «Моя анкета», the trainee card no longer says the questionnaire is unavailable', () => {
+  assert.match(extract('nav'), /\['#\/intake','Моя анкета'\]/);
+  assert.doesNotMatch(html, /Подробная анкета пока недоступна/);
+  assert.match(extract('trainerClientDetail'), /traineeIntakeBlock\(id\)/);
+});
