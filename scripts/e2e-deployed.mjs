@@ -106,7 +106,9 @@ try {
       && (await page.locator('input[type="password"], #dba-signin-form').count()) === 0;
   };
   check('home: no prototype login / test credentials in the page (signed in)', await noPrototypeLogin());
-  check('home: the same session opens the app (trainer menu)', (await page.locator('#nav button', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-toggle');
+  check('home: the same session opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
+  await page.click('#menu-close');
   const authText = (await page.textContent('#dba-auth')) || '';
   check('home header shows name and email', authText.includes(name) && authText.includes(email));
   let c = await countCards();
@@ -272,19 +274,24 @@ try {
   const firstEx = (await page.textContent('#dba-exercise-cards .dba-card b')) || '';
   check('exercise card has a name', firstEx.trim().length > 0, firstEx);
   check('no exercise card links MoveKit media', (await page.locator('#dba-exercise-cards [src*="previews.movekit.com"], #dba-exercise-cards [href*="previews.movekit.com"]').count()) === 0);
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
   check('prototype app still renders', ((await page.innerHTML('#app')) || '').length > 100);
+  await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
+  await homeReady();
 
+  await page.click('#menu-toggle');
   await page.click('#dba-signout-btn');
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   c = await countCards();
   check('sign-out from home: link to the single sign-in, no second form, no cards', c.ex + c.food === 0
     && (await page.getAttribute('#dba-signin-link', 'href')) === 'account.html?next=./' && (await page.locator('#dba-catalogue form, #dba-catalogue input[type="password"]').count()) === 0);
   check('home header shows sign-in link', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
-  check('sign-out from home also leaves the app', (await page.locator('#nav button', { hasText: 'О приложении' }).count()) === 1);
+  check('sign-out from home also leaves the app', (await page.locator('#nav a[href="#/home"]', { hasText: 'О приложении' }).count()) === 1);
   check('home: no prototype login / test credentials in the page (signed out)', await noPrototypeLogin());
   const loginTargets = [await page.getAttribute('#dba-auth-link', 'href'), await page.getAttribute('#dba-signin-link', 'href')];
-  for (const sel of ['#nav button.pri:text-is("Войти")', '.hero button.pri:text-is("Войти в приложение")']) {
+  for (const sel of ['#nav button.pri', '.hero button.pri:text-is("Войти в приложение")']) {
     await page.goto(home, { waitUntil: 'domcontentloaded' });
+    if (sel.startsWith('#nav')) await page.click('#menu-toggle');
     await page.click(sel);
     await page.waitForURL(/account\.html/, { timeout: 15000 });
     { const u = new URL(page.url()); loginTargets.push(u.pathname.split('/').pop() + u.search); }
@@ -300,7 +307,8 @@ try {
   const signInFromHome = async () => {
     await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 30000 });
-    await page.click('#nav button.pri:text-is("Войти")');
+    await page.click('#menu-toggle');
+    await page.click('#nav button.pri');
     await page.waitForSelector('#status[data-state="signed-out"]', { timeout: 30000 });
     await page.fill('#signin-email', email);
     await page.fill('#signin-password', password);
@@ -323,20 +331,30 @@ try {
   // --- Trainer area (opened by the Supabase trainer account): sticky menu ---
   await signInFromHome();
   const SECTIONS = [['Мой профиль', 'Мой профиль'], ['Мои подопечные', 'Мои подопечные'], ['Мои тренировки', 'Мои тренировки'], ['Мои пакеты', 'Мои пакеты']];
-  await page.waitForSelector('#nav button:has-text("Мой профиль")', { timeout: 15000 });
+  await page.click('#menu-toggle');
+  await page.waitForSelector('#nav a[href="#/trainer"]', { timeout: 15000 });
+  await page.click('#menu-close');
+  await page.goto(`${home}#/trainer`, { waitUntil: 'domcontentloaded' });
   const appButtons = (await page.locator('#app button').allTextContents()).map((t) => t.trim());
   check('duplicate trainer tiles removed from the page', !appButtons.some((t) => SECTIONS.some(([n]) => t.endsWith(n))), appButtons.filter((t) => /Мо[йи]/.test(t)).join(' | '));
   for (const [label, heading] of SECTIONS) {
-    const btn = page.locator('#nav button', { hasText: label });
-    const ok = (await btn.count()) === 1;
-    if (ok) await btn.click();
-    const h2 = ok ? await page.locator('#app h2').allTextContents() : [];
-    const on = ok ? ((await btn.getAttribute('class')) || '').includes('on') : false;
-    check(`sticky menu «${label}» opens its section`, ok && on && h2.some((t) => t.includes(heading)), h2.slice(0, 2).join(' | '));
+    await page.click('#menu-toggle');
+    const link = page.locator('#nav a', { hasText: label });
+    const ok = (await link.count()) === 1;
+    if (ok) await link.click();
+    const heads = ok ? await page.locator('#app h1, #app h2').allTextContents() : [];
+    let on = false;
+    if (ok) {
+      await page.click('#menu-toggle');
+      on = (await page.locator('#nav a', { hasText: label }).getAttribute('aria-current')) === 'page';
+      await page.click('#menu-close');
+    }
+    check(`menu «${label}» opens its section`, ok && on && heads.some((t) => t.includes(heading)), heads.slice(0, 2).join(' | '));
   }
   {
   // --- Exercise-name autocomplete in the workout constructor -------------
-  await page.locator('#nav button', { hasText: 'Мои тренировки' }).click();
+  await page.click('#menu-toggle');
+  await page.locator('#nav a[href="#/workouts"]').click();
   await page.locator('.createPlaque').click();
   const acInput = (i) => page.locator('[data-exercise-autocomplete]').nth(i);
   const acType = async (i, text) => { await acInput(i).click(); await acInput(i).fill(''); await page.keyboard.type(text, { delay: 40 }); };
@@ -415,8 +433,9 @@ try {
   }
 
   // «Выйти» in the app menu signs out of the single Supabase session too.
+  await page.click('#menu-toggle');
   await page.click('#nav button:has-text("Выйти")');
-  await page.waitForSelector('#nav button:has-text("О приложении")', { timeout: 15000 });
+  await page.waitForSelector('#nav button.pri', { timeout: 15000 });
   await page.goto(`${home}#/catalogue`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#dba-catalogue[data-state="signed-out"]', { timeout: 15000 });
   check('app «Выйти» signs out of Supabase (catalogue locked again)', (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-out');
