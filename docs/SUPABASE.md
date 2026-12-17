@@ -277,6 +277,30 @@ Edge cases: an address that already has a **confirmed** account must use that ac
 password; a trainer address cannot accept (403); «Повторить приглашение» has a 24 h cooldown,
 use «Скопировать ссылку-приглашение» to re-share.
 
+## Owner checklist: client card — workouts and progress (step C, 2026-12-17)
+
+After the migration `20261217091000` is applied (Supabase deploy, `dry_run = false`)
+and GitHub Pages serves the new `main`:
+
+1. Sign in as the trainer → «Мои подопечные» → open the card of **Toshimental**.
+   The header shows «＋ Добавить тренировку»; under the questionnaire there is a
+   «Тренировки и прогресс» block — where there is no data it explains itself
+   («У клиента пока нет тренировок…», «Вес появится, когда…») instead of
+   staying blank. A partially filled questionnaire adds the line «Анкета
+   заполнена частично» and blocks nothing.
+2. «＋ Добавить тренировку» → pick a saved workout and a date → «Назначить
+   тренировку» → back on the card the workout is listed under «Предстоящие».
+   With no saved workouts yet: «＋ Создать новую» → build the workout **from
+   the catalogue** (hand-typed exercises cannot be assigned — the toast says
+   so) → save → you return to the assignment screen with the new workout in
+   the list.
+3. As the client, complete the assigned workout with weights (or mark sets
+   done in the session) → the trainer's card now shows it under «Выполненные»
+   with the date and RPE, the week strip counts it, the tonnage bar and the
+   working-weight chart have a point, and the streak reads 1.
+4. A client with no workouts at all shows the instructive plaque with the
+   «Добавить тренировку» button, not an empty page.
+
 ## Local validation
 
 ```bash

@@ -227,6 +227,10 @@ let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'i
 // DBA-M02: the client's own questionnaire (#/intake) and the questionnaire on the trainer's trainee card.
 const NO_INTAKE_UI={busy:false,errors:{},message:'',draft:null};
 let myIntake={status:'idle',userId:'',intake:null,stale:false},intakeUi={...NO_INTAKE_UI},traineeIntake={id:'',status:'idle',intake:null,error:''};
+// DBA-M08/M05 (шаг C): прогресс подопечного на карточке и поток назначения тренировки из карточки.
+let traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+let assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
+let workoutForClient='';
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 if(!S.packageDrafts||typeof S.packageDrafts!=='object'||Array.isArray(S.packageDrafts))S.packageDrafts={};
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
@@ -290,6 +294,9 @@ function routeFromHash(){
  if(intakeQuery)return{type:'intake',key:'intake',welcome:new URLSearchParams(intakeQuery[1]||'').get('welcome')==='1'};
  const catalogueQuery=location.hash.match(/^#\/catalogue\?(.*)$/);
  if(catalogueQuery)return{type:'catalogue',key:'catalogue',muscle:new URLSearchParams(catalogueQuery[1]).get('muscle')||''};
+ // DBA-M05 (шаг C): конструктор, открытый из потока назначения, помнит клиента (?for=<client-id>).
+ const workoutNewQuery=location.hash.match(/^#\/workouts\/new\?(.*)$/);
+ if(workoutNewQuery)return{type:'workout-new',key:'workout-new',forClient:new URLSearchParams(workoutNewQuery[1]).get('for')||''};
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
  if(!parts.length)return{type:'home',key:'home'};
  const [page,id,sub,extra,detail]=parts;
@@ -300,6 +307,7 @@ function routeFromHash(){
  if(page==='trainer'&&parts.length===1)return{type:'trainer',key:'trainer'};
  if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
+ if(page==='trainees'&&id&&sub==='assign'&&extra==='workout'&&parts.length===4)return{type:'trainee-assign',id,key:'trainee-assign:'+id};
  if(page==='workouts'&&parts.length===1)return{type:'workouts',key:'workouts'};
  if(page==='workouts'&&id==='new'&&parts.length===2)return{type:'workout-new',key:'workout-new'};
  if(page==='workouts'&&id&&parts.length===2)return{type:'workout-edit',id,key:'workout-edit:'+id};
@@ -506,10 +514,15 @@ function trainerClientDetail(id){
  const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
  if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
  const client=S.clients.find(item=>item.id===id);
+ const active=link.status==='active';
+ const partialIntake=traineeIntake.id===id&&traineeIntake.status==='ready'&&traineeIntake.intake
+  &&(traineeIntake.intake.birth_date==null||traineeIntake.intake.height_cm==null||traineeIntake.intake.weight_kg==null);
  return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</h1>
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
- ${traineeIntakeBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a></p>`
+  :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
+ ${traineeIntakeBlock(id)}${partialIntake?'<p class="mut">Анкета заполнена частично — это не мешает работе с тренировками и прогрессом.</p>':''}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 function trainerProfile(){const pr=S.trainerProfile;
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
@@ -608,7 +621,9 @@ function draftExercises(){return workoutDraft.exercises
  .filter(e=>e.name)}
 function trainerWorkouts(){
  if(workoutMode==='create'&&workoutDraft)
-  return workoutConstructor('Создать тренировку','Сохранить тренировку','addTrainerWorkout');
+  return workoutForClient
+   ? workoutConstructor('Создать тренировку','Сохранить тренировку','addTrainerWorkout','backToAssignFlow','← К назначению тренировки','Тренировка создаётся для назначения клиенту: упражнения выбирайте из каталога, иначе её нельзя будет назначить.')
+   : workoutConstructor('Создать тренировку','Сохранить тренировку','addTrainerWorkout');
  if(workoutMode==='edit'&&workoutDraft)
   return workoutConstructor('Редактировать тренировку','Сохранить изменения','saveEditedWorkout');
  workoutMode='list';
@@ -622,8 +637,22 @@ function saveEditedWorkout(){const w=S.trainerWorkouts.find(x=>x.id===editWorkou
  const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
  w.title=t;w.exercises=ex;save();workoutMode='list';editWorkoutId=null;workoutDraft=null;navigate('/workouts');
  toast('Тренировка «'+t+'» обновлена')}
-function addTrainerWorkout(){const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
+async function addTrainerWorkout(){const t=workoutDraft.title.trim();if(!t)return toast('Введите название тренировки');
  const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
+ // DBA-M05 (шаг C): из потока назначения тренировка также сохраняется настоящим
+ // шаблоном в Supabase, чтобы её можно было назначить; упражнения для этого
+ // должны быть выбраны из каталога (проверяет dbaCreateTemplateFromDraft).
+ if(workoutForClient){
+  if(typeof window.dbaCreateTemplateFromDraft!=='function')return toast('Сервис тренировок пока недоступен');
+  try{await window.dbaCreateTemplateFromDraft({title:t,exercises:ex})}
+  catch(err){return toast(err?.message||String(err))}
+  S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();
+  workoutMode='list';workoutDraft=null;
+  assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
+  toast('Тренировка «'+t+'» создана — выберите её в списке и назначьте дату');
+  navigate('/trainees/'+workoutForClient+'/assign/workout');
+  return;
+ }
  S.trainerWorkouts.unshift({id:'tw'+Date.now(),title:t,exercises:ex});save();
  workoutMode='list';workoutDraft=null;navigate('/workouts');
  toast('Тренировка «'+t+'» сохранена в «Мои тренировки»')}
@@ -1106,6 +1135,123 @@ function traineeIntakeBlock(id){
  if(!view||traineeIntake.id!==id||['idle','loading'].includes(traineeIntake.status))return '<div class="card"><h2>Анкета</h2><p class="mut">Загрузка анкеты…</p></div>';
  if(traineeIntake.status==='error')return `<div class="card"><h2>Анкета</h2><p>Не удалось загрузить анкету: ${esc(traineeIntake.error)}</p><button type="button" onclick="reloadTraineeIntake()">Загрузить снова</button></div>`;
  return view.intakeSummaryHtml(traineeIntake.intake)}
+// ---------------------------------------------------------------------------
+// DBA-M08/M05 (шаг C): блок «Тренировки и прогресс» на карточке клиента и
+// поток назначения тренировки. Данные — один RPC get_trainee_progress
+// (window.dbaGetTraineeProgress); назначение — create_session_from_template
+// (window.dbaAssignTemplate). Доступ проверяет база: только активный тренер.
+function ensureTraineeProgress(id){
+ if(traineeProgress.id===id&&traineeProgress.status!=='idle')return;
+ if(typeof window.dbaGetTraineeProgress!=='function'){traineeProgress={id,status:'error',data:null,error:'Сервис прогресса пока недоступен',exerciseId:''};return}
+ const keepExercise=traineeProgress.id===id?traineeProgress.exerciseId:'';
+ traineeProgress={id,status:'loading',data:null,error:'',exerciseId:keepExercise};
+ window.dbaGetTraineeProgress(id).then(data=>{if(traineeProgress.id===id)traineeProgress={id,status:'ready',data,error:'',exerciseId:keepExercise}})
+  .catch(err=>{if(traineeProgress.id===id)traineeProgress={id,status:'error',data:null,error:err?.message||String(err),exerciseId:keepExercise}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='trainee'&&r.id===id)render()})}
+function reloadTraineeProgress(){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
+function setProgressExercise(exerciseId){traineeProgress.exerciseId=exerciseId;render()}
+function dayLabel(value){if(!value)return'без даты';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(d)}
+function sessionStatusLabel(status){return{planned:'запланирована',in_progress:'идёт сейчас',completed:'выполнена',skipped:'пропущена',cancelled:'отменена'}[status]||status}
+function svgLineChart(values){
+ if(values.length<2)return'';
+ const w=320,h=90,min=Math.min(...values),max=Math.max(...values),pad=(max-min)*0.15||1,lo=min-pad,hi=max+pad,stepX=w/(values.length-1);
+ const y=v=>h-6-((v-lo)/(hi-lo))*(h-12);
+ const coords=values.map((v,i)=>`${(i*stepX).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+ const dots=values.map((v,i)=>`<circle cx="${(i*stepX).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="#5b7d0e"/>`).join('');
+ return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block" role="img" aria-label="График"><polyline points="${coords}" fill="none" stroke="#9fc92e" stroke-width="2.5"/>${dots}</svg>`}
+function svgBars(values){
+ const w=320,h=90,max=Math.max(...values,1),bw=w/Math.max(values.length,1);
+ const bars=values.map((v,i)=>`<rect x="${(i*bw+2).toFixed(1)}" y="${(h-4-(v/max)*(h-10)).toFixed(1)}" width="${Math.max(1,bw-4).toFixed(1)}" height="${Math.max(1,(v/max)*(h-10)).toFixed(1)}" rx="2" fill="#9fc92e"/>`).join('');
+ return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block" role="img" aria-label="График по неделям">${bars}</svg>`}
+function traineeProgressBlock(id){
+ ensureTraineeProgress(id);
+ if(traineeProgress.id!==id||['idle','loading'].includes(traineeProgress.status))
+  return `<div class="card"><h2>Тренировки и прогресс</h2><div style="background:#eef1e8;border-radius:10px;height:16px;margin:var(--space-2) 0"></div><div style="background:#eef1e8;border-radius:10px;height:16px;width:65%"></div><p class="mut">Загрузка тренировок и прогресса…</p></div>`;
+ if(traineeProgress.status==='error')
+  return `<div class="card"><h2>Тренировки и прогресс</h2><p>Не удалось загрузить: ${esc(traineeProgress.error)}</p><button type="button" onclick="reloadTraineeProgress()">Повторить</button></div>`;
+ const p=traineeProgress.data;
+ const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
+ const active=link&&link.status==='active';
+ const hasSessions=p.upcoming.length>0||p.recent.length>0;
+ const hasCompleted=p.recent.some(s=>s.status==='completed');
+ let html='';
+ if(!hasSessions){
+  html+=`<div class="card"><h2>Тренировки</h2><p>У клиента пока нет тренировок. Назначьте первую — кнопка «Добавить тренировку» выше.</p>${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a></p>`:''}</div>`;
+ }else{
+  html+=`<div class="card"><h2>Тренировки</h2>
+  ${p.upcoming.length?`<h3>Предстоящие</h3>${p.upcoming.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.title)}</span><span class="mut">${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}</span></div>`).join('')}`:''}
+  ${p.recent.length?`<h3>Выполненные</h3>${p.recent.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.title)}${s.status==='skipped'?' <span class="tag">пропущена</span>':''}</span><span class="mut">${esc(dayLabel(s.scheduled_on))}${s.perceived_effort?` · RPE ${esc(s.perceived_effort)}`:''}</span></div>`).join('')}`:''}
+  </div>`;
+ }
+ html+='<div class="card"><h2>Прогресс</h2>';
+ if(!hasCompleted){
+  if(hasSessions)html+='<p class="mut">Пока нет выполненных тренировок — графики появятся после первой завершённой.</p>';
+ }else{
+  html+=`<p>Серия недель с тренировками: <b>${p.streak_weeks}</b>${p.last_activity_at?` · Последняя активность: ${esc(inviteDate(p.last_activity_at))}`:''}</p>`;
+  html+=`<h3>Недели: выполнено / запланировано</h3><div style="display:flex;gap:4px;flex-wrap:wrap">${p.weeks.map(w=>`<div title="Неделя с ${esc(dayLabel(w.week_start))}" style="flex:1 1 58px;border:1px solid ${w.is_current?'#9fc92e':'#e2e6dc'};${w.is_current?'background:#f4fae4;':''}border-radius:8px;padding:6px 2px;text-align:center"><div class="mut" style="font-size:11px">${esc(dayLabel(w.week_start))}</div><b>${esc(w.completed)}/${esc(w.scheduled)}</b></div>`).join('')}</div>`;
+  html+=`<h3>Тоннаж по неделям, кг</h3>${svgBars(p.weeks.map(w=>Number(w.tonnage_kg)||0))}`;
+ }
+ if(p.weight.length>=2){
+  html+=`<h3>Вес тела, кг</h3>${svgLineChart(p.weight.map(pt=>Number(pt.weight_kg)))}<p class="mut">${esc(p.weight[0].weight_kg)} кг → ${esc(p.weight[p.weight.length-1].weight_kg)} кг · ${p.weight.length} замеров</p>`;
+ }else if(p.weight.length===1){
+  html+=`<h3>Вес тела</h3><p>Текущий вес: <b>${esc(p.weight[0].weight_kg)} кг</b>. График появится со вторым замером.</p>`;
+ }else{
+  html+='<p class="mut">Вес появится, когда клиент заполнит анкету или внесёт замер.</p>';
+ }
+ if(hasCompleted){
+  const exercises=p.working_weights.exercises;
+  if(exercises.length){
+   const selected=exercises.some(e=>e.exercise_id===traineeProgress.exerciseId)?traineeProgress.exerciseId:(p.working_weights.default_exercise_id||exercises[0].exercise_id);
+   const current=exercises.find(e=>e.exercise_id===selected)||exercises[0];
+   html+=`<h3>Рабочие веса, кг</h3><label>Упражнение</label><select onchange="setProgressExercise(this.value)">${exercises.map(e=>`<option value="${esc(e.exercise_id)}"${e.exercise_id===current.exercise_id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>`;
+   html+=svgLineChart(current.points.map(pt=>Number(pt.max_weight_kg)));
+   const lastPoint=current.points[current.points.length-1];
+   if(lastPoint)html+=`<p class="mut">Последняя тренировка: ${esc(lastPoint.max_weight_kg)} кг · ${esc(dayLabel(lastPoint.on))}</p>`;
+  }
+ }
+ html+='</div>';
+ return html}
+function ensureAssignTemplates(id){
+ if(assignUi.id===id&&assignUi.status!=='idle')return;
+ if(typeof window.dbaListAssignableTemplates!=='function'){assignUi={id,status:'error',templates:[],error:'Сервис тренировок пока недоступен',busy:false,message:''};return}
+ assignUi={id,status:'loading',templates:[],error:'',busy:false,message:''};
+ window.dbaListAssignableTemplates().then(list=>{if(assignUi.id===id)assignUi={id,status:'ready',templates:list,error:'',busy:false,message:''}})
+  .catch(err=>{if(assignUi.id===id)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='trainee-assign'&&r.id===id)render()})}
+function reloadAssignTemplates(){assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};render()}
+function traineeAssignView(id){
+ if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
+ if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
+ const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
+ if(!link)return `<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>`;
+ if(link.status!=='active')return `<div class="card"><button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button><h1>Назначить тренировку</h1><p class="mut">${link.status==='ended'?'Связь с клиентом завершена — назначение тренировок недоступно.':'Клиент ещё не принял приглашение — назначение станет доступно после принятия.'}</p></div>`;
+ ensureAssignTemplates(id);
+ const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ let body='';
+ if(assignUi.id!==id||['idle','loading'].includes(assignUi.status))body='<p class="mut">Загрузка тренировок…</p>';
+ else if(assignUi.status==='error')body=`<p>Не удалось загрузить тренировки: ${esc(assignUi.error)}</p><button type="button" onclick="reloadAssignTemplates()">Повторить</button>`;
+ else if(!assignUi.templates.length)body='<p class="mut">У вас пока нет сохранённых тренировок. Создайте первую — кнопка ниже.</p>';
+ else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl">${assignUi.templates.map(t=>`<option value="${esc(t.id)}">${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
+ <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${today}">
+ <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${assignUi.busy?' disabled':''}>Назначить тренировку</button>`;
+ return `<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>
+ <h1>Назначить тренировку</h1>
+ <div class="card">${body}
+ <p><a class="btnlink" href="#/workouts/new?for=${encodeURIComponent(id)}">＋ Создать новую</a></p>
+ ${assignUi.message?`<p>${esc(assignUi.message)}</p>`:''}</div>`}
+async function submitAssignWorkout(id){
+ const templateId=$('assignTpl')?.value||'',scheduledOn=$('assignDate')?.value||'';
+ if(typeof window.dbaAssignTemplate!=='function')return toast('Сервис назначения пока недоступен');
+ assignUi.busy=true;assignUi.message='';render();
+ try{
+  await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn});
+  assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
+  traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+  toast('Тренировка назначена');
+  navigate('/trainees/'+id);
+ }catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render()}
+}
+function backToAssignFlow(){navigate('/trainees/'+workoutForClient+'/assign/workout')}
 function prepareRoute(route){
  if(route.type!=='intake'&&!intakeUi.busy&&(intakeUi.draft||intakeUi.message))intakeUi={...NO_INTAKE_UI};
  if(route.type==='workouts'){
@@ -1114,6 +1260,7 @@ function prepareRoute(route){
  if(route.type==='workout-new'&&(workoutMode!=='create'||!workoutDraft)){
   workoutMode='create';editWorkoutId=null;workoutDraft={title:'',exercises:[blankExercise()]};
  }
+ workoutForClient=route.type==='workout-new'?(route.forClient||''):'';
  if(route.type==='workout-edit'&&(workoutMode!=='edit'||editWorkoutId!==route.id)){
   const workout=S.trainerWorkouts.find(item=>item.id===route.id);
   if(workout){workoutMode='edit';editWorkoutId=route.id;workoutDraft={title:workout.title,exercises:(workout.exercises||[]).map(e=>({...parseExercise(e)}))};
@@ -1143,7 +1290,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','trainee','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','trainee','trainee-assign','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -1159,6 +1306,7 @@ function routeContent(route){
   case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}`;
   case'trainees':return `<h1>Мои подопечные</h1>${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
+  case'trainee-assign':return traineeAssignView(route.id);
   case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
   case'package-new':return trainerPackageCreate();
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
@@ -1186,7 +1334,8 @@ function render(){
 window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');
  // Fresh questionnaire data each time a screen that shows it is opened.
  const next=routeFromHash().type;
- if(next==='trainee')traineeIntake={id:'',status:'idle',intake:null,error:''};
+ if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''}}
+ if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
  render()});

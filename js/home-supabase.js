@@ -550,6 +550,14 @@ win().dbaGetMyIntake = () => dba.intake.getMyIntake();
 win().dbaSaveMyIntake = (values) => dba.intake.saveMyIntake(values);
 win().dbaGetClientIntake = (clientId) => dba.intake.getClientIntake(clientId);
 win().dbaDismissIntakePrompt = () => dba.intake.dismissIntakePrompt();
+// DBA-M08/M05 (step C): trainee-card progress and the assign-from-card flow.
+win().dbaGetTraineeProgress = (clientId) => dba.traineeProgress.getTraineeProgress(clientId);
+win().dbaListAssignableTemplates = () => dba.traineeAssign.listAssignableTemplates();
+win().dbaAssignTemplate = (args) => dba.traineeAssign.assignTemplate(args);
+win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.createWorkoutTemplate({
+  title,
+  exercises: dba.traineeAssign.templatePayloadFromDraftExercises(exercises),
+});
 if (win().dbaAuthFlow?.()?.kind === 'session') {
   const { error } = await dba.supabase.auth.initialize().catch((err) => ({ error: err }));
   if (error) win().dbaAuthRedirectFailed?.(error.code || error.name || 'session_failed');
