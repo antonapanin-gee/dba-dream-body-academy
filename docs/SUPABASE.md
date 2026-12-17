@@ -21,6 +21,7 @@ supabase/
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
+    notify-unread/                                      DBA-M12 unread-digest sender (pg_cron -> pg_net, Resend)
     _shared/pending-invitations.js                      token-less acceptance (unit-tested from Node)
     _shared/failure-log.js                              sanitised stage-tagged error logs (unit-tested)
     _shared/invitation-token.js                         token, hash, AES-GCM sealing and the exact RPC payload
@@ -142,7 +143,7 @@ prefer A or B.
 
 ### Deploy Edge Functions
 
-The **Supabase deploy** workflow's `functions` job deploys `send-invite` and `accept-invite`:
+The **Supabase deploy** workflow's `functions` job deploys `send-invite`, `accept-invite` and `notify-unread`:
 
 - automatically on every push to `main` that touches `supabase/functions/**` or
   `supabase/config.toml` (migrations are **not** applied on push);
@@ -150,8 +151,8 @@ The **Supabase deploy** workflow's `functions` job deploys `send-invite` and `ac
   migrations are applied.
 
 It stamps `_shared/build-info.ts` with the commit, runs
-`supabase functions deploy send-invite accept-invite --remote=yhojzgomqmqvudcmnnob --use-api`
-(`verify_jwt` from `config.toml`: `send-invite` true, `accept-invite` false), then verifies:
+`supabase functions deploy send-invite accept-invite notify-unread --remote=yhojzgomqmqvudcmnnob --use-api`
+(`verify_jwt` from `config.toml`: `send-invite` true, `accept-invite` and `notify-unread` false), then verifies:
 
 1. each function's live `version` rose, `updated_at` is from this run, `verify_jwt` matches;
 2. the re-downloaded live source carries the commit SHA and the current code markers;
@@ -159,8 +160,44 @@ It stamps `_shared/build-info.ts` with the commit, runs
    the link, the trainer sees an active client, every response has `X-DBA-Build = <commit>`.
    Skipped with a warning while a migration in the repo is not yet applied on the project.
 
-Local alternative: `npx supabase@3.6.0 functions deploy send-invite accept-invite
+Local alternative: `npx supabase@3.6.0 functions deploy send-invite accept-invite notify-unread
 --remote=yhojzgomqmqvudcmnnob --use-api` with `SUPABASE_ACCESS_TOKEN` exported.
+
+### Unread e-mail digest (DBA-M12, migration `20261217090000`)
+
+How it works: a trigger on `messages` writes a `notifications` row for every
+non-muted participant except the sender. pg_cron runs
+`private.notify_unread_tick()` every 5 minutes; the tick POSTs to the
+`notify-unread` Edge Function via pg_net, and the function sends one Resend
+e-mail per (user, conversation) group — **at most one per hour per
+conversation**, only the unread count and a `#/chat/<id>` link, never message
+text or audio. Users with `profiles.notify_email = false` are skipped.
+
+**State on the live project (2026-12-17): deployed but DISABLED.** The
+function secrets contain no `RESEND_API_KEY` and no `NOTIFY_CRON_SECRET`
+(checked with `diagnose-invites`), and the Vault entries are not set, so the
+tick never fires and the function would answer `{ "disabled": true }` anyway.
+Nothing is sent and nothing breaks. To turn the digest on, the owner:
+
+1. Creates a Resend account/API key and a verified sender domain (or starts
+   with Resend's `onboarding@resend.dev`, which only delivers to the Resend
+   account owner's own address).
+2. Dashboard → Edge Functions → Secrets (or `supabase secrets set`):
+   `RESEND_API_KEY`, `NOTIFY_CRON_SECRET` (any long random string),
+   optionally `RESEND_FROM` (e.g. `DBA <noreply@your-domain>`).
+3. Dashboard → SQL Editor (Vault UI works too):
+   ```sql
+   select vault.create_secret('https://yhojzgomqmqvudcmnnob.supabase.co/functions/v1/notify-unread', 'notify_unread_url');
+   select vault.create_secret('<the same value as NOTIFY_CRON_SECRET>', 'notify_cron_secret');
+   ```
+4. Waits one tick (≤ 5 min) and checks Edge Functions → `notify-unread` →
+   Logs: a run without `disabled` in the response means the chain is live.
+
+Manual e2e checklist (after enabling): sign in as user A, send a message to
+user B in a dialogue B has not read → within 10–15 minutes B receives one
+e-mail «DBA: у вас N … без ответа» with the dialogue link → a second message
+inside the same hour produces **no** second e-mail → B opens the dialogue
+(read) → no e-mail for the already-read messages.
 
 ### Diagnose the invitation path (read-only)
 

@@ -151,9 +151,10 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 
 ## DBA-M12 — Notifications
 - **Purpose:** Push / e-mail / in-app notifications (new message, voice note, invite, assigned workout).
-- **Key entities (planned):** `notifications`, `push_subscriptions`; Edge Function triggered by DB webhooks.
+- **Key entities:** `notifications` (kind `message` / `voice_message` / `assigned_workout`, `read_at`, `emailed_at`), `push_subscriptions` (planned); Edge Function `notify-unread`.
 - **Dependencies:** M09, M10, M04, M06.
-- **Status:** Planned. In-app unread counters already come from M09.
+- **Status:** Schema+API for the table, the message trigger and the e-mail digest (2026-12-17); in-app toasts/badges land with the chat UI (DBA-M09 step B). In-app unread counters already come from M09.
+- **E-mail digest (2026-12-17, owner-approved):** a trigger on `messages` writes one notification per non-muted participant except the sender. pg_cron + pg_net call the `notify-unread` Edge Function every 5 minutes; it sends through Resend **at most one e-mail per hour per conversation**, containing only «У вас N непрочитанных» and a link to the conversation — never message text or audio. Selection and the hourly limit live in `get_digest_candidates` / `mark_digest_emailed` (service role only). `profiles.notify_email` (default true) opts a user out. The function is deployed **disabled**: without the `RESEND_API_KEY` secret it sends nothing; the cron tick also needs the Vault entries `notify_unread_url` / `notify_cron_secret` (see `docs/SUPABASE.md`). On the live project neither exists yet (checked 2026-12-17 via `diagnose-invites`).
 - **Acceptance criteria:** user receives a notification for a new message within 1 minute; per-user mute respected (`conversation_participants.muted`).
 
 ## DBA-M13 — Billing & subscriptions
