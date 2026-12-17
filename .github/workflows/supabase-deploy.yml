@@ -145,7 +145,7 @@ jobs:
       PROJECT_REF: yhojzgomqmqvudcmnnob
       SUPABASE_URL: https://yhojzgomqmqvudcmnnob.supabase.co
       MGMT: https://api.supabase.com/v1
-      FUNCTIONS: "send-invite accept-invite"
+      FUNCTIONS: "send-invite accept-invite notify-unread"
       DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v4
@@ -178,7 +178,7 @@ jobs:
           for fn in $FUNCTIONS; do
             before_v="$(jq -r --arg s "$fn" '[.[] | select(.slug == $s) | .version][0] // 0' "$RUNNER_TEMP/functions-before.json")"
             read -r v upd jwt status < <(jq -r --arg s "$fn" '.[] | select(.slug == $s) | "\(.version) \((.updated_at // 0) / 1000 | floor) \(.verify_jwt) \(.status)"' <<<"$after") || true
-            want_jwt=true; [ "$fn" = accept-invite ] && want_jwt=false
+            want_jwt=true; case "$fn" in accept-invite|notify-unread) want_jwt=false;; esac
             echo "$fn: version $before_v -> $v, updated $(date -u -d "@$upd" +%FT%TZ), verify_jwt $jwt, $status"
             [ "${v:-0}" -gt "$before_v" ] || { echo "::error::$fn version did not increase"; fail=1; }
             [ "${upd:-0}" -ge "$((start - 60))" ] || { echo "::error::$fn updated_at is older than this run"; fail=1; }
@@ -193,7 +193,7 @@ jobs:
             has() { grep -rqF -- "$1" "$dir/supabase/functions"; }
             has "$GITHUB_SHA" && echo "$fn: deployed source carries build $GITHUB_SHA" \
               || { echo "::error::deployed $fn does not carry build $GITHUB_SHA"; fail=1; }
-            marker=p_token_ciphertext; [ "$fn" = accept-invite ] && marker=accept-pending
+            marker=p_token_ciphertext; [ "$fn" = accept-invite ] && marker=accept-pending; [ "$fn" = notify-unread ] && marker=get_digest_candidates
             has "$marker" && echo "$fn: deployed source has '$marker'" || { echo "::error::deployed $fn lacks '$marker'"; fail=1; }
           done
           exit "$fail"
