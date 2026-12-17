@@ -301,6 +301,25 @@ and GitHub Pages serves the new `main`:
 4. A client with no workouts at all shows the instructive plaque with the
    «Добавить тренировку» button, not an empty page.
 
+## Owner checklist: live chat (step B, 2026-12-17)
+
+After the migration `20261217092000` is applied (Supabase deploy, `dry_run = false`)
+and GitHub Pages serves the new `main`:
+
+1. Sign in as the trainer → the menu shows «Сообщения». Open the card of
+   **Toshimental** → «Сообщение» → the dialogue opens; write a text message
+   and send a voice message (🎙 → «Отправить голосовое»).
+2. Sign in as Toshimental (second browser/incognito) → «Сообщения» shows
+   the dialogue with an unread badge; the menu badge shows the total.
+   Open it: the history is there, the voice message plays (▶, with the
+   remaining time counting down); the badge clears.
+3. Reply as the client → the trainer's open page gets the reply live
+   (and a toast «Новое сообщение от …» when the trainer is on another
+   screen).
+4. End the link with the client (card / «Мои подопечные») → sign in as
+   either side: the dialogue is gone from «Сообщения» and the history is
+   not readable (the rows stay in the database; access is what ends).
+
 ## Local validation
 
 ```bash

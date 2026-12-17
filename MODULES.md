@@ -125,7 +125,8 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Purpose:** Trainer ↔ client and club ↔ member messaging.
 - **Key entities:** `conversations` (direct with unique pair key, group), `conversation_participants` (read pointer `last_read_at`, mute), `messages`; RPCs `start_direct_conversation`, `create_group_conversation`, `mark_conversation_read`, `get_unread_counts`, `delete_message`; Realtime on `messages`.
 - **Dependencies:** M03, M04.
-- **Status:** Schema+API (`js/supabase/voice-chat.js`).
+- **Status:** Schema+API (`js/supabase/voice-chat.js`) + **live UI (2026-12-17, step B)**: `#/chat` inbox and `#/chat/<id>` thread in index.html, pure view helpers in `js/supabase/chat-view.js`.
+- **Live access (2026-12-17, step B):** `private.can_access_conversation` gates every chat policy (conversations, participants, messages, voice storage): a direct thread lives only while `private.can_message` holds for the other participant; a club group — only while the caller is an active member of that club; a plain group — while another participant is still messageable. **When a trainer-client link ends, the history becomes invisible to BOTH sides** (rows stay in the database). `get_chat_inbox()` returns the caller's accessible conversations with previews and unread counters; `mark_conversation_read` is gated by the same predicate and also marks the caller's DBA-M12 notifications for the conversation read.
 - **Acceptance criteria:**
   - A conversation can be started only with an active trainer/client or between a club admin and an active member.
   - Only participants read messages; sender identity is forced to `auth.uid()`.
@@ -136,7 +137,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Purpose:** Record, send, list and play voice notes in chat.
 - **Key entities:** `messages.kind = 'voice'` with `voice_storage_path`, `voice_duration_ms`, `voice_mime_type`, `voice_size_bytes`, `voice_waveform`, `transcript`, `transcript_status`; private Storage bucket `voice-messages` with RLS policies.
 - **Dependencies:** M09.
-- **Status:** Schema+API (`voice-chat.js`, `voice-recorder.js`, `voice-utils.js`); contract in `docs/VOICE_MESSAGES.md`.
+- **Status:** Schema+API (`voice-chat.js`, `voice-recorder.js`, `voice-utils.js`); contract in `docs/VOICE_MESSAGES.md`. **Live UI (2026-12-17, step B):** recording from the thread composer (MediaRecorder via `VoiceRecorder`, timer + cancel), playback with a signed URL, duration countdown and a progress bar; storage policies follow `private.can_access_conversation`, so a voice file stops being readable when the relationship ends.
 - **Acceptance criteria:**
   - Upload only to `<conversation_id>/<own user id>/…` of a conversation the user participates in; files readable only by participants; bucket is private (signed URLs).
   - A voice message row is rejected unless the audio object exists and the path matches the conversation and sender.
@@ -155,7 +156,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Purpose:** Push / e-mail / in-app notifications (new message, voice note, invite, assigned workout).
 - **Key entities:** `notifications` (kind `message` / `voice_message` / `assigned_workout`, `read_at`, `emailed_at`), `push_subscriptions` (planned); Edge Function `notify-unread`.
 - **Dependencies:** M09, M10, M04, M06.
-- **Status:** Schema+API for the table, the message trigger and the e-mail digest (2026-12-17); in-app toasts/badges land with the chat UI (DBA-M09 step B). In-app unread counters already come from M09.
+- **Status:** Schema+API for the table, the message trigger and the e-mail digest (2026-12-17); **in-app layer live (2026-12-17, step B)**: `notifications` joined the Realtime publication, `js/supabase/notifications.js` (list / unread count / mark read / sender lookup / subscription), the «Сообщения» menu badge shows the total unread count, and a toast («Новое сообщение от …» / «Новое голосовое сообщение от …») fires on each new notification; opening a conversation marks its notifications read together with the messages.
 - **E-mail digest (2026-12-17, owner-approved):** a trigger on `messages` writes one notification per non-muted participant except the sender. pg_cron + pg_net call the `notify-unread` Edge Function every 5 minutes; it sends through Resend **at most one e-mail per hour per conversation**, containing only «У вас N непрочитанных» and a link to the conversation — never message text or audio. Selection and the hourly limit live in `get_digest_candidates` / `mark_digest_emailed` (service role only). `profiles.notify_email` (default true) opts a user out. The function is deployed **disabled**: without the `RESEND_API_KEY` secret it sends nothing; the cron tick also needs the Vault entries `notify_unread_url` / `notify_cron_secret` (see `docs/SUPABASE.md`). On the live project neither exists yet (checked 2026-12-17 via `diagnose-invites`).
 - **Acceptance criteria:** user receives a notification for a new message within 1 minute; per-user mute respected (`conversation_participants.muted`).
 

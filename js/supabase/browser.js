@@ -15,6 +15,7 @@ import * as workouts from './workouts.js';
 import * as intake from './intake.js';
 import * as traineeProgress from './trainee-progress.js';
 import * as traineeAssign from './trainee-assign.js';
+import * as notifications from './notifications.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -38,4 +39,5 @@ export const dba = {
   intake: bind(intake),
   traineeProgress: bind(traineeProgress),
   traineeAssign: bind(traineeAssign),
+  notifications: bind(notifications),
 };

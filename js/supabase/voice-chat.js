@@ -131,6 +131,31 @@ export async function getUnreadCounts(sb) {
   return unwrap(await sb.rpc('get_unread_counts'));
 }
 
+/**
+ * Inbox rows for the messages screen (DBA-M09, step B): the caller's
+ * accessible conversations with the other party, a preview and unread
+ * counters, newest first. Conversations whose relationship ended are
+ * filtered out by the RPC's RLS.
+ * @param {any} sb
+ */
+export async function getChatInbox(sb) {
+  const rows = unwrap(await sb.rpc('get_chat_inbox')) || [];
+  return rows.map((/** @type {any} */ r) => ({
+    conversationId: r.conversation_id,
+    kind: r.kind,
+    title: r.title,
+    clubId: r.club_id,
+    otherUserId: r.other_user_id,
+    otherName: r.other_name,
+    lastMessageAt: r.last_message_at,
+    lastMessageKind: r.last_message_kind,
+    lastMessagePreview: r.last_message_preview,
+    unreadCount: Number(r.unread_count ?? 0),
+    unreadVoiceCount: Number(r.unread_voice_count ?? 0),
+    muted: !!r.muted,
+  }));
+}
+
 /** Soft-delete own message and remove its audio object. @param {any} sb @param {{ id: string, voice_storage_path?: string | null }} message */
 export async function deleteMessage(sb, message) {
   unwrap(await sb.rpc('delete_message', { p_message_id: message.id }));
