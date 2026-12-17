@@ -1,0 +1,37 @@
+// @ts-check
+// DBA-M08 trainee progress for the client card (step C): one call to the
+// get_trainee_progress RPC (migration 20261217091000). Access is enforced in
+// the database: only the client's ACTIVE trainer gets a result.
+import { unwrap } from './client.js';
+
+/**
+ * Normalise the RPC payload so the card UI can rely on every section being
+ * present (the RPC already guarantees this; the defaults keep the UI safe
+ * while an older database is still being deployed).
+ * @param {any} raw
+ */
+export function normalizeProgress(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const ww = p.working_weights && typeof p.working_weights === 'object' ? p.working_weights : {};
+  return {
+    client_id: p.client_id ?? null,
+    weight: Array.isArray(p.weight) ? p.weight : [],
+    upcoming: Array.isArray(p.upcoming) ? p.upcoming : [],
+    recent: Array.isArray(p.recent) ? p.recent : [],
+    weeks: Array.isArray(p.weeks) ? p.weeks : [],
+    working_weights: {
+      default_exercise_id: ww.default_exercise_id ?? null,
+      exercises: Array.isArray(ww.exercises) ? ww.exercises : [],
+    },
+    streak_weeks: Number.isFinite(p.streak_weeks) ? p.streak_weeks : 0,
+    last_activity_at: p.last_activity_at ?? null,
+  };
+}
+
+/**
+ * The full progress payload of one client for their active trainer.
+ * @param {any} sb @param {string} clientId
+ */
+export async function getTraineeProgress(sb, clientId) {
+  return normalizeProgress(unwrap(await sb.rpc('get_trainee_progress', { p_client_id: clientId })));
+}
