@@ -179,6 +179,25 @@ body.menu-open{overflow:hidden}
 .intake-reminder h2{margin:0 0 var(--space-1)}.intake-reminder p{margin:0}
 @media(max-width:600px){.intake-grid{grid-template-columns:1fr 1fr}.intake-grid .intake-field:first-child{grid-column:1/-1}
  .intake-actions button{flex:1 1 100%}.intake-list{grid-template-columns:1fr;gap:var(--space-1)}.intake-row dd{margin-bottom:var(--space-2)}}
+.chat-badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:#7aa600;color:#fff;font-size:13px;font-weight:700;text-align:center;vertical-align:middle}
+.chat-row{display:flex;margin:6px 0}
+.chat-row.mine{justify-content:flex-end}
+.chat-bubble{max-width:78%;padding:9px 12px;border-radius:16px;background:#eef1e6;color:#172012}
+.chat-bubble.mine{background:#dff0ae}
+.chat-bubble.deleted{background:#f3f3f3;color:#667}
+.chat-time{display:block;margin-top:3px;font-size:12px;color:#6b7261;text-align:right}
+.chat-day{text-align:center;margin:14px 0 8px}
+.chat-day span{background:#eef1e6;border-radius:999px;padding:2px 12px;font-size:13px;color:#55604a}
+.chat-voice{display:flex;align-items:center;gap:10px;min-width:210px}
+.chat-play{width:40px;height:40px;flex:0 0 auto;border-radius:50%;border:0;background:#7aa600;color:#fff;font-size:16px;cursor:pointer}
+.chat-voice-main{position:relative;flex:1;display:flex;align-items:center}
+.chat-wave{display:flex;align-items:center;gap:2px;height:32px}
+.chat-wave i{display:block;width:3px;background:#7aa600;border-radius:2px}
+.chat-voice-progress{position:absolute;left:0;bottom:-4px;height:3px;width:0;background:#4c6b00;border-radius:2px}
+.chat-voice-time{font-size:13px;color:#55604a;white-space:nowrap}
+.chat-composer{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
+.chat-composer textarea{flex:1;min-height:44px;max-height:120px;padding:10px;border:1px solid #cfd6c2;border-radius:12px;font:inherit;resize:vertical}
+.chat-messages{max-height:60vh;overflow:auto;padding:4px 2px}
 </style></head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -230,6 +249,10 @@ let myIntake={status:'idle',userId:'',intake:null,stale:false},intakeUi={...NO_I
 // DBA-M08/M05 (шаг C): прогресс подопечного на карточке и поток назначения тренировки из карточки.
 let traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
 let assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
+// DBA-M09/M10/M12 (шаг B): состояние чата (список диалогов, открытый диалог, запись голоса).
+let chatInbox={status:'idle',rows:[],error:''};
+let chatThread={id:'',status:'idle',messages:[],title:'',kind:'',otherUserId:'',otherReadAt:null,error:'',sending:false,recording:false,recStartedAt:0,recTimer:null};
+let chatUnsubscribe=null,notifUnsubscribe=null,chatAudio=null,chatAudioId='';
 let workoutForClient='';
 if(!S.trainerWorkouts)S.trainerWorkouts=structuredClone(seed.trainerWorkouts);if(!S.packageTemplates)S.packageTemplates=structuredClone(seed.packageTemplates);if(!S.trainerProfile)S.trainerProfile=structuredClone(seed.trainerProfile);
 if(!S.packageDrafts||typeof S.packageDrafts!=='object'||Array.isArray(S.packageDrafts))S.packageDrafts={};
@@ -308,6 +331,8 @@ function routeFromHash(){
  if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
  if(page==='trainees'&&id&&sub==='assign'&&extra==='workout'&&parts.length===4)return{type:'trainee-assign',id,key:'trainee-assign:'+id};
+ if(page==='chat'&&parts.length===1)return{type:'chat',key:'chat'};
+ if(page==='chat'&&id&&parts.length===2)return{type:'chat-thread',id,key:'chat-thread:'+id};
  if(page==='workouts'&&parts.length===1)return{type:'workouts',key:'workouts'};
  if(page==='workouts'&&id==='new'&&parts.length===2)return{type:'workout-new',key:'workout-new'};
  if(page==='workouts'&&id&&parts.length===2)return{type:'workout-edit',id,key:'workout-edit:'+id};
@@ -338,6 +363,7 @@ function nav(){
  if(user?.role==='trainer')destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные'],['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения']);
  if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
  if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
+ if(['trainer','client','club'].includes(user?.role))destinations.push(['#/chat','Сообщения <span class="chat-badge" id="chat-nav-badge" hidden></span>']);
  destinations.push(['#/catalogue','Каталоги упражнений и КБЖУ']);
  const current='#/'+routeFromHash().key.split(':')[0];
  $('nav').innerHTML=destinations.map(([href,label])=>`<a href="${href}"${href===current?' aria-current="page"':''}>${label}</a>`).join('')
@@ -384,7 +410,7 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
+ if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
  if(user&&user.id===p.id&&user.role===role){
@@ -400,7 +426,8 @@ function dbaSetSessionUser(p){
  else if(authFlowPending()&&['home','auth-callback'].includes(routeType))navigate('/auth/complete',true);
  else if(['home','account'].includes(routeType))navigate(roleHome(role));
  else render();
- if(role==='trainer')refreshTrainerData()}
+ if(role==='trainer')refreshTrainerData();
+ startChatWatch()}
 async function refreshTrainerData(){
  if(!user||user.role!=='trainer')return;
  const seq=++trainerDataSeq;trainerData={status:'loading',clients:[],invitations:[],error:''};render();
@@ -520,7 +547,7 @@ function trainerClientDetail(id){
  return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</h1>
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
- ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a></p>`
+ ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
  ${traineeIntakeBlock(id)}${partialIntake?'<p class="mut">Анкета заполнена частично — это не мешает работе с тренировками и прогрессом.</p>':''}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
@@ -1252,6 +1279,207 @@ async function submitAssignWorkout(id){
  }catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render()}
 }
 function backToAssignFlow(){navigate('/trainees/'+workoutForClient+'/assign/workout')}
+// ---------------------------------------------------------------------------
+// DBA-M09/M10/M12 (шаг B): чат — список диалогов, диалог, голос, уведомления.
+// ---------------------------------------------------------------------------
+function updateChatBadge(){
+ if(typeof window.dbaChatUnreadTotal!=='function')return;
+ window.dbaChatUnreadTotal().then(total=>{
+  const badge=$('chat-nav-badge');
+  if(badge){badge.hidden=!total;badge.textContent=total?String(total):''}
+ }).catch(()=>{});
+}
+function startChatWatch(){
+ updateChatBadge();
+ if(notifUnsubscribe||typeof window.dbaSubscribeNotifications!=='function')return;
+ try{
+  notifUnsubscribe=window.dbaSubscribeNotifications(async n=>{
+   updateChatBadge();
+   const route=routeFromHash();
+   if(route.type==='chat')loadChatInbox();
+   if(route.type==='chat-thread'&&route.id===n.conversation_id)return; // уже вижу этот диалог
+   let who='';
+   try{const s=await window.dbaNotificationSender(n);if(s?.senderName)who=' от '+s.senderName}catch{/* имя не критично */}
+   toast(n.kind==='voice_message'?`Новое голосовое сообщение${who}`:`Новое сообщение${who}`);
+  });
+ }catch{/* realtime недоступен — бейдж всё равно обновится при входе */}
+}
+function stopChatWatch(){
+ try{notifUnsubscribe?.()}catch{}
+ notifUnsubscribe=null;
+ teardownChatThread();
+ const badge=$('chat-nav-badge');if(badge){badge.hidden=true;badge.textContent=''}
+}
+async function openChatWith(userId){
+ if(typeof window.dbaStartChatWith!=='function')return toast('Чат пока недоступен');
+ try{const convId=await window.dbaStartChatWith(userId);navigate('/chat/'+convId)}
+ catch(err){toast(err?.message||String(err))}
+}
+function loadChatInbox(){
+ if(typeof window.dbaGetChatInbox!=='function'){chatInbox={status:'error',rows:[],error:'Сервис сообщений пока недоступен'};render();return}
+ chatInbox={status:'loading',rows:[],error:''};
+ window.dbaGetChatInbox()
+  .then(rows=>{chatInbox={status:'ready',rows,error:''};if(routeFromHash().type==='chat')render()})
+  .catch(err=>{chatInbox={status:'error',rows:[],error:err?.message||String(err)};if(routeFromHash().type==='chat')render()});
+}
+function chatInboxView(){
+ if(chatInbox.status==='idle'){chatInbox.status='loading';loadChatInbox()}
+ if(chatInbox.status==='loading')return `<h1>Сообщения</h1><div class="card"><p class="mut">Загрузка диалогов…</p></div>`;
+ if(chatInbox.status==='error')return `<h1>Сообщения</h1><div class="card"><p>Не удалось загрузить диалоги: ${esc(chatInbox.error)}</p><p><button type="button" onclick="loadChatInbox();render()">Повторить</button></p></div>`;
+ if(!chatInbox.rows.length)return `<h1>Сообщения</h1><div class="card"><p>Диалогов пока нет.</p><p class="mut">${user?.role==='trainer'?'Откройте карточку подопечного и нажмите «Сообщение».':'Написать первым может ваш тренер — диалог появится здесь.'}</p></div>`;
+ const view=window.dbaChatView;
+ return `<h1>Сообщения</h1><div class="grid">${chatInbox.rows.map(row=>view.inboxItemHtml(row)).join('')}</div>`;
+}
+function teardownChatThread(){
+ try{chatUnsubscribe?.()}catch{}
+ chatUnsubscribe=null;
+ if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
+ if(chatThread.recording){try{window.dbaCancelVoiceRecording?.()}catch{}chatThread.recording=false}
+ if(chatAudio){try{chatAudio.pause()}catch{}chatAudio=null;chatAudioId=''}
+}
+async function loadChatThread(id){
+ if(typeof window.dbaListChatMessages!=='function'){chatThread={...chatThread,id,status:'error',error:'Сервис сообщений пока недоступен'};render();return}
+ chatThread={id,status:'loading',messages:[],title:'',kind:'',otherUserId:'',otherReadAt:null,error:'',sending:false,recording:false,recStartedAt:0,recTimer:null};
+ render();
+ try{
+  const [page,convs]=await Promise.all([window.dbaListChatMessages(id,{limit:100}),window.dbaListConversations().catch(()=>[])]);
+  const conv=(convs||[]).find(c=>c.id===id);
+  const view=window.dbaChatView;
+  const other=(conv?.conversation_participants||[]).find(p=>p.user_id!==user?.id);
+  chatThread={...chatThread,status:'ready',
+   messages:[...(page||[])].reverse(),
+   kind:conv?.kind||'direct',
+   title:conv?.kind==='group'?(conv.title||'Группа'):(other?.profiles?.full_name||'Собеседник'),
+   otherUserId:other?.user_id||'',
+   otherReadAt:other?.last_read_at||null};
+  render();
+  scrollChatToBottom();
+  window.dbaMarkChatRead?.(id).then(()=>updateChatBadge()).catch(()=>{});
+  teardownChatSubscribeOnly();
+  chatUnsubscribe=window.dbaSubscribeChat?.(id,msg=>onIncomingChatMessage(id,msg))||null;
+ }catch(err){
+  chatThread={...chatThread,status:'error',error:err?.message||String(err)};render();
+ }
+}
+function teardownChatSubscribeOnly(){try{chatUnsubscribe?.()}catch{}chatUnsubscribe=null}
+function scrollChatToBottom(){const box=$('chat-messages');if(box)box.scrollTop=box.scrollHeight}
+function onIncomingChatMessage(convId,msg){
+ if(chatThread.id!==convId||routeFromHash().type!=='chat-thread')return;
+ if(chatThread.messages.some(m=>m.id===msg.id))return;
+ chatThread.messages.push(msg);
+ const view=window.dbaChatView;
+ const box=$('chat-messages');
+ if(box&&view){
+  const mine=msg.sender_id===user?.id;
+  const dayChanged=!chatThread.messages[chatThread.messages.length-2]||view.dayKey(chatThread.messages[chatThread.messages.length-2].created_at)!==view.dayKey(msg.created_at);
+  box.insertAdjacentHTML('beforeend',(dayChanged?view.daySeparatorHtml(view.dayLabel(msg.created_at)):'')+view.messageBubbleHtml(msg,{mine,read:false}));
+  scrollChatToBottom();
+ } else render();
+ if(msg.sender_id!==user?.id)window.dbaMarkChatRead?.(convId).then(()=>updateChatBadge()).catch(()=>{});
+}
+function chatMessagesHtml(){
+ const view=window.dbaChatView;
+ return view.groupMessagesByDay(chatThread.messages).map(g=>
+  view.daySeparatorHtml(g.label)+g.messages.map(m=>view.messageBubbleHtml(m,{
+   mine:m.sender_id===user?.id,
+   read:chatThread.kind==='direct'&&!!chatThread.otherReadAt&&m.created_at<=chatThread.otherReadAt,
+  })).join('')
+ ).join('');
+}
+function chatThreadView(id){
+ if(chatThread.id!==id||chatThread.status==='idle'){chatThread={...chatThread,id,status:'loading'};loadChatThread(id)}
+ if(chatThread.status==='loading')return `<h1>Сообщения</h1><div class="card"><p class="mut">Загрузка диалога…</p></div>`;
+ if(chatThread.status==='error')return `<h1>Сообщения</h1><div class="card"><p>Не удалось открыть диалог: ${esc(chatThread.error)}</p><p><a class="btnlink" href="#/chat">К списку диалогов</a></p></div>`;
+ const rec=chatThread.recording;
+ return `<p><a href="#/chat">← Все диалоги</a></p>
+ <h1>${esc(chatThread.title||'Диалог')}</h1>
+ <div class="card">
+  <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut">Сообщений пока нет. Напишите первое!</p>'}</div>
+  ${rec?`<div class="row" style="align-items:center;margin-top:10px">
+     <span>● Запись… <b id="chat-rec-time">0:00</b></span>
+     <button type="button" onclick="cancelChatRecording()">Отмена</button>
+     <button type="button" class="pri" onclick="stopAndSendChatVoice()">Отправить голосовое</button>
+    </div>`
+  :`<div class="chat-composer">
+     <textarea id="chat-text" rows="1" placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}"></textarea>
+     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':''}>Отправить</button>
+     <button type="button" onclick="startChatRecording()" aria-label="Записать голосовое сообщение">🎙</button>
+    </div>`}
+ </div>`;
+}
+async function sendChatText(){
+ const ta=$('chat-text');const body=(ta?.value||'').trim();
+ if(!body||chatThread.sending)return;
+ chatThread.sending=true;
+ try{
+  const msg=await window.dbaSendChatText({conversationId:chatThread.id,body});
+  if(ta)ta.value='';
+  if(!chatThread.messages.some(m=>m.id===msg.id))onIncomingChatMessage(chatThread.id,msg);
+ }catch(err){toast(err?.message||String(err))}
+ chatThread.sending=false;
+}
+async function startChatRecording(){
+ if(typeof window.dbaStartVoiceRecording!=='function')return toast('Запись голоса недоступна в этом браузере');
+ try{
+  await window.dbaStartVoiceRecording();
+  chatThread.recording=true;chatThread.recStartedAt=Date.now();render();
+  chatThread.recTimer=setInterval(()=>{
+   const el=$('chat-rec-time');if(!el){clearInterval(chatThread.recTimer);chatThread.recTimer=null;return}
+   const s=Math.floor((Date.now()-chatThread.recStartedAt)/1000);
+   el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  },500);
+ }catch(err){toast('Не удалось начать запись: '+(err?.message||err))}
+}
+function cancelChatRecording(){
+ if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
+ try{window.dbaCancelVoiceRecording?.()}catch{}
+ chatThread.recording=false;render();
+}
+async function stopAndSendChatVoice(){
+ if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
+ chatThread.recording=false;
+ try{
+  const rec=await window.dbaStopVoiceRecording();
+  const msg=await window.dbaSendChatVoice({conversationId:chatThread.id,blob:rec.blob,durationMs:rec.durationMs,mimeType:rec.mimeType,waveform:rec.waveform});
+  if(!chatThread.messages.some(m=>m.id===msg.id))onIncomingChatMessage(chatThread.id,msg);
+ }catch(err){toast(err?.message||String(err))}
+ render();
+}
+async function toggleVoicePlay(id){
+ const btn=document.querySelector(`[data-voice-play="${id}"]`);
+ if(chatAudio&&chatAudioId===id){chatAudio.pause();chatAudio=null;chatAudioId='';if(btn)btn.textContent='▶';return}
+ if(chatAudio){chatAudio.pause();chatAudio=null;const prev=document.querySelector(`[data-voice-play="${chatAudioId}"]`);if(prev)prev.textContent='▶';chatAudioId=''}
+ const msg=chatThread.messages.find(m=>m.id===id);
+ if(!msg)return toast('Сообщение не найдено');
+ try{
+  const url=await window.dbaChatVoiceUrl(msg);
+  chatAudio=new Audio(url);chatAudioId=id;
+  const progress=document.querySelector(`[data-voice-progress="${id}"]`);
+  const time=document.querySelector(`[data-voice-time="${id}"]`);
+  chatAudio.addEventListener('timeupdate',()=>{
+   if(!chatAudio||chatAudioId!==id)return;
+   const d=chatAudio.duration||(msg.voice_duration_ms/1000);
+   if(progress&&d)progress.style.width=(chatAudio.currentTime/d*100)+'%';
+   if(time&&d){const left=Math.max(0,Math.ceil(d-chatAudio.currentTime));time.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')}
+  });
+  chatAudio.addEventListener('ended',()=>{
+   if(chatAudioId!==id)return;
+   chatAudio=null;chatAudioId='';
+   if(btn)btn.textContent='▶';if(progress)progress.style.width='0';
+   if(time)time.textContent=window.dbaChatView?chatMessagesTimeReset(msg):time.textContent;
+  });
+  if(btn)btn.textContent='⏸';
+  await chatAudio.play();
+ }catch(err){toast('Не удалось воспроизвести: '+(err?.message||err))}
+}
+function chatMessagesTimeReset(msg){
+ const ms=Number(msg.voice_duration_ms||0);const s=Math.round(ms/1000);
+ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest?.('[data-voice-play]');
+ if(t){e.preventDefault();toggleVoicePlay(t.getAttribute('data-voice-play'))}
+});
 function prepareRoute(route){
  if(route.type!=='intake'&&!intakeUi.busy&&(intakeUi.draft||intakeUi.message))intakeUi={...NO_INTAKE_UI};
  if(route.type==='workouts'){
@@ -1307,6 +1535,8 @@ function routeContent(route){
   case'trainees':return `<h1>Мои подопечные</h1>${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'trainee-assign':return traineeAssignView(route.id);
+  case'chat':return user?chatInboxView():`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
+  case'chat-thread':return user?chatThreadView(route.id):`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
   case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
   case'package-new':return trainerPackageCreate();
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
@@ -1336,6 +1566,8 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  const next=routeFromHash().type;
  if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''}}
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
+ if(next!=='chat-thread')teardownChatThread();
+ if(next==='chat')loadChatInbox();
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
  render()});

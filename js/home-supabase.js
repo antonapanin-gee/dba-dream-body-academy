@@ -8,6 +8,7 @@ import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavou
 import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder } from './supabase/muscle-groups.js';
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 import * as intakeView from './supabase/intake-view.js';
+import * as chatView from './supabase/chat-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -558,6 +559,38 @@ win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.create
   title,
   exercises: dba.traineeAssign.templatePayloadFromDraftExercises(exercises),
 });
+// DBA-M09/M10/M12 (step B): live chat screens, voice recorder, notifications.
+win().dbaChatView = chatView;
+win().dbaGetChatInbox = () => dba.chat.getChatInbox();
+win().dbaListConversations = () => dba.chat.listConversations();
+win().dbaStartChatWith = (userId) => dba.chat.startDirectConversation(userId);
+win().dbaListChatMessages = (conversationId, opts) => dba.chat.listMessages(conversationId, opts);
+win().dbaSendChatText = (args) => dba.chat.sendTextMessage(args);
+win().dbaSendChatVoice = (args) => dba.chat.sendVoiceMessage(args);
+win().dbaChatVoiceUrl = (message) => dba.chat.getVoicePlaybackUrl(message);
+win().dbaMarkChatRead = (conversationId) => dba.chat.markConversationRead(conversationId);
+win().dbaChatUnreadTotal = async () => {
+  const rows = await dba.chat.getUnreadCounts();
+  return (rows || []).reduce((sum, r) => sum + Number(r.unread_count || 0), 0);
+};
+win().dbaSubscribeChat = (conversationId, onMessage) => dba.chat.subscribeToConversation(conversationId, onMessage);
+win().dbaSubscribeNotifications = (onInsert) => dba.notifications.subscribeToNotifications(onInsert);
+win().dbaNotificationSender = (notification) => dba.notifications.getNotificationSender(notification);
+let chatRecorder = null;
+win().dbaStartVoiceRecording = async () => {
+  chatRecorder = new dba.chat.VoiceRecorder();
+  await chatRecorder.start();
+};
+win().dbaStopVoiceRecording = async () => {
+  if (!chatRecorder) throw new Error('Recorder is not started');
+  const rec = await chatRecorder.stop();
+  chatRecorder = null;
+  return rec;
+};
+win().dbaCancelVoiceRecording = () => {
+  try { chatRecorder?.cancel?.(); } catch { /* recorder already stopped */ }
+  chatRecorder = null;
+};
 if (win().dbaAuthFlow?.()?.kind === 'session') {
   const { error } = await dba.supabase.auth.initialize().catch((err) => ({ error: err }));
   if (error) win().dbaAuthRedirectFailed?.(error.code || error.name || 'session_failed');
