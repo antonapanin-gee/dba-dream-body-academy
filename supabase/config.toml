@@ -104,3 +104,9 @@ verify_jwt = true
 # The invitation token is the credential for first-time acceptance. The
 # function validates an optional user JWT itself before creating a link.
 verify_jwt = false
+
+[functions.notify-unread]
+# DBA-M12 digest: called by pg_cron/pg_net every 5 minutes, so there is no
+# user JWT; the shared secret header (NOTIFY_CRON_SECRET) is the credential
+# and the function validates it itself.
+verify_jwt = false

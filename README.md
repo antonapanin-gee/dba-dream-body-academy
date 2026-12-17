@@ -195,7 +195,7 @@ bash scripts/exercise-import/rehearse-migration.sh
 Settings → Secrets and variables → Actions. Альтернативы — `docs/SUPABASE.md`.
 
 - **Миграции** применяются только вручную: Run workflow с `dry_run = false`.
-- **Edge Functions** (`send-invite`, `accept-invite`) разворачиваются автоматически при каждом
+- **Edge Functions** (`send-invite`, `accept-invite`, `notify-unread`) разворачиваются автоматически при каждом
   push в `main`, который меняет `supabase/functions/**` или `supabase/config.toml`, а также после
   ручного запуска с `dry_run = false`. Задача проверяет, что живая версия выросла, и прогоняет
   сквозной тест приглашения (`scripts/e2e-invite.mjs`). Какой коммит отвечает — видно в заголовке
