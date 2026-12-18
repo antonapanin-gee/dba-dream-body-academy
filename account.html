@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse}td{padding:var(--space-2);border-botto
 .drawer-close{width:44px;height:44px;padding:0;font-size:24px;line-height:1}
 .drawer nav{display:grid;gap:var(--space-2);margin-top:var(--space-4)}
 .drawer nav a{display:block;padding:var(--space-3) var(--space-4);border:1px solid #e2e6dc;border-radius:12px;color:#172012;text-decoration:none}
-.drawer nav a:hover{background:#f1f8e0;border-color:#9fc92e}
+.drawer nav a:hover,.drawer nav a[aria-current=page]{background:#f1f8e0;border-color:#9fc92e}
 .drawer-account{padding:var(--space-4) 0;border-bottom:1px solid #e2e6dc;color:#68705f;font-size:13px}
 body.menu-open{overflow:hidden}
 [hidden]{display:none!important}
@@ -37,11 +37,9 @@ button:disabled{opacity:.6;cursor:default}
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
   <div class="drawer-head"><div class="drawer-logo">DBA <span>· Dream Body Academy</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
   <div class="drawer-account">Аккаунт</div>
-  <nav aria-label="Основные разделы">
+  <nav id="account-nav" aria-label="Основные разделы" data-role="">
     <a href="./#/home">О приложении</a><a href="./#/clubs">Каталог клубов</a>
-    <a href="./#/trainees">Мои подопечные</a><a href="./#/packages">Мои пакеты</a>
-    <a href="./#/workouts">Мои тренировки</a><a href="./#/favorites">Избранные упражнения</a>
-    <a href="./#/catalogue">Каталоги упражнений и КБЖУ</a><a href="account.html">Аккаунт</a>
+    <a href="./#/catalogue">Каталоги упражнений и КБЖУ</a><a href="account.html" aria-current="page">Аккаунт</a>
   </nav>
 </aside>
 <main id="account-main">
@@ -119,6 +117,7 @@ button:disabled{opacity:.6;cursor:default}
 <script src="supabase-config.js"></script>
 <script type="module">
 import { markRegistrationCompleted } from './js/supabase/auth-redirect.js';
+import { navLinksHtml } from './js/supabase/nav-items.js';
 const $ = (id) => document.getElementById(id);
 const roles = { client: 'клиент', trainer: 'тренер', club: 'клуб' };
 const drawer = $('dba-drawer');
@@ -178,12 +177,20 @@ try {
 $('project').textContent = 'Проект: ' + new URL(window.DBA_SUPABASE_CONFIG.url).hostname.split('.')[0];
 
 let me = null, currentEmail = '';
+// DBA-M15 (правка 2): the drawer lists the destinations of the signed-in role only
+// (a client never sees «Мои подопечные» / «Мои пакеты»); signed out — the common ones.
+function renderNav(role) {
+  const navEl = $('account-nav');
+  navEl.innerHTML = navLinksHtml(role);
+  navEl.dataset.role = role || '';
+}
 async function render() {
   const session = await dba.auth.getSession();
   $('signed-out').hidden = !!session;
   $('signed-in').hidden = !session;
-  if (!session) { setStatus('Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
+  if (!session) { renderNav(''); setStatus('Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
   me = await dba.auth.getMyProfile();
+  renderNav(me?.account_role);
   // getUser (not the cached session) carries new_email while a change waits for its link.
   const { data: { user } } = await dba.supabase.auth.getUser();
   const mail = dba.profile.emailState(user || session.user);

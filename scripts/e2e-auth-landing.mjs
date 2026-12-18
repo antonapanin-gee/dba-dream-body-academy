@@ -533,6 +533,34 @@ for (const width of [1280, 390]) {
   check('P2 e-mail changed: message + new address', (await page.textContent('#status')).includes('E-mail изменён') && (await page.textContent('#me-email')) === 'anna.new@example.com');
   await ctx.close();
 }
+// Q. DBA-M15 (правка 2): the account.html drawer follows the role — no trainer items for a client.
+for (const [role, width] of [['client', 1280], ['client', 390], ['trainer', 1280]]) {
+  const user = { id: 'u8', email: 'q@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + 'account.html', { hashValid: true, storedSession: true, user, profile: { id: 'u8', account_role: role, full_name: 'Q' } });
+  await page.setViewportSize({ width, height: 800 });
+  await page.waitForFunction((r) => document.getElementById('account-nav').dataset.role === r, role, { timeout: 8000 });
+  await page.click('#menu-toggle');
+  await page.locator('#dba-drawer.is-open').waitFor({ timeout: 4000 });
+  const labels = await page.locator('#account-nav a').allTextContents();
+  const Q = `Q account menu ${role} ${width}px:`;
+  if (role === 'client') {
+    check(`${Q} no «Мои подопечные» / «Мои пакеты» / «Избранные упражнения»`, !labels.some((l) => ['Мои подопечные', 'Мои пакеты', 'Избранные упражнения'].includes(l)), labels.join(', '));
+    check(`${Q} «Мои тренировки» opens the client card`, (await page.getAttribute('#account-nav a:text-is("Мои тренировки")', 'href')) === './#/client');
+    check(`${Q} «Моя анкета» present`, labels.includes('Моя анкета'));
+  } else {
+    check(`${Q} trainer items present`, ['Мой профиль', 'Мои подопечные', 'Мои тренировки', 'Мои пакеты', 'Избранные упражнения'].every((l) => labels.includes(l)), labels.join(', '));
+  }
+  check(`${Q} ends with «Аккаунт»`, labels.at(-1) === 'Аккаунт');
+  check(`${Q} no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+{
+  const { page, ctx } = await open(BASE + 'account.html', { hashValid: true, user: null, profile: null });
+  await page.locator('#signin-form').waitFor({ state: 'visible', timeout: 8000 });
+  const labels = await page.locator('#account-nav a').allTextContents();
+  check('Q account menu signed out: common items only', !labels.some((l) => /Мои|Моя|Мой/.test(l)), labels.join(', '));
+  await ctx.close();
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
