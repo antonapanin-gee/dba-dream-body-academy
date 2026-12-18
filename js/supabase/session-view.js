@@ -56,7 +56,8 @@ export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', ba
       const done = e.sets.filter((s) => s.is_completed);
       const fact = done.length
         ? `<div class="mut">Факт: ${done.map((s) => esc(`${s.reps ?? '—'} × ${num(s.weight_kg) === null ? '—' : fmt(/** @type {number} */ (num(s.weight_kg)))} кг`)).join(', ')}</div>` : '';
-      return `<li class="session-ex"><div class="session-ex-head"><b>${esc(e.name)}</b>${plan ? `<span class="session-ex-plan">${esc(plan)}</span>` : ''}</div>${e.notes ? `<div class="mut">${esc(e.notes)}</div>` : ''}${fact}</li>`;
+      const rec = e.recommendation ? `<div class="session-ex-rec"><b>Рекомендация тренера:</b> ${esc(e.recommendation)}</div>` : '';
+      return `<li class="session-ex"><div class="session-ex-head"><b>${esc(e.name)}</b>${plan ? `<span class="session-ex-plan">${esc(plan)}</span>` : ''}</div>${e.notes ? `<div class="mut">${esc(e.notes)}</div>` : ''}${rec}${fact}</li>`;
     }).join('')}</ol>`
     : '<p class="mut">В тренировке пока нет упражнений.</p>';
   const action = canEdit

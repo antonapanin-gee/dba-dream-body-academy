@@ -14,7 +14,7 @@ const RAW = {
   session_exercises: [
     { id: 'se2', exercise_id: 'e2', name: 'Французский жим', position: 2, notes: null,
       session_sets: [{ set_number: 2, target_reps: 12, target_weight_kg: '20.00' }, { set_number: 1, target_reps: 12, target_weight_kg: '20.00' }] },
-    { id: 'se1', exercise_id: 'e1', name: 'Сгибание рук', position: 1, notes: 'отдых 90 сек',
+    { id: 'se1', exercise_id: 'e1', name: 'Сгибание рук', position: 1, notes: 'отдых 90 сек', recommendation: 'Локти прижаты',
       session_sets: [1, 2, 3, 4].map((n) => ({ set_number: n, target_reps: 10, target_weight_kg: '32.50', is_completed: false })) },
   ],
 };
@@ -59,14 +59,29 @@ test('sessionToDraft -> sessionPayloadFromDraft round trip', () => {
   const draft = sessionToDraft(normalizeSessionDetail(RAW));
   assert.equal(draft.title, 'TEST ARms day');
   assert.equal(draft.scheduledOn, '2026-12-20');
-  assert.deepEqual(draft.exercises[0], { name: 'Сгибание рук', sets: '4', reps: '10', weight: '32.5', note: 'отдых 90 сек', exerciseId: 'e1' });
+  assert.deepEqual(draft.exercises[0], { name: 'Сгибание рук', sets: '4', reps: '10', weight: '32.5', note: 'отдых 90 сек', recommendation: 'Локти прижаты', exerciseId: 'e1' });
   // The trainer adds one exercise from the catalogue.
-  draft.exercises.push({ name: 'Молотки', exerciseId: 'e3', sets: '2', reps: '15', weight: '', note: '' });
+  draft.exercises.push({ name: 'Молотки', exerciseId: 'e3', sets: '2', reps: '15', weight: '', note: '', recommendation: '' });
   assert.deepEqual(sessionPayloadFromDraft(draft.exercises), [
-    { exercise_id: 'e1', sets: 4, reps: 10, weight_kg: 32.5, notes: 'отдых 90 сек' },
+    { exercise_id: 'e1', sets: 4, reps: 10, weight_kg: 32.5, notes: 'отдых 90 сек', recommendation: 'Локти прижаты' },
     { exercise_id: 'e2', sets: 2, reps: 12, weight_kg: 20, notes: null },
     { exercise_id: 'e3', sets: 2, reps: 15, weight_kg: null, notes: null },
   ]);
+});
+
+test('recommendation: kept per exercise, sent only when filled, at most 1000 characters (правка 3в)', () => {
+  const [a, b] = templatePayloadFromDraftExercises([
+    { name: 'Жим', exerciseId: 'e1', sets: '3', recommendation: '  Лопатки сведены ' },
+    { name: 'Тяга', exerciseId: 'e2', sets: '3', recommendation: '   ' },
+  ]);
+  assert.equal(a.recommendation, 'Лопатки сведены');
+  assert.ok(!('recommendation' in b));
+  assert.throws(() => templatePayloadFromDraftExercises([{ name: 'Жим', exerciseId: 'e1', recommendation: 'я'.repeat(1001) }]), /не больше 1000/);
+  assert.equal(normalizeSessionDetail(RAW).exercises[0].recommendation, 'Локти прижаты');
+  assert.equal(normalizeSessionDetail(RAW).exercises[1].recommendation, null);
+  const html = sessionDetailHtml(normalizeSessionDetail(RAW), { backHref: '#/x', backLabel: 'x' });
+  assert.match(html, /<div class="session-ex-rec"><b>Рекомендация тренера:<\/b> Локти прижаты<\/div>/);
+  assert.equal(html.match(/session-ex-rec/g)?.length, 1);
 });
 
 test('sessionPayloadFromDraft: catalogue only; blank blocks skipped; kept rows by name', () => {

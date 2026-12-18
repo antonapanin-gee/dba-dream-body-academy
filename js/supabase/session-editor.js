@@ -8,14 +8,14 @@ import { unwrap } from './client.js';
 import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 
 const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, '
-  + 'session_exercises(id, exercise_id, name, position, notes, '
+  + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
   + 'session_sets(set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
 
 /**
  * @typedef {{ set_number: number, target_reps: number | null, target_weight_kg: number | string | null,
  *   reps: number | null, weight_kg: number | string | null, is_completed: boolean }} SessionSet
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
- *   sets: SessionSet[] }} SessionExercise
+ *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, status: string, client_id: string,
  *   trainer_id: string | null, exercises: SessionExercise[] }} SessionDetail
  */
@@ -35,6 +35,7 @@ export function normalizeSessionDetail(row) {
       name: String(e.name ?? ''),
       position: Number(e.position) || 0,
       notes: e.notes ?? null,
+      recommendation: e.recommendation ?? null,
       sets: (Array.isArray(e.session_sets) ? e.session_sets : [])
         .map((/** @type {any} */ s) => ({
           set_number: Number(s.set_number) || 0,
@@ -95,13 +96,14 @@ const numText = (v) => (v === null || v === undefined || v === '' ? '' : String(
 export function sessionToDraft(detail) {
   const exercises = detail.exercises.map((e) => {
     const first = e.sets[0];
-    /** @type {{ name: string, sets: string, reps: string, weight: string, note: string, exerciseId?: string, keptName?: string }} */
+    /** @type {{ name: string, sets: string, reps: string, weight: string, note: string, recommendation: string, exerciseId?: string, keptName?: string }} */
     const block = {
       name: e.name,
       sets: e.sets.length ? String(e.sets.length) : '',
       reps: first ? numText(first.target_reps) : '',
       weight: first ? numText(first.target_weight_kg) : '',
       note: e.notes || '',
+      recommendation: e.recommendation || '',
     };
     if (e.exercise_id) block.exerciseId = e.exercise_id;
     else block.keptName = e.name;
@@ -114,7 +116,7 @@ export function sessionToDraft(detail) {
  * Constructor draft -> update_assigned_session exercises. Catalogue
  * exercises only (same rule and message as the assign flow), except an
  * unchanged row whose catalogue exercise was deleted.
- * @param {Array<{ exerciseId?: string, keptName?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string }>} draft
+ * @param {Array<{ exerciseId?: string, keptName?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string }>} draft
  */
 export function sessionPayloadFromDraft(draft) {
   const items = (draft || []).filter((e) => (e.name || '').trim());
@@ -130,6 +132,7 @@ export function sessionPayloadFromDraft(draft) {
       reps: row.target_reps,
       weight_kg: row.target_weight_kg,
       notes: row.notes,
+      ...(row.recommendation ? { recommendation: row.recommendation } : {}),
     };
     return kept ? { ...payload, name } : payload;
   });
