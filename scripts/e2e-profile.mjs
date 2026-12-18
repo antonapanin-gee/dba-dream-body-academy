@@ -127,10 +127,11 @@ try {
     await page.click('#email-btn');
     await page.waitForSelector('#email-msg[data-state]', { timeout: 15000 });
     const emailMsg = (await page.textContent('#email-msg')) || '';
-    // example.com has no mail server: Supabase Auth refuses to mail it (email_address_invalid)
-    // — the request reached Auth, the UI explained it. A real mailbox is the owner's manual check.
-    check('e-mail change requested from the form (sent, or example.com refused by the mail-domain check)',
-      emailMsg.includes(`Письмо отправлено на ${newEmail}`) || emailMsg.includes('в адресе ошибка'), emailMsg);
+    // example.com has no mail server: Supabase Auth refuses to mail it (email_address_invalid), and
+    // the built-in mailer allows ~2 letters an hour (over_email_send_rate_limit). Either refusal
+    // means the request reached Auth and the form explained it; a real mailbox is the owner's check.
+    check('e-mail change requested from the form (sent, or refused by Auth\'s mail checks with a clear message)',
+      emailMsg.includes(`Письмо отправлено на ${newEmail}`) || emailMsg.includes('в адресе ошибка') || emailMsg.includes('Слишком много запросов'), emailMsg);
     const link = await admin('/generate_link', {
       method: 'POST',
       body: JSON.stringify({ type: 'email_change_new', email, new_email: newEmail, redirect_to: `${base}account.html?email=changed` }),
