@@ -38,7 +38,8 @@ export function createFakeSupabase({ userId = '00000000-0000-0000-0000-000000000
     auth: {
       getUser: async () => ({ data: { user: userId ? { id: userId } : null }, error: null }),
       signUp: async (args) => { calls.push({ type: 'auth', op: 'signUp', args }); return { data: { user: { id: userId } }, error: null }; },
-      signInWithPassword: async (args) => { calls.push({ type: 'auth', op: 'signIn', args }); return { data: {}, error: null }; },
+      signInWithPassword: async (args) => { calls.push({ type: 'auth', op: 'signIn', args }); return take('auth:signIn', { data: {}, error: null }); },
+      updateUser: async (attrs, options) => { calls.push({ type: 'auth', op: 'updateUser', args: attrs, options }); return take('auth:updateUser', { data: { user: { id: userId } }, error: null }); },
     },
     from: (table) => builder(table),
     rpc: async (fn, args) => { calls.push({ type: 'rpc', fn, args }); return take(`rpc:${fn}`); },

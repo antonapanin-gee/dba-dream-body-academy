@@ -18,13 +18,15 @@ import * as myTrainer from './my-trainer.js';
 import * as traineeAssign from './trainee-assign.js';
 import * as sessionEditor from './session-editor.js';
 import * as notifications from './notifications.js';
+import * as profile from './profile.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
 const supabase = createDbaClient({ createClient });
 
 // Pure helpers that do NOT take the client as first argument.
-const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft']);
+const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft',
+  'cleanName', 'nameProblem', 'normalizeEmail', 'emailProblem', 'profileErrorMessage', 'emailState']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -44,4 +46,5 @@ export const dba = {
   traineeAssign: bind(traineeAssign),
   sessionEditor: bind(sessionEditor),
   notifications: bind(notifications),
+  profile: bind(profile),
 };

@@ -77,12 +77,18 @@ token_verifications = 30
 
 [auth.email]
 enabled = true
-double_confirm_changes = true
+# DBA-M01 правка 1 (2026-12-18): the e-mail change link goes to the NEW address only
+# (live: mailer_secure_email_change_enabled=false, workflow task set-email-change).
+double_confirm_changes = false
 enable_confirmations = true
 secure_password_change = true
 max_frequency = "1m0s"
 otp_length = 6
 otp_expiry = 3600
+
+[auth.email.template.email_change]
+subject = "DBA: подтвердите новый e-mail"
+content_path = "./supabase/templates/email-change.html"
 
 [auth.sms]
 enabled = false

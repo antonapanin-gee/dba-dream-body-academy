@@ -472,6 +472,67 @@ for (const width of [1280, 390]) {
   check('J password sign-in marks registration completed', true);
   await ctx.close();
 }
+// P. DBA-M01 (правка 1): editable profile on account.html — name, e-mail change, password; no «Каталоги» block.
+for (const width of [1280, 390]) {
+  const user = { id: 'u7', email: 'anna@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + 'account.html', {
+    hashValid: true, storedSession: true, user, password: 'old12345', profile: { id: 'u7', account_role: 'client', full_name: 'Анна' },
+  });
+  await page.setViewportSize({ width, height: 900 });
+  await page.locator('#signed-in').waitFor({ state: 'visible', timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('me-email').textContent === 'anna@example.com', null, { timeout: 8000 });
+  const P = `P profile ${width}px:`;
+  check(`${P} no «Каталоги» block`, !(await page.locator('#signed-in').innerText()).includes('Каталоги') && !(await page.locator('#count-foods').count()));
+  check(`${P} name prefilled`, (await page.inputValue('#name-input')) === 'Анна');
+  // name
+  await page.fill('#name-input', '  ');
+  await page.click('#name-btn');
+  check(`${P} empty name refused`, (await page.textContent('#name-msg')).includes('Введите имя'));
+  await page.fill('#name-input', 'Анна Петрова');
+  await page.click('#name-btn');
+  await page.waitForFunction(() => document.getElementById('name-msg').textContent === 'Имя сохранено', null, { timeout: 8000 });
+  let c = await calls(page);
+  check(`${P} name saved to profile + metadata`, c.some(([k, a]) => k === 'profiles.update' && a.full_name === 'Анна Петрова') && c.some(([k, a]) => k === 'updateUser' && a.data?.full_name === 'Анна Петрова'));
+  check(`${P} name shown`, (await page.textContent('#me-name')) === 'Анна Петрова');
+  // e-mail
+  await page.fill('#email-input', 'ANNA@example.com');
+  await page.click('#email-btn');
+  check(`${P} same e-mail refused`, (await page.textContent('#email-msg')).includes('текущий'));
+  await page.fill('#email-input', 'anna.new@example.com');
+  await page.click('#email-btn');
+  await page.waitForFunction(() => document.getElementById('email-msg').dataset.state === 'ok', null, { timeout: 8000 });
+  c = await calls(page);
+  check(`${P} e-mail change requested with redirect back`, c.some(([k, a, o]) => k === 'updateUser' && a.email === 'anna.new@example.com' && o?.emailRedirectTo === BASE + 'account.html?email=changed'), JSON.stringify(c.filter(([k]) => k === 'updateUser')));
+  check(`${P} letter message names the new address`, (await page.textContent('#email-msg')).includes('Письмо отправлено на anna.new@example.com'));
+  check(`${P} pending change shown`, await page.locator('#email-pending').isVisible() && (await page.textContent('#email-pending')).includes('anna.new@example.com'));
+  check(`${P} current e-mail unchanged until the link`, (await page.textContent('#me-email')) === 'anna@example.com');
+  // password
+  await page.fill('#pw-current', 'wrong999'); await page.fill('#pw-new', 'new12345'); await page.fill('#pw-confirm', 'new12345');
+  await page.click('#password-btn');
+  await page.waitForFunction(() => document.getElementById('password-msg').dataset.state === 'error', null, { timeout: 8000 });
+  check(`${P} wrong current password refused`, (await page.textContent('#password-msg')).includes('Текущий пароль неверный'));
+  check(`${P} nothing saved on a wrong password`, !(await calls(page)).some(([k, a]) => k === 'updateUser' && a.password));
+  await page.fill('#pw-current', 'old12345'); await page.fill('#pw-new', 'new12345'); await page.fill('#pw-confirm', 'new99999');
+  await page.click('#password-btn');
+  check(`${P} mismatch refused`, (await page.textContent('#password-msg')).includes('не совпадают'));
+  await page.fill('#pw-confirm', 'new12345');
+  await page.click('#password-btn');
+  await page.waitForFunction(() => document.getElementById('password-msg').textContent === 'Пароль изменён', null, { timeout: 8000 });
+  c = await calls(page);
+  check(`${P} password saved once after the check`, c.filter(([k, a]) => k === 'updateUser' && a.password === 'new12345').length === 1 && c.some(([k, e]) => k === 'signIn' && e === 'anna@example.com'));
+  check(`${P} fields cleared`, (await page.inputValue('#pw-current')) === '' && (await page.inputValue('#pw-new')) === '');
+  check(`${P} no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  check(`${P} no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// P2. the e-mail confirmation link returns to account.html?email=changed
+{
+  const user = { id: 'u7', email: 'anna.new@example.com', user_metadata: {} };
+  const { page, ctx } = await open(BASE + 'account.html?email=changed', { hashValid: true, storedSession: true, user, profile: { id: 'u7', account_role: 'client', full_name: 'Анна' } });
+  await page.waitForFunction(() => document.getElementById('status').dataset.state === 'email-changed', null, { timeout: 8000 });
+  check('P2 e-mail changed: message + new address', (await page.textContent('#status')).includes('E-mail изменён') && (await page.textContent('#me-email')) === 'anna.new@example.com');
+  await ctx.close();
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

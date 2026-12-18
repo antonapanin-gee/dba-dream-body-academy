@@ -1,6 +1,6 @@
 // Browser e2e against the app (deployed GitHub Pages site, or a local static
 // server in PR checks). With a temporary, pre-confirmed test user it checks:
-//   account.html sign-in, profile and catalogue counts;
+//   account.html sign-in and the editable profile (no catalogue counts since 2026-12-18);
 //   the home page (index.html) recognising that same session (shared sign-in),
 //   rendering the exercise/food catalogue cards from the database;
 //   sign-out from the home page (also signs out account.html); the single
@@ -79,11 +79,14 @@ try {
   await page.waitForSelector('#status[data-state="signed-in"], #status[data-state="error"]', { timeout: 30000 });
   check('sign-in through the deployed page', (await page.getAttribute('#status', 'data-state')) === 'signed-in',
     await page.textContent('#status'));
-  await page.waitForFunction(() => document.getElementById('count-foods')?.textContent !== '…', null, { timeout: 20000 });
+  await page.waitForFunction((n) => document.getElementById('me-name')?.textContent === n, name, { timeout: 20000 }).catch(() => {});
   check('profile name shown (signup trigger)', (await page.textContent('#me-name')) === name);
   check('profile role shown', (await page.textContent('#me-role')) === 'тренер');
-  check(`exercise catalogue count = ${truth.exercises}`, (await page.textContent('#count-exercises')) === String(truth.exercises), await page.textContent('#count-exercises'));
-  check('food catalogue count = 14', (await page.textContent('#count-foods')) === '14', await page.textContent('#count-foods'));
+  // DBA-M01 (правка 1, 2026-12-18): the profile is editable and has no «Каталоги» block.
+  check('profile: name / e-mail / password forms, no «Каталоги» block',
+    (await page.locator('#name-form, #email-form, #password-form').count()) === 3
+    && (await page.locator('#count-exercises, #count-foods').count()) === 0
+    && !((await page.textContent('#signed-in')) || '').includes('Каталоги'));
 
   // --- Home page: shared session + catalogue cards ---------------------------
   const home = `${base}/`;
@@ -239,6 +242,9 @@ try {
       const withItems = groupOpts.find(([v, t]) => v !== '_none' && Number(t.split(' · ')[1]) > 0);
       if (withItems) {
         await page.selectOption('#dba-fav-muscle', withItems[0]);
+        // The list repaints after the change event: wait for it instead of reading the old list.
+        await page.waitForFunction((n) => document.querySelectorAll('#dba-fav-list .dba-draft-name').length === n,
+          Number(withItems[1].split(' · ')[1]), { timeout: 10000 }).catch(() => {});
         const byGroup = await favNames();
         check('muscle-group filter narrows the list', byGroup.length >= 1 && byGroup.length < 3 && !byGroup.includes(ownName), `${withItems[1]}: ${byGroup.join(' | ')}`);
       }
