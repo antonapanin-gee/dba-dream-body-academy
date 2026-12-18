@@ -18,13 +18,16 @@
 #                    (scripts/e2e-profile.mjs): name, password (current one checked), e-mail change
 #                    confirmed on the new address, no «Каталоги» block; 1280/390 px; user deleted
 #   set-email-change DBA-M01 правка 1: e-mail change letter goes to the NEW address only
-#                    (mailer_secure_email_change_enabled=false) and a Russian subject/body (the letter
-#                    needs custom SMTP on the free tier — otherwise a warning, default letter);
-#                    prints the previous values first, then reads back (nothing else touched)
+#                    (mailer_secure_email_change_enabled=false) and Russian letters for e-mail change,
+#                    invitation and sign-in link (supabase/templates/*.html; they need custom SMTP on
+#                    the free tier — otherwise a warning, default letters); prints the previous values
+#                    first, then reads back (nothing else touched)
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
-#   set-smtp         configure custom SMTP on the live project from repository secrets
-#                    SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SENDER_EMAIL,
-#                    SMTP_SENDER_NAME (values are never printed)
+#   set-smtp         DBA-M12/M01 Resend: from the ONE repository secret RESEND_API_KEY — Auth custom
+#                    SMTP (smtp.resend.com:465, noreply@mail.geepix.art) + the unread digest
+#                    (function secrets RESEND_API_KEY/RESEND_FROM/NOTIFY_CRON_SECRET, Vault entries);
+#                    values are never printed
+#   restore-smtp     rollback of set-smtp: built-in mailer, 2 e-mails/hour, digest secrets removed
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
@@ -53,7 +56,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -111,6 +114,50 @@ jobs:
             external_anonymous_users_enabled, security_captcha_enabled,
             custom_smtp_configured: ((.smtp_host // "") != ""),
             rate_limit_email_sent, jwt_exp, refresh_token_rotation_enabled }'
+      - name: E-mail delivery — Auth SMTP and letters (rollback snapshot; no secret, addresses masked)
+        run: |
+          # The repository is public, so are these logs: addresses are printed as «a***@domain».
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '
+            def mask: if (. // "") == "" then null elif test("@") then (.[0:1] + "***@" + (split("@")[1])) else (.[0:1] + "***") end;
+            def ru($k): ((.[$k] // "") | test("[А-Яа-яЁё]"));
+            { custom_smtp_configured: ((.smtp_host // "") != ""),
+              smtp_host, smtp_port, smtp_user: (.smtp_user | mask), smtp_admin_email: (.smtp_admin_email | mask),
+              smtp_sender_name, smtp_password_set: ((.smtp_pass // "") != ""),
+              smtp_max_frequency, rate_limit_email_sent, mailer_secure_email_change_enabled,
+              letters: {
+                email_change: { subject: .mailer_subjects_email_change, russian_body: ru("mailer_templates_email_change_content") },
+                invite:       { subject: .mailer_subjects_invite,       russian_body: ru("mailer_templates_invite_content") },
+                magic_link:   { subject: .mailer_subjects_magic_link,   russian_body: ru("mailer_templates_magic_link_content") } } }'
+      - name: Unread digest — Edge Function secret and Vault NAMES only (DBA-M12)
+        run: |
+          names="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" | jq -r '[.[].name]')"
+          for n in RESEND_API_KEY RESEND_FROM NOTIFY_CRON_SECRET; do
+            echo "function secret $n: $(jq -r --arg n "$n" 'if index($n) then "set" else "NOT set" end' <<<"$names")"
+          done
+          q="select name from vault.secrets where name in ('notify_unread_url', 'notify_cron_secret') order by name"
+          vault="$(curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+                        -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query")"
+          for n in notify_unread_url notify_cron_secret; do
+            echo "vault entry $n: $(jq -r --arg n "$n" 'if any(.[]; .name == $n) then "set" else "NOT set" end' <<<"$vault")"
+          done
+          echo "notify-unread: $(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions" \
+                                 | jq -r '[.[] | select(.slug == "notify-unread") | "deployed v\(.version), \(.status)"][0] // "not deployed"')"
+      - name: Repository secrets for e-mail — set or not (values are never printed)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_SENDER_EMAIL: ${{ secrets.SMTP_SENDER_EMAIL }}
+          SMTP_SENDER_NAME: ${{ secrets.SMTP_SENDER_NAME }}
+        run: |
+          for n in RESEND_API_KEY SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER_EMAIL SMTP_SENDER_NAME; do
+            echo "repository secret $n: $([ -n "${!n}" ] && echo set || echo 'NOT set')"
+          done
+          # The host is compared, never printed (a printed secret value is masked anyway).
+          case "$SMTP_HOST" in "") ;; smtp.gmail.com) echo "SMTP_HOST: the Gmail server";; smtp.resend.com) echo "SMTP_HOST: the Resend server";;
+            *) echo "SMTP_HOST: another server";; esac
       - name: Deployed site reachability
         run: |
           for u in https://dba.geepix.art/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
@@ -596,9 +643,11 @@ jobs:
       - name: Previous values (to restore if ever needed)
         run: |
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
-            mailer_secure_email_change_enabled, mailer_subjects_email_change,
-            email_change_template_set: ((.mailer_templates_email_change_content // "") != "") }'
-      - name: E-mail change confirmed on the new address only, Russian letter (no other Auth setting is touched)
+            mailer_secure_email_change_enabled, mailer_subjects_email_change, mailer_subjects_invite, mailer_subjects_magic_link,
+            email_change_template_set: ((.mailer_templates_email_change_content // "") != ""),
+            invite_template_set: ((.mailer_templates_invite_content // "") != ""),
+            magic_link_template_set: ((.mailer_templates_magic_link_content // "") != "") }'
+      - name: E-mail change confirmed on the new address only; Russian letters — e-mail change, invitation, sign-in link (no other Auth setting is touched)
         run: |
           # Two PATCHes (the flag, then the letter) so a refusal of one names itself; the API's
           # error text is printed (it never contains a secret).
@@ -609,61 +658,154 @@ jobs:
             echo "$1: accepted"
           }
           patch "secure e-mail change off" '{"mailer_secure_email_change_enabled": false}'
-          body="$(jq -n --rawfile tpl supabase/templates/email-change.html \
-                  '{mailer_subjects_email_change: "DBA: подтвердите новый e-mail", mailer_templates_email_change_content: $tpl}')"
+          # The same subjects and files as supabase/config.toml ([auth.email.template.*]).
+          body="$(jq -n --rawfile change supabase/templates/email-change.html --rawfile invite supabase/templates/invite.html \
+                        --rawfile magic supabase/templates/magic-link.html \
+                  '{mailer_subjects_email_change: "DBA: подтвердите новый e-mail", mailer_templates_email_change_content: $change,
+                    mailer_subjects_invite: "DBA: приглашение от тренера",       mailer_templates_invite_content: $invite,
+                    mailer_subjects_magic_link: "DBA: вход в аккаунт",           mailer_templates_magic_link_content: $magic}')"
           # Supabase refuses template changes on the free tier with its built-in mailer
-          # (entitlement_required) — the letter then stays the default English one. That is a
+          # (entitlement_required) — the letters then stay the default English ones. That is a
           # warning, not a failure: the new-address-only rule above is what the flow needs.
-          patch "Russian e-mail change letter" "$body" || echo "::warning::The Russian letter needs custom SMTP (task set-smtp) — the default English letter is used meanwhile."
+          patch "Russian letters (e-mail change, invitation, sign-in link)" "$body" || echo "::warning::The Russian letters need custom SMTP (task set-smtp) — the default English letters are used meanwhile."
       - name: Read back
         run: |
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" > /tmp/auth.json
-          jq '{ mailer_secure_email_change_enabled, mailer_subjects_email_change,
-                russian_template: ((.mailer_templates_email_change_content // "") | contains("Подтвердите новый e-mail")),
+          jq '{ mailer_secure_email_change_enabled,
+                subjects: [.mailer_subjects_email_change, .mailer_subjects_invite, .mailer_subjects_magic_link],
+                russian_email_change: ((.mailer_templates_email_change_content // "") | contains("Подтвердите новый e-mail")),
+                russian_invite: ((.mailer_templates_invite_content // "") | contains("Принять приглашение")),
+                russian_magic_link: ((.mailer_templates_magic_link_content // "") | contains("Войти в DBA")),
                 custom_smtp_configured: ((.smtp_host // "") != "") }' /tmp/auth.json
           jq -e '.mailer_secure_email_change_enabled == false' /tmp/auth.json >/dev/null && echo "OK: the e-mail change link goes to the new address only"
 
   set-smtp:
+    # DBA-M12/M01 Resend: ONE repository secret, RESEND_API_KEY (a Resend key with Sending access
+    # for mail.geepix.art), is spread by this job to both places that send mail:
+    #   1. Auth custom SMTP (smtp.resend.com:465, user "resend", password = the key) — Auth letters
+    #      (e-mail change, invitation, sign-in link) and a higher e-mail rate limit;
+    #   2. the Edge Function secrets RESEND_API_KEY, RESEND_FROM and a fresh NOTIFY_CRON_SECRET,
+    #      plus the Vault entries notify_unread_url / notify_cron_secret the pg_cron tick reads —
+    #      the unread digest (notify-unread).
+    # Nothing is printed but names, flags and masked addresses. Roll back with restore-smtp.
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-smtp'
     runs-on: ubuntu-24.04
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SMTP_HOST: ${{ secrets.SMTP_HOST }}
-      SMTP_PORT: ${{ secrets.SMTP_PORT }}
-      SMTP_USER: ${{ secrets.SMTP_USER }}
-      SMTP_PASS: ${{ secrets.SMTP_PASS }}
-      SMTP_SENDER_EMAIL: ${{ secrets.SMTP_SENDER_EMAIL }}
-      SMTP_SENDER_NAME: ${{ secrets.SMTP_SENDER_NAME }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_RATE_LIMIT: ${{ inputs.email_rate_limit }}
+      SMTP_HOST: smtp.resend.com
+      SMTP_PORT: "465"
+      SMTP_USER: resend
+      SENDER_EMAIL: noreply@mail.geepix.art
+      SENDER_NAME: "DBA — Dream Body Academy"
     steps:
-      - name: Check the SMTP secrets are configured (names only)
+      - name: Check the RESEND_API_KEY repository secret (presence and shape only)
         run: |
-          missing=""
-          for name in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER_EMAIL SMTP_SENDER_NAME; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing (Settings -> Secrets and variables -> Actions). Nothing was changed."
+          if [ -z "$RESEND_API_KEY" ]; then
+            echo "::error::Repository secret RESEND_API_KEY is not set (Settings -> Secrets and variables -> Actions). Nothing was changed."
             exit 1
           fi
-          [[ "$SMTP_PORT" =~ ^[0-9]+$ ]] || { echo "::error::SMTP_PORT must be a number"; exit 1; }
+          case "$RESEND_API_KEY" in re_*) echo "RESEND_API_KEY: set, Resend key format";;
+            *) echo "::error::RESEND_API_KEY does not look like a Resend API key (re_...). Nothing was changed."; exit 1;; esac
           [[ "$EMAIL_RATE_LIMIT" =~ ^[0-9]+$ ]] || { echo "::error::email_rate_limit must be a number"; exit 1; }
-      - name: Set custom SMTP on the live project (no other Auth setting is touched)
+      - name: Snapshot before (for restore-smtp; no secret, addresses masked)
         run: |
-          body="$(jq -n --arg host "$SMTP_HOST" --arg port "$SMTP_PORT" --arg user "$SMTP_USER" --arg pass "$SMTP_PASS" \
-                        --arg from "$SMTP_SENDER_EMAIL" --arg name "$SMTP_SENDER_NAME" --argjson rate "$EMAIL_RATE_LIMIT" \
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '
+            def mask: if (. // "") == "" then null elif contains("@") then (.[0:1] + "***@" + (split("@")[1])) else (.[0:1] + "***") end;
+            { custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_port, smtp_user: (.smtp_user | mask),
+              smtp_admin_email: (.smtp_admin_email | mask), smtp_sender_name, smtp_password_set: ((.smtp_pass // "") != ""),
+              rate_limit_email_sent }'
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
+            | jq -r '[.[].name] as $n | ["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
+      - name: "1/2 Auth custom SMTP via Resend (no other Auth setting is touched)"
+        run: |
+          body="$(jq -n --arg host "$SMTP_HOST" --arg port "$SMTP_PORT" --arg user "$SMTP_USER" --arg pass "$RESEND_API_KEY" \
+                        --arg from "$SENDER_EMAIL" --arg name "$SENDER_NAME" --argjson rate "$EMAIL_RATE_LIMIT" \
                   '{smtp_host: $host, smtp_port: $port, smtp_user: $user, smtp_pass: $pass,
                     smtp_admin_email: $from, smtp_sender_name: $name, rate_limit_email_sent: $rate}')"
-          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" >/dev/null
-          echo "PATCH accepted"
-      - name: Read back (non-secret fields only)
+          code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                       -H "Content-Type: application/json" -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth")"
+          if [ "$code" -ge 300 ]; then echo "::error::Auth SMTP: HTTP $code $(head -c 600 /tmp/resp.json)"; exit 1; fi
+          echo "Auth SMTP: accepted"
+      - name: "2/2 Unread digest — Edge Function secrets and Vault entries"
         run: |
-          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
-            custom_smtp_configured: ((.smtp_host // "") != ""),
-            smtp_host, smtp_port, smtp_admin_email, smtp_sender_name,
-            smtp_password_set: ((.smtp_pass // "") != ""),
-            rate_limit_email_sent }'
+          cron_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$cron_secret"
+          body="$(jq -n --arg key "$RESEND_API_KEY" --arg from "$SENDER_NAME <$SENDER_EMAIL>" --arg cron "$cron_secret" \
+                  '[{name: "RESEND_API_KEY", value: $key}, {name: "RESEND_FROM", value: $from}, {name: "NOTIFY_CRON_SECRET", value: $cron}]')"
+          code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                       -H "Content-Type: application/json" -d "$body" "$MGMT/projects/$PROJECT_REF/secrets")"
+          if [ "$code" -ge 300 ]; then echo "::error::Function secrets: HTTP $code $(head -c 600 /tmp/resp.json)"; exit 1; fi
+          echo "Function secrets RESEND_API_KEY, RESEND_FROM, NOTIFY_CRON_SECRET: accepted"
+          # Create or update the two Vault entries private.notify_unread_tick() reads
+          # (migration 20261217090000); notify_cron_secret = the same value as NOTIFY_CRON_SECRET.
+          q="do \$v\$ declare v_id uuid; begin
+               select id into v_id from vault.secrets where name = 'notify_unread_url';
+               if v_id is null then perform vault.create_secret('$SUPABASE_URL/functions/v1/notify-unread', 'notify_unread_url');
+               else perform vault.update_secret(v_id, '$SUPABASE_URL/functions/v1/notify-unread'); end if;
+               select id into v_id from vault.secrets where name = 'notify_cron_secret';
+               if v_id is null then perform vault.create_secret('$cron_secret', 'notify_cron_secret');
+               else perform vault.update_secret(v_id, '$cron_secret'); end if;
+             end \$v\$;"
+          code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                       -H "Content-Type: application/json" -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query")"
+          if [ "$code" -ge 300 ]; then echo "::error::Vault: HTTP $code $(head -c 600 /tmp/resp.json)"; exit 1; fi
+          echo "Vault notify_unread_url, notify_cron_secret: written"
+      - name: Read back (names, flags and masked addresses only)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" > /tmp/auth.json
+          jq 'def mask: if (. // "") == "" then null else (.[0:1] + "***@" + (split("@")[1])) end;
+              { custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_port,
+                smtp_admin_email: (.smtp_admin_email | mask), smtp_sender_name,
+                smtp_password_set: ((.smtp_pass // "") != ""), rate_limit_email_sent }' /tmp/auth.json
+          jq -e '.smtp_host == env.SMTP_HOST' /tmp/auth.json >/dev/null || { echo "::error::Auth SMTP host was not saved"; exit 1; }
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
+            | jq -r '[.[].name] as $n | ["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d '{"query": "select name from vault.secrets where name in ('"'"'notify_unread_url'"'"','"'"'notify_cron_secret'"'"') order by name"}' \
+               "$MGMT/projects/$PROJECT_REF/database/query" | jq -r '"Vault entries: \(map(.name) | join(", "))"'
+          echo "Next: task set-email-change applies the Russian letters (needs this SMTP)."
+
+  restore-smtp:
+    # Rollback of set-smtp to the state before Resend (inspect 2026-12-18): the built-in Supabase
+    # mailer (no custom SMTP), 2 Auth e-mails per hour, the unread digest disabled (no function
+    # secrets, no Vault entries — the function then answers { disabled: true }).
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'restore-smtp'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Auth back to the built-in mailer, 2 e-mails per hour (no other Auth setting is touched)
+        run: |
+          patch() {
+            curl -sS -o /tmp/resp.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                 -H "Content-Type: application/json" -d "$1" "$MGMT/projects/$PROJECT_REF/config/auth"
+          }
+          # An empty host switches custom SMTP off; if the API wants nulls instead, the second form is tried.
+          code="$(patch '{"smtp_host": "", "smtp_port": "", "smtp_user": "", "smtp_pass": "", "smtp_admin_email": "", "smtp_sender_name": "", "rate_limit_email_sent": 2}')"
+          if [ "$code" -ge 300 ]; then
+            echo "empty strings refused (HTTP $code $(head -c 300 /tmp/resp.json)); trying nulls"
+            code="$(patch '{"smtp_host": null, "smtp_port": null, "smtp_user": null, "smtp_pass": null, "smtp_admin_email": null, "smtp_sender_name": null, "rate_limit_email_sent": 2}')"
+            if [ "$code" -ge 300 ]; then echo "::error::Auth SMTP restore: HTTP $code $(head -c 600 /tmp/resp.json)"; exit 1; fi
+          fi
+          echo "Auth SMTP restore: accepted"
+      - name: Unread digest off — remove the function secrets and Vault entries
+        run: |
+          code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X DELETE -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                       -H "Content-Type: application/json" -d '["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"]' "$MGMT/projects/$PROJECT_REF/secrets")"
+          if [ "$code" -ge 300 ]; then echo "::error::Function secrets: HTTP $code $(head -c 600 /tmp/resp.json)"; exit 1; fi
+          echo "Function secrets removed"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d '{"query": "delete from vault.secrets where name in ('"'"'notify_unread_url'"'"','"'"'notify_cron_secret'"'"')"}' \
+               "$MGMT/projects/$PROJECT_REF/database/query" >/dev/null
+          echo "Vault entries removed"
+      - name: Read back
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" \
+            | jq '{ custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_port, rate_limit_email_sent }'
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
+            | jq -r '[.[].name] as $n | ["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
 
   set-auth-urls:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-auth-urls'
