@@ -103,6 +103,7 @@ test('getTrainerCard: trainer accounts only, details cleaned', async () => {
   const card = await getTrainerCard(sb, 't');
   assert.deepEqual(card?.details, { info: 'A' });
   assert.ok(sb.calls[0].chain.some(([m, c, v]) => m === 'eq' && c === 'account_role' && v === 'trainer'));
+  assert.deepEqual(sb.calls[0].chain.find(([m]) => m === 'select'), ['select', '*'], 'works before the trainer_details migration');
   assert.deepEqual(cleanTrainerDetails([1]), {});
 });
 
@@ -115,6 +116,15 @@ test('saveMyTrainerCard: writes own row; a non-http photo is not written', async
   assert.ok(!('avatar_url' in patch), 'data: URL is not written');
   assert.deepEqual(patch.trainer_details, { info: 'i' });
   assert.ok(chain.some(([m, c, v]) => m === 'eq' && c === 'id' && v === ME));
+});
+
+test('saveMyTrainerCard: before the migration the rest is still saved', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'from:profiles': [
+    { data: null, error: { message: 'Could not find the \'trainer_details\' column of \'profiles\'' } },
+    { data: { id: ME }, error: null }] } });
+  assert.deepEqual(await saveMyTrainerCard(sb, { name: 'М', bio: 'b', details: { info: 'i' } }), { id: ME });
+  const second = sb.calls[1].chain.find(([m]) => m === 'update')[1];
+  assert.ok(!('trainer_details' in second) && second.bio === 'b');
 });
 
 // ------------------------------------------------------------------ the page

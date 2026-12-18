@@ -586,8 +586,8 @@ function trainerProfileData(){
 function trainerProfile(){
  if(user?.role==='trainer'){
   ensureMyTrainerProfile();
-  if(myTrainerProfile.userId!==user.id||['idle','loading'].includes(myTrainerProfile.status))return '<div class="card"><p class="mut">Загрузка профиля…</p></div>';
-  if(myTrainerProfile.status==='error')return `<div class="card"><p>Не удалось загрузить профиль: ${esc(myTrainerProfile.error)}</p><button type="button" onclick="myTrainerProfile.status='idle';render()">Повторить</button></div>`}
+  if(myTrainerProfile.userId!==user.id||['idle','loading'].includes(myTrainerProfile.status))return '<div class="grid"><div class="card"><h2>Мой профиль</h2><p class="mut">Загрузка профиля…</p></div></div>';
+  if(myTrainerProfile.status==='error')return `<div class="grid"><div class="card"><h2>Мой профиль</h2><p>Не удалось загрузить профиль: ${esc(myTrainerProfile.error)}</p><button type="button" onclick="myTrainerProfile.status='idle';render()">Повторить</button></div></div>`}
  const pr=trainerProfileData();
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
  ${pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}

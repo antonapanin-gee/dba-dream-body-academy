@@ -62,8 +62,9 @@ export function cleanTrainerDetails(raw) {
  * @param {any} sb @param {string} trainerId
  */
 export async function getTrainerCard(sb, trainerId) {
+  // select('*'): works before and after migration 20261217120000 adds trainer_details.
   const row = unwrap(await sb.from('profiles')
-    .select('id, full_name, avatar_url, bio, phone, trainer_details')
+    .select('*')
     .eq('id', trainerId)
     .eq('account_role', 'trainer')
     .maybeSingle());
@@ -109,8 +110,13 @@ export async function saveMyTrainerCard(sb, card) {
   const photo = String(card.photo ?? '').trim();
   if (!photo) patch.avatar_url = null;
   else if (/^https?:\/\//i.test(photo) && photo.length <= 1024) patch.avatar_url = photo;
-  return unwrap(await sb.from('profiles').update(patch).eq('id', me)
-    .select('id, full_name, avatar_url, bio, phone, trainer_details').single());
+  const res = await sb.from('profiles').update(patch).eq('id', me).select('*').single();
+  // Before migration 20261217120000 the column does not exist yet: save the rest.
+  if (res.error && /trainer_details/.test(String(res.error.message || ''))) {
+    delete patch.trainer_details;
+    return unwrap(await sb.from('profiles').update(patch).eq('id', me).select('*').single());
+  }
+  return unwrap(res);
 }
 
 /** The signed-in user's own trainer card (for the #/trainer edit form). @param {any} sb */
