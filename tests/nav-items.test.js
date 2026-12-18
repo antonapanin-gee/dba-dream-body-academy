@@ -17,17 +17,21 @@ function extract(name) {
   throw new Error(name);
 }
 /** index.html nav() for a role: [href, plain label] without «Аккаунт». @param {string} role */
-function indexNav(role) {
+function indexNav(role, foodCatalogue = false) {
   const el = { innerHTML: '' };
-  new Function('user', '$', 'routeFromHash', `${extract('nav')}\nnav();`)(
-    role ? { role } : null, () => el, () => ({ key: 'home' }));
+  new Function('user', '$', 'routeFromHash', 'window', `${extract('nav')}\nnav();`)(
+    role ? { role } : null, () => el, () => ({ key: 'home' }), { DBA_FEATURES: { foodCatalogue } });
   return [...el.innerHTML.matchAll(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/g)]
     .map(([, href, label]) => ({ href, label: label.replace(/<[^>]+>/g, '').trim() }))
     .filter((i) => i.label !== 'Аккаунт');
 }
 
 test('index.html nav() and navDestinations() list the same items for every role', () => {
-  for (const role of ['trainer', 'client', 'club', '']) assert.deepEqual(indexNav(role), navDestinations(role), role || 'signed out');
+  for (const role of ['trainer', 'client', 'club', '']) {
+    for (const foodCatalogue of [false, true]) {
+      assert.deepEqual(indexNav(role, foodCatalogue), navDestinations(role, { foodCatalogue }), `${role || 'signed out'} foods=${foodCatalogue}`);
+    }
+  }
 });
 
 test('a client never gets the trainer items', () => {
@@ -48,4 +52,11 @@ test('navLinksHtml prefixes app routes for account.html and ends with «Акка
 test('account.html has no static trainer links in its drawer', () => {
   const drawer = account.slice(account.indexOf('<aside id="dba-drawer"'), account.indexOf('</aside>'));
   assert.doesNotMatch(drawer, /#\/trainees|#\/packages|#\/favorites/);
+});
+
+test('DBA-M07 правка 4: the catalogue item drops «КБЖУ» while the food catalogue is hidden', () => {
+  assert.equal(navDestinations('client', { foodCatalogue: false }).at(-1)?.label, 'Каталог упражнений');
+  assert.equal(navDestinations('client', { foodCatalogue: true }).at(-1)?.label, 'Каталоги упражнений и КБЖУ');
+  assert.equal(navDestinations('trainer').at(-1)?.label, 'Каталог упражнений', 'no flags loaded = hidden');
+  assert.match(account, /<a href="\.\/#\/catalogue">Каталог упражнений<\/a>/);
 });

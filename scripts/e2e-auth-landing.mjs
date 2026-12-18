@@ -561,6 +561,34 @@ for (const [role, width] of [['client', 1280], ['client', 390], ['trainer', 1280
   check('Q account menu signed out: common items only', !labels.some((l) => /Мои|Моя|Мой/.test(l)), labels.join(', '));
   await ctx.close();
 }
+// U. DBA-M07 правка 4: the food (KBJU) catalogue is hidden by the foodCatalogue flag (js/features.js);
+// switching the flag on brings the block and the menu label back.
+for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+  if (flag) await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: true });' }));
+  const food = { id: 'f1', name: 'Гречка', kcal_per_100g: 343, protein_per_100g: 13, fat_per_100g: 3.4, carbs_per_100g: 72, owner_id: null };
+  await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, storedSession: true, user: { id: 'u9', email: 'u9@example.com', user_metadata: {} },
+    profile: { id: 'u9', account_role: 'client', full_name: 'U' }, tables: { foods: [food], exercises: [] } });
+  await page.goto(BASE + '#/catalogue');
+  await page.waitForSelector('#dba-catalogue[data-state="ready"], #dba-catalogue[data-state="error"]', { timeout: 10000 });
+  const U = `U food catalogue ${flag ? 'ON' : 'off'} ${width}px:`;
+  const text = await page.textContent('#dba-catalogue');
+  const navLabel = await page.locator('#nav a[href="#/catalogue"]').textContent();
+  if (!flag) {
+    check(`${U} no «Продукты (КБЖУ)» block`, !text.includes('Продукты (КБЖУ)') && (await page.locator('#dba-food-cards').count()) === 0);
+    check(`${U} title and menu «Каталог упражнений»`, (await page.textContent('#dba-catalogue-title')) === 'Каталог упражнений' && navLabel === 'Каталог упражнений', navLabel);
+    check(`${U} exercises still there`, (await page.locator('#dba-exercise-cards').count()) === 1);
+  } else {
+    check(`${U} the block comes back with the foods`, text.includes('Продукты (КБЖУ)') && (await page.locator('#dba-food-cards .dba-card').count()) === 1);
+    check(`${U} menu label back to «Каталоги упражнений и КБЖУ»`, navLabel === 'Каталоги упражнений и КБЖУ', navLabel);
+  }
+  check(`${U} no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

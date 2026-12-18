@@ -117,6 +117,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - No two **active** plans of one client overlap in dates (DB exclusion constraint).
   - Client owns the diary; active trainer can read it but not edit.
   - Daily summary returns weekday-specific targets when present, otherwise the default.
+- **Food catalogue hidden (правка 4, owner-approved 2026-12-18):** the «Продукты (КБЖУ)» block of the catalogue page (`#/catalogue`, 14 global foods) is hidden by the feature flag `foodCatalogue` in `js/features.js` (classic script in `<head>` of `index.html` and `account.html`; ES modules read it through `js/supabase/features.js`, a missing flag = off). While it is off the page makes no `foods` request, the title and the menu item read «Каталог упражнений» (was «Каталоги упражнений и КБЖУ»). Nothing is deleted: `foods`, `nutrition.js`, `foodCard` stay; `foodCatalogue: true` brings the block and the label back. Trainer nutrition plans and the client's daily summary (`get_daily_nutrition`) are not affected. Other links to the food catalogue: none (the profile's «Каталоги» counts were removed by правка 1). Tests: `tests/features.test.js`, `tests/nav-items.test.js`, browser scenario U (flag off at 1280/390 px, flag on), `scripts/e2e-deployed.mjs`.
 - **[ASSUMPTION]** Macros are stored per diary entry (snapshot), not recomputed from the catalogue.
 
 ## DBA-M08 — Progress tracking
