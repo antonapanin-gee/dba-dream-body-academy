@@ -14,6 +14,12 @@
 #   invite-e2e       invitation smoke test against the LIVE functions (scripts/e2e-invite.mjs):
 #                    temporary trainer invites a temporary client, client accepts the link,
 #                    trainer sees an active client; both test users are deleted at the end
+#   profile-e2e      DBA-M01 правка 1 (2026-12-18): editable profile on deployed_url
+#                    (scripts/e2e-profile.mjs): name, password (current one checked), e-mail change
+#                    confirmed on the new address, no «Каталоги» block; 1280/390 px; user deleted
+#   set-email-change DBA-M01 правка 1: e-mail change letter goes to the NEW address only
+#                    (mailer_secure_email_change_enabled=false) with a Russian subject/body;
+#                    prints the previous values first, then reads back (nothing else touched)
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
 #   set-smtp         configure custom SMTP on the live project from repository secrets
 #                    SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SENDER_EMAIL,
@@ -46,7 +52,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, set-auth-urls, set-smtp, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -402,6 +408,78 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
             | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+
+  profile-e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'profile-e2e'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Editable profile on the deployed site
+        env:
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          SHOT_DIR: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOT_DIR"
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node scripts/e2e-profile.mjs
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+
+  set-email-change:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-email-change'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Previous values (to restore if ever needed)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
+            mailer_secure_email_change_enabled, mailer_subjects_email_change,
+            email_change_template_set: ((.mailer_templates_email_change_content // "") != "") }'
+      - name: E-mail change confirmed on the new address only, Russian letter (no other Auth setting is touched)
+        run: |
+          body="$(jq -n --rawfile tpl supabase/templates/email-change.html \
+                  '{mailer_secure_email_change_enabled: false,
+                    mailer_subjects_email_change: "DBA: подтвердите новый e-mail",
+                    mailer_templates_email_change_content: $tpl}')"
+          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" >/dev/null
+          echo "PATCH accepted"
+      - name: Read back
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq -e '{
+            mailer_secure_email_change_enabled, mailer_subjects_email_change,
+            template_has_link: ((.mailer_templates_email_change_content // "") | contains("{{ .ConfirmationURL }}")) }
+            | ., (.mailer_secure_email_change_enabled == false and .template_has_link)' >/dev/null && echo "secure change off, Russian template set"
 
   set-smtp:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-smtp'

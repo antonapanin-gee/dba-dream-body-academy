@@ -322,6 +322,19 @@ check» → task `client-card-e2e` (temporary users, screenshots as an artifact)
 5. As the trainer, assign a workout from the client's card → the client's card
    lists it under «Предстоящие» instead of the empty message.
 
+## Owner checklist: editable profile (правка 1, 2026-12-18)
+
+Automated version: Actions → «Supabase app check» → `profile-e2e` (a temporary user; the
+confirmation link is generated with the admin API, no mailbox needed). With a real mailbox:
+
+1. «Аккаунт» → «Профиль»: no «Каталоги» block; forms «Имя», «E-mail», «Пароль».
+2. Change the name → «Имя сохранено» → reload: the new name stays.
+3. «Пароль»: a wrong current password → «Текущий пароль неверный»; the right one →
+   «Пароль изменён» → sign out and sign in with the new password.
+4. «E-mail»: enter a new address you can read → «Письмо отправлено на …». The letter
+   «DBA: подтвердите новый e-mail» (in Russian) arrives at the **new** address only;
+   the old address gets nothing. Open the link → «E-mail изменён»; sign in with the new address.
+
 ## Owner checklist: live chat (step B, 2026-12-17)
 
 After the migration `20261217092000` is applied (Supabase deploy, `dry_run = false`)

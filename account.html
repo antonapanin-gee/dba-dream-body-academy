@@ -26,6 +26,9 @@ table{width:100%;border-collapse:collapse}td{padding:var(--space-2);border-botto
 .drawer-account{padding:var(--space-4) 0;border-bottom:1px solid #e2e6dc;color:#68705f;font-size:13px}
 body.menu-open{overflow:hidden}
 [hidden]{display:none!important}
+.form-msg{margin:0 0 var(--space-3);padding:var(--space-2) var(--space-3);border-radius:10px;background:#eef6d8;font-size:14px}.form-msg.err{background:#fde8e4}
+.pending{margin:var(--space-3) 0 0}
+button:disabled{opacity:.6;cursor:default}
 @media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 </style></head><body>
@@ -73,18 +76,42 @@ body.menu-open{overflow:hidden}
     </div>
   </section>
 
-  <section id="signed-in" class="card" hidden>
-    <h2>Профиль</h2>
-    <table>
-      <tr><td>Имя</td><td id="me-name"></td></tr>
-      <tr><td>Роль</td><td id="me-role"></td></tr>
-      <tr><td>E-mail</td><td id="me-email"></td></tr>
-    </table>
-    <h2 style="margin-top:var(--space-3)">Каталоги</h2>
-    <table>
-      <tr><td>Упражнения</td><td id="count-exercises">…</td></tr>
-      <tr><td>Продукты (КБЖУ)</td><td id="count-foods">…</td></tr>
-    </table>
+  <section id="signed-in" hidden>
+    <div class="card">
+      <h2>Профиль</h2>
+      <table>
+        <tr><td>Имя</td><td id="me-name"></td></tr>
+        <tr><td>Роль</td><td id="me-role"></td></tr>
+        <tr><td>E-mail</td><td id="me-email"></td></tr>
+      </table>
+      <p id="email-pending" class="mut pending" hidden></p>
+    </div>
+    <form class="card" id="name-form" novalidate>
+      <h2>Имя</h2>
+      <label for="name-input">Как вас видят тренеры и клиенты</label>
+      <input id="name-input" autocomplete="name" maxlength="120" required>
+      <p class="form-msg" id="name-msg" role="status" hidden></p>
+      <button class="pri" id="name-btn" type="submit">Сохранить имя</button>
+    </form>
+    <form class="card" id="email-form" novalidate>
+      <h2>E-mail</h2>
+      <p class="mut">Пришлём письмо со ссылкой на новый адрес. E-mail сменится, когда вы откроете ссылку; до этого входите со старым.</p>
+      <label for="email-input">Новый e-mail</label>
+      <input id="email-input" type="email" autocomplete="email" required>
+      <p class="form-msg" id="email-msg" role="status" hidden></p>
+      <button class="pri" id="email-btn" type="submit">Сменить e-mail</button>
+    </form>
+    <form class="card" id="password-form" novalidate>
+      <h2>Пароль</h2>
+      <label for="pw-current">Текущий пароль</label>
+      <input id="pw-current" type="password" autocomplete="current-password" required>
+      <label for="pw-new">Новый пароль (не меньше 8 символов, буквы и цифры)</label>
+      <input id="pw-new" type="password" minlength="8" autocomplete="new-password" required>
+      <label for="pw-confirm">Повторите новый пароль</label>
+      <input id="pw-confirm" type="password" minlength="8" autocomplete="new-password" required>
+      <p class="form-msg" id="password-msg" role="status" hidden></p>
+      <button class="pri" id="password-btn" type="submit">Сменить пароль</button>
+    </form>
     <p><button id="signout-btn" type="button">Выйти</button></p>
   </section>
   <p class="mut" id="project"></p>
@@ -150,20 +177,68 @@ try {
 }
 $('project').textContent = 'Проект: ' + new URL(window.DBA_SUPABASE_CONFIG.url).hostname.split('.')[0];
 
+let me = null, currentEmail = '';
 async function render() {
   const session = await dba.auth.getSession();
   $('signed-out').hidden = !!session;
   $('signed-in').hidden = !session;
   if (!session) { setStatus('Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
-  const me = await dba.auth.getMyProfile();
+  me = await dba.auth.getMyProfile();
+  // getUser (not the cached session) carries new_email while a change waits for its link.
+  const { data: { user } } = await dba.supabase.auth.getUser();
+  const mail = dba.profile.emailState(user || session.user);
+  currentEmail = mail.email;
   $('me-name').textContent = me?.full_name || '—';
   $('me-role').textContent = roles[me?.account_role] || me?.account_role || '—';
-  $('me-email').textContent = session.user.email;
-  const [exCount, foods] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods()]);
-  $('count-exercises').textContent = String(exCount);
-  $('count-foods').textContent = String(foods.length);
-  setStatus('Вы вошли.', 'signed-in');
+  $('me-email').textContent = mail.email;
+  $('email-pending').hidden = !mail.pending;
+  $('email-pending').textContent = mail.pending ? `Ожидает подтверждения: ${mail.pending}. Откройте ссылку из письма на этом адресе.` : '';
+  if (document.activeElement !== $('name-input')) $('name-input').value = me?.full_name || '';
+  setStatus(emailChanged ? 'E-mail изменён. Теперь входите с новым адресом.' : 'Вы вошли.', emailChanged ? 'email-changed' : 'signed-in');
 }
+// DBA-M01 (правка 1): the confirmation link of an e-mail change returns here.
+const emailChanged = new URLSearchParams(location.search).get('email') === 'changed';
+function formMsg(id, text, error = false) {
+  const el = $(id); el.textContent = text; el.hidden = !text; el.classList.toggle('err', error);
+  el.dataset.state = error ? 'error' : 'ok';
+}
+async function busy(btnId, fn) {
+  const btn = $(btnId); btn.disabled = true;
+  try { await fn(); } finally { btn.disabled = false; }
+}
+$('name-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy('name-btn', async () => {
+    try {
+      const name = await dba.profile.updateMyName($('name-input').value);
+      $('me-name').textContent = name; $('name-input').value = name;
+      formMsg('name-msg', 'Имя сохранено');
+    } catch (err) { formMsg('name-msg', err.message, true); }
+  });
+});
+$('email-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy('email-btn', async () => {
+    try {
+      const redirectTo = new URL('account.html?email=changed', location.href).href;
+      const to = await dba.profile.requestEmailChange({ email: $('email-input').value, currentEmail, redirectTo });
+      $('email-input').value = '';
+      formMsg('email-msg', `Письмо отправлено на ${to}. E-mail сменится, когда вы откроете ссылку из письма.`);
+      $('email-pending').hidden = false;
+      $('email-pending').textContent = `Ожидает подтверждения: ${to}. Откройте ссылку из письма на этом адресе.`;
+    } catch (err) { formMsg('email-msg', err.message, true); }
+  });
+});
+$('password-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy('password-btn', async () => {
+    try {
+      await dba.profile.changePassword({ email: currentEmail, current: $('pw-current').value, next: $('pw-new').value, confirm: $('pw-confirm').value });
+      ['pw-current', 'pw-new', 'pw-confirm'].forEach((id) => { $(id).value = ''; });
+      formMsg('password-msg', 'Пароль изменён');
+    } catch (err) { formMsg('password-msg', err.message, true); }
+  });
+});
 
 $('signin-form').addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -55,16 +55,23 @@ export function createClient() {
       getSession: async () => { await initP; return { data: { session }, error: null }; },
       getUser: async () => { await initP; return { data: { user: session ? session.user : null }, error: null }; },
       onAuthStateChange(cb) { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
-      updateUser: async (attrs) => {
-        S.calls.push(['updateUser', attrs]);
+      updateUser: async (attrs, options) => {
+        S.calls.push(['updateUser', attrs, options]);
         if (S.updateError) return { data: { user: null }, error: S.updateError };
+        // DBA-M01 (правка 1): an e-mail change waits for its link (new_email); a password replaces S.password.
+        if (attrs.email) session.user = { ...session.user, new_email: attrs.email };
+        if (attrs.password && S.password) S.password = attrs.password;
         session.user = { ...session.user, user_metadata: { ...session.user.user_metadata, ...(attrs.data || {}) } };
         setTimeout(() => emit('USER_UPDATED'), 0);
         return { data: { user: session.user }, error: null };
       },
       signOut: async () => { session = null; emit('SIGNED_OUT'); return { error: null }; },
       resetPasswordForEmail: async (email, options) => { S.calls.push(['resetPasswordForEmail', email, options]); return { data: {}, error: null }; },
-      signInWithPassword: async (args) => { S.calls.push(['signIn', args.email]); session = { access_token: 'pw', user: S.user }; setTimeout(() => emit('SIGNED_IN'), 0); return { data: { user: S.user, session }, error: null }; },
+      signInWithPassword: async (args) => {
+        S.calls.push(['signIn', args.email]);
+        if (S.password && args.password !== S.password) return { data: { user: null, session: null }, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } };
+        session = { access_token: 'pw', user: S.user }; setTimeout(() => emit('SIGNED_IN'), 0); return { data: { user: S.user, session }, error: null };
+      },
     },
     from: builder,
     rpc: async (fn, args) => {
