@@ -14,6 +14,7 @@ import * as nutrition from './nutrition.js';
 import * as workouts from './workouts.js';
 import * as intake from './intake.js';
 import * as traineeProgress from './trainee-progress.js';
+import * as myTrainer from './my-trainer.js';
 import * as traineeAssign from './trainee-assign.js';
 import * as notifications from './notifications.js';
 import * as voiceUtils from './voice-utils.js';
@@ -22,7 +23,7 @@ import { VoiceRecorder } from './voice-recorder.js';
 const supabase = createDbaClient({ createClient });
 
 // Pure helpers that do NOT take the client as first argument.
-const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises']);
+const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -38,6 +39,7 @@ export const dba = {
   workouts: bind(workouts),
   intake: bind(intake),
   traineeProgress: bind(traineeProgress),
+  myTrainer: bind(myTrainer),
   traineeAssign: bind(traineeAssign),
   notifications: bind(notifications),
 };

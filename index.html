@@ -179,6 +179,16 @@ body.menu-open{overflow:hidden}
 .intake-reminder h2{margin:0 0 var(--space-1)}.intake-reminder p{margin:0}
 @media(max-width:600px){.intake-grid{grid-template-columns:1fr 1fr}.intake-grid .intake-field:first-child{grid-column:1/-1}
  .intake-actions button{flex:1 1 100%}.intake-list{grid-template-columns:1fr;gap:var(--space-1)}.intake-row dd{margin-bottom:var(--space-2)}}
+.client-head{margin-bottom:var(--space-3)}
+.client-head .client-head-name{margin-bottom:var(--space-1)}
+.client-head-trainer{margin:0 0 var(--space-2);font-size:16px}
+.client-head-trainer a{font-weight:700;color:#3d5a00}
+.client-head-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
+.trainer-card-photo{width:140px;height:140px;object-fit:cover;border-radius:16px;display:block;margin-bottom:var(--space-3)}
+.trainer-card-list{display:grid;grid-template-columns:max-content 1fr;gap:var(--space-1) var(--space-3);margin:var(--space-3) 0}
+.trainer-card-list dt{color:#68705f}.trainer-card-list dd{margin:0}
+.trainer-card-back{color:#3d5a00;font-weight:600}
+@media(max-width:600px){.trainer-card-list{grid-template-columns:1fr}.trainer-card-list dd{margin-bottom:var(--space-2)}.client-head-actions button{flex:1 1 100%}}
 .chat-badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:#7aa600;color:#fff;font-size:13px;font-weight:700;text-align:center;vertical-align:middle}
 .chat-row{display:flex;margin:6px 0}
 .chat-row.mine{justify-content:flex-end}
@@ -248,6 +258,9 @@ const NO_INTAKE_UI={busy:false,errors:{},message:'',draft:null};
 let myIntake={status:'idle',userId:'',intake:null,stale:false},intakeUi={...NO_INTAKE_UI},traineeIntake={id:'',status:'idle',intake:null,error:''};
 // DBA-M08/M05 (шаг C): прогресс подопечного на карточке и поток назначения тренировки из карточки.
 let traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+// DBA-M04 (фикс 2026-12-17): своя карточка клиента и карточка тренера — только из Supabase.
+const NO_MY_CARD={userId:'',status:'idle',trainer:null,progress:null,error:'',exerciseId:''};
+let myCard={...NO_MY_CARD},trainerCardUi={id:'',status:'idle',card:null,error:''},myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};
 let assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
 // DBA-M09/M10/M12 (шаг B): состояние чата (список диалогов, открытый диалог, запись голоса).
 let chatInbox={status:'idle',rows:[],error:''};
@@ -328,6 +341,8 @@ function routeFromHash(){
  if((page==='catalogue'||page==='favorites')&&parts.length===1)return{type:page,key:page};
  if(page==='account'&&parts.length===1)return{type:'account',key:'account'};
  if(page==='trainer'&&parts.length===1)return{type:'trainer',key:'trainer'};
+ // DBA-M04: публичная карточка тренера — клиент открывает её из шапки своей карточки.
+ if(page==='trainers'&&id&&parts.length===2)return{type:'trainer-card',id,key:'trainer-card:'+id};
  if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
  if(page==='trainees'&&id&&sub==='assign'&&extra==='workout'&&parts.length===4)return{type:'trainee-assign',id,key:'trainee-assign:'+id};
@@ -410,7 +425,7 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
- if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
+ if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
  if(user&&user.id===p.id&&user.role===role){
@@ -419,7 +434,7 @@ function dbaSetSessionUser(p){
   if(needsChanged&&!authUi.busy&&['auth-complete','invite'].includes(routeFromHash().type))render();else nav();
   return}
  user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',needs,intakeDismissed:!!p.intakeDismissed};
- myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};intakeUi={...NO_INTAKE_UI};
+ myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};intakeUi={...NO_INTAKE_UI};
  const routeType=routeFromHash().type;
  // An invited account that never set its password goes back to the form on any page.
  if(needs.mode==='invite'&&!['auth-complete','auth-callback','invite'].includes(routeType))navigate('/auth/complete',true);
@@ -551,13 +566,35 @@ function trainerClientDetail(id){
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
  ${traineeIntakeBlock(id)}${partialIntake?'<p class="mut">Анкета заполнена частично — это не мешает работе с тренировками и прогрессом.</p>':''}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
-function trainerProfile(){const pr=S.trainerProfile;
+// DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
+// (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
+// в карточке тренера (#/trainers/<id>). Раньше форма показывала демо «Данил» из localStorage.
+function ensureMyTrainerProfile(){
+ if(!user||user.role!=='trainer')return;
+ if(myTrainerProfile.userId===user.id&&myTrainerProfile.status!=='idle')return;
+ const forUser=user.id;
+ if(typeof window.dbaGetMyTrainerCard!=='function'){myTrainerProfile={userId:forUser,status:'error',card:null,error:'Сервис профиля пока недоступен',saving:false};return}
+ myTrainerProfile={userId:forUser,status:'loading',card:null,error:'',saving:false};
+ window.dbaGetMyTrainerCard().then(card=>{if(myTrainerProfile.userId===forUser)myTrainerProfile={userId:forUser,status:'ready',card,error:'',saving:false}})
+  .catch(err=>{if(myTrainerProfile.userId===forUser)myTrainerProfile={userId:forUser,status:'error',card:null,error:err?.message||String(err),saving:false}})
+  .finally(()=>{if(routeFromHash().type==='trainer')render()})}
+function trainerProfileData(){
+ if(user?.role!=='trainer')return S.trainerProfile;
+ const c=myTrainerProfile.card||{},d=c.details||{};
+ return{photo:c.avatarUrl||'',name:c.name||user.fullName||'',info:d.info||'',social:d.social||'',phone:c.phone||'',contact:d.contact||'',
+  work:d.work||'',credentials:d.credentials||'',about:c.bio||''}}
+function trainerProfile(){
+ if(user?.role==='trainer'){
+  ensureMyTrainerProfile();
+  if(myTrainerProfile.userId!==user.id||['idle','loading'].includes(myTrainerProfile.status))return '<div class="card"><p class="mut">Загрузка профиля…</p></div>';
+  if(myTrainerProfile.status==='error')return `<div class="card"><p>Не удалось загрузить профиль: ${esc(myTrainerProfile.error)}</p><button type="button" onclick="myTrainerProfile.status='idle';render()">Повторить</button></div>`}
+ const pr=trainerProfileData();
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
  ${pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}
  <h3>${esc(pr.name)}</h3><div>${esc(pr.info)}</div>
  <div class="mut">Соцсети: ${esc(pr.social)}</div><div class="mut">Телефон: ${esc(pr.phone)} · ${esc(pr.contact)}</div>
  <div class="mut">Где работаю: ${esc(pr.work)}</div><div>Регалии: ${esc(pr.credentials)}</div><p>${esc(pr.about)}</p></div>
- <div class="card"><h2>Редактировать профиль</h2>
+ <div class="card"><h2>Редактировать профиль</h2>${user?.role==='trainer'?`<p class="mut">Этот профиль видят ваши клиенты в карточке тренера. <a href="#/trainers/${encodeURIComponent(user.id)}">Как видит клиент</a></p>`:''}
  <label>Фото (ссылка)</label><input id="prPhoto" value="${esc(pr.photo)}" placeholder="https://...">
  <label>Или загрузить фото</label><input id="prPhotoFile" type="file" accept="image/*" onchange="loadPhoto(this)">
  <label>Имя</label><input id="prName" value="${esc(pr.name)}">
@@ -571,10 +608,19 @@ function trainerProfile(){const pr=S.trainerProfile;
  <button class="pri" onclick="saveProfile()">Сохранить профиль</button></div></div>`}
 function loadPhoto(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{$('prPhoto').value=r.result;toast('Фото загружено, нажмите «Сохранить профиль»')};r.readAsDataURL(f)}
-function saveProfile(){S.trainerProfile={photo:$('prPhoto').value.trim(),name:$('prName').value.trim()||'Тренер',
+function saveProfile(){const pr={photo:$('prPhoto').value.trim(),name:$('prName').value.trim()||'Тренер',
  info:$('prInfo').value,social:$('prSocial').value,phone:$('prPhone').value,contact:$('prContact').value,
  work:$('prWork').value,credentials:$('prCred').value,about:$('prAbout').value};
- save();render();toast('Профиль сохранён')}
+ if(user?.role!=='trainer'){S.trainerProfile=pr;save();render();toast('Профиль сохранён');return}
+ if(typeof window.dbaSaveMyTrainerCard!=='function')return toast('Сервис профиля пока недоступен');
+ if(myTrainerProfile.saving)return;
+ myTrainerProfile.saving=true;
+ const localPhoto=pr.photo&&!/^https?:\/\//i.test(pr.photo);
+ window.dbaSaveMyTrainerCard({name:pr.name,bio:pr.about,phone:pr.phone,photo:localPhoto?(myTrainerProfile.card?.avatarUrl||''):pr.photo,
+  details:{info:pr.info,social:pr.social,contact:pr.contact,work:pr.work,credentials:pr.credentials}})
+  .then(()=>{myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};render();
+   toast(localPhoto?'Профиль сохранён. Фото из файла клиенты не увидят — укажите ссылку на фото':'Профиль сохранён — клиенты видят его в карточке тренера')})
+  .catch(err=>{myTrainerProfile.saving=false;toast('Не удалось сохранить профиль: '+(err?.message||String(err)))})}
 // DBA-M05: конструктор тренировки — тренировка собирается из блоков-упражнений.
 function blankExercise(){return{name:'',sets:'',reps:'',weight:'',note:''}}
 function openCreateWorkout(){workoutMode='create';editWorkoutId=null;
@@ -1062,32 +1108,50 @@ function results(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status=
  return `<div class="card"><h2>Результаты клиента</h2>${done.length?done.map(w=>`<div><b>${esc(w.title)}</b> · ${esc(w.date)}
  <div class="mut">Энергия ${w.energy}/5 · усталость ${w.fatigue}/5 · легче: ${w.lighter} · тяжелее: ${w.heavier}</div>
  ${w.exercises.map(e=>`<div>${esc(e.name)}: план ${esc(e.plan)} → факт ${esc(e.fact||'—')}</div>`).join('')}</div>`).join(''):'<div class="mut">Завершённых тренировок пока нет</div>'}</div>`}
-function client(){return `<h1>Клиент · Алексей</h1>${intakeReminder()}
- <div class="card"><h2>Мой пакет</h2>${S.packages.filter(p=>p.clientId==='u1').map(p=>`<div>${esc(p.name)}: осталось <b>${p.left}</b> из ${p.total}</div>`).join('')}</div>
- ${S.workouts.filter(w=>w.clientId==='u1').map(w=>`<div class="card"><h2>${esc(w.title)}</h2><div class="mut">${esc(w.date)} · ${w.status==='done'?'выполнена':'назначена тренером'}</div>
- <table><tr><th>Упражнение</th><th>План тренера</th><th>Мой факт</th></tr>
- ${w.exercises.map((e,i)=>`<tr><td>${esc(e.name)}</td><td>${esc(e.plan)}</td>
- <td>${w.status==='done'?esc(e.fact||'—'):`<input id="fact_${w.id}_${i}" placeholder="повторы · вес">`}</td></tr>`).join('')}</table>
- ${w.status!=='done'?`<div class="row"><label>Энергия 1–5<input id="en_${w.id}" type="number" min="1" max="5" value="4"></label>
- <label>Усталость 1–5<input id="fa_${w.id}" type="number" min="1" max="5" value="3"></label>
- <label>Хочу легче<select id="li_${w.id}"><option>нет</option><option>да</option></select></label>
- <label>Хочу тяжелее<select id="he_${w.id}"><option>нет</option><option>да</option></select></label></div>
- <button class="pri" onclick="finish('${w.id}')">Закончил тренировку</button>`:''}</div>`).join('')}
- <div class="grid"><div class="card"><h2>КБЖУ сегодня</h2>
- <div class="mut">План: ${S.kbju.plan.k} ккал · Б ${S.kbju.plan.p} · Ж ${S.kbju.plan.f} · У ${S.kbju.plan.c}</div>
- <div class="row">${['k','p','f','c'].map(x=>`<label>${{k:'Ккал',p:'Белки',f:'Жиры',c:'Углеводы'}[x]}<input id="fact_${x}" type="number" value="${S.kbju.fact[x]}"></label>`).join('')}</div>
- <button class="pri" onclick="saveFact()">Сохранить итог дня</button></div>
- <div class="card"><h2>Прогресс</h2>${S.history.map(h=>`<div>${h.date}: тренировок ${h.done}, КБЖУ ${h.kbju}%
- <div class="bar2"><i style="width:${h.kbju}%"></i></div></div>`).join('')}
- <div>Выполнено тренировок всего: <b>${S.workouts.filter(w=>w.status==='done').length}</b></div></div></div>
- <div class="card"><h2>Заметка о неудобном месте</h2><textarea id="note" rows="2" placeholder="Что было непонятно или неудобно?"></textarea>
- <button onclick="addNote()">Записать</button>${S.notes.map(n=>`<div class="mut">• ${esc(n)}</div>`).join('')}</div>`}
-function finish(id){const w=S.workouts.find(x=>x.id===id);
- w.exercises.forEach((e,i)=>e.fact=$('fact_'+id+'_'+i).value);
- w.energy=$('en_'+id).value;w.fatigue=$('fa_'+id).value;w.lighter=$('li_'+id).value;w.heavier=$('he_'+id).value;w.status='done';
- const p=S.packages.find(p=>p.clientId==='u1'&&p.left>0);if(p)p.left--;save();render();toast('Тренировка завершена, занятие списано из пакета')}
-function saveFact(){['k','p','f','c'].forEach(x=>S.kbju.fact[x]=+$('fact_'+x).value||0);save();toast('Итог дня сохранён — тренер увидит его')}
-function addNote(){const n=$('note').value.trim();if(!n)return;S.notes.push((user?user.role:'guest')+': '+n);save();render()}
+// DBA-M04 (фикс 2026-12-17): своя карточка клиента. Раньше здесь было демо прототипа
+// «Клиент · Алексей» из localStorage (сид u1), и его видел ЛЮБОЙ вошедший клиент —
+// например, сразу после анкеты. Теперь всё про текущего пользователя (auth.uid()):
+// шапка с его именем и тренером, тренировки и прогресс из Supabase; пусто, пока
+// тренер ничего не назначил.
+function ensureMyCard(){
+ if(!user||user.role!=='client')return;
+ if(myCard.userId===user.id&&myCard.status!=='idle')return;
+ const forUser=user.id,keepExercise=myCard.userId===forUser?myCard.exerciseId:'';
+ if(typeof window.dbaGetMyTrainer!=='function'||typeof window.dbaGetMyProgress!=='function'){myCard={...NO_MY_CARD,userId:forUser,status:'error',error:'Сервис карточки пока недоступен'};return}
+ myCard={...NO_MY_CARD,userId:forUser,status:'loading',exerciseId:keepExercise};
+ Promise.all([window.dbaGetMyTrainer(),window.dbaGetMyProgress()])
+  .then(([trainer,progress])=>{if(myCard.userId===forUser)myCard={userId:forUser,status:'ready',trainer,progress,error:'',exerciseId:keepExercise}})
+  .catch(err=>{if(myCard.userId===forUser)myCard={...NO_MY_CARD,userId:forUser,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(user?.id===forUser&&routeFromHash().type==='client')render()})}
+function reloadMyCard(){myCard={...NO_MY_CARD};render()}
+function setMyProgressExercise(exerciseId){myCard.exerciseId=exerciseId;render()}
+function client(){
+ ensureMyCard();
+ const view=window.dbaClientCardView,name=user.fullName||user.name;
+ if(!view||myCard.userId!==user.id||['idle','loading'].includes(myCard.status))
+  return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p class="mut">Загрузка вашей карточки…</p></div>`;
+ if(myCard.status==='error')
+  return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p>Не удалось загрузить карточку: ${esc(myCard.error)}</p><button type="button" onclick="reloadMyCard()">Повторить</button></div>`;
+ const p=myCard.progress,header=view.clientHeaderHtml({name,trainer:myCard.trainer});
+ const nothing=!p.upcoming.length&&!p.recent.length&&!p.weight.length;
+ return header+intakeReminder()+(nothing?view.clientEmptyHtml({hasTrainer:!!myCard.trainer})
+  :progressCardsHtml(p,{viewer:'client',exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise'}))}
+// Карточка тренера для клиента (#/trainers/<id>): публичные поля профиля тренера.
+function ensureTrainerCard(id){
+ if(trainerCardUi.id===id&&trainerCardUi.status!=='idle')return;
+ if(typeof window.dbaGetTrainerCard!=='function'){trainerCardUi={id,status:'error',card:null,error:'Сервис профиля пока недоступен'};return}
+ trainerCardUi={id,status:'loading',card:null,error:''};
+ window.dbaGetTrainerCard(id).then(card=>{if(trainerCardUi.id===id)trainerCardUi={id,status:'ready',card,error:''}})
+  .catch(err=>{if(trainerCardUi.id===id)trainerCardUi={id,status:'error',card:null,error:err?.message||String(err)}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='trainer-card'&&r.id===id)render()})}
+function trainerCardView(id){
+ if(!user)return `<div class="card"><h1>Тренер</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
+ ensureTrainerCard(id);
+ if(user.role==='client')ensureMyCard();
+ const view=window.dbaClientCardView;
+ if(!view||trainerCardUi.id!==id||['idle','loading'].includes(trainerCardUi.status))return '<h1>Тренер</h1><div class="card"><p class="mut">Загрузка профиля тренера…</p></div>';
+ if(trainerCardUi.status==='error')return `<h1>Тренер</h1><div class="card"><p>Не удалось загрузить профиль: ${esc(trainerCardUi.error)}</p><button type="button" onclick="trainerCardUi.status='idle';render()">Повторить</button></div>`;
+ return view.trainerCardHtml(trainerCardUi.card,user.role==='client'?{canMessage:myCard.trainer?.id===id}:{backHref:user.role==='trainer'?'#/trainer':'#/home',backLabel:user.role==='trainer'?'← Мой профиль':'← На главную'})}
 // ---------------------------------------------------------------- DBA-M02 «Анкета клиента»
 // Views come from js/supabase/intake-view.js (window.dbaIntakeView), data from Supabase
 // through js/home-supabase.js. Every answer is optional; the trainer sees the saved answers.
@@ -1196,14 +1260,17 @@ function traineeProgressBlock(id){
   return `<div class="card"><h2>Тренировки и прогресс</h2><div style="background:#eef1e8;border-radius:10px;height:16px;margin:var(--space-2) 0"></div><div style="background:#eef1e8;border-radius:10px;height:16px;width:65%"></div><p class="mut">Загрузка тренировок и прогресса…</p></div>`;
  if(traineeProgress.status==='error')
   return `<div class="card"><h2>Тренировки и прогресс</h2><p>Не удалось загрузить: ${esc(traineeProgress.error)}</p><button type="button" onclick="reloadTraineeProgress()">Повторить</button></div>`;
- const p=traineeProgress.data;
  const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
- const active=link&&link.status==='active';
+ return progressCardsHtml(traineeProgress.data,{viewer:'trainer',active:!!(link&&link.status==='active'),assignHref:`#/trainees/${encodeURIComponent(id)}/assign/workout`,exerciseId:traineeProgress.exerciseId,onExercise:'setProgressExercise'})}
+// Общий рендер блоков «Тренировки» и «Прогресс» (данные get_trainee_progress):
+// карточка клиента у тренера (viewer='trainer') и своя карточка клиента (viewer='client').
+function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',onExercise}){
  const hasSessions=p.upcoming.length>0||p.recent.length>0;
  const hasCompleted=p.recent.some(s=>s.status==='completed');
  let html='';
  if(!hasSessions){
-  html+=`<div class="card"><h2>Тренировки</h2><p>У клиента пока нет тренировок. Назначьте первую — кнопка «Добавить тренировку» выше.</p>${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a></p>`:''}</div>`;
+  html+=viewer==='client'?`<div class="card"><h2>Тренировки</h2><p>Тренер пока не назначил тренировок.</p></div>`
+   :`<div class="card"><h2>Тренировки</h2><p>У клиента пока нет тренировок. Назначьте первую — кнопка «Добавить тренировку» выше.</p>${active?`<p><a class="btnlink" href="${assignHref}">＋ Добавить тренировку</a></p>`:''}</div>`;
  }else{
   html+=`<div class="card"><h2>Тренировки</h2>
   ${p.upcoming.length?`<h3>Предстоящие</h3>${p.upcoming.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.title)}</span><span class="mut">${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}</span></div>`).join('')}`:''}
@@ -1223,14 +1290,14 @@ function traineeProgressBlock(id){
  }else if(p.weight.length===1){
   html+=`<h3>Вес тела</h3><p>Текущий вес: <b>${esc(p.weight[0].weight_kg)} кг</b>. График появится со вторым замером.</p>`;
  }else{
-  html+='<p class="mut">Вес появится, когда клиент заполнит анкету или внесёт замер.</p>';
+  html+=viewer==='client'?'<p class="mut">Вес появится, когда вы укажете его в анкете.</p>':'<p class="mut">Вес появится, когда клиент заполнит анкету или внесёт замер.</p>';
  }
  if(hasCompleted){
   const exercises=p.working_weights.exercises;
   if(exercises.length){
-   const selected=exercises.some(e=>e.exercise_id===traineeProgress.exerciseId)?traineeProgress.exerciseId:(p.working_weights.default_exercise_id||exercises[0].exercise_id);
+   const selected=exercises.some(e=>e.exercise_id===exerciseId)?exerciseId:(p.working_weights.default_exercise_id||exercises[0].exercise_id);
    const current=exercises.find(e=>e.exercise_id===selected)||exercises[0];
-   html+=`<h3>Рабочие веса, кг</h3><label>Упражнение</label><select onchange="setProgressExercise(this.value)">${exercises.map(e=>`<option value="${esc(e.exercise_id)}"${e.exercise_id===current.exercise_id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>`;
+   html+=`<h3>Рабочие веса, кг</h3><label>Упражнение</label><select onchange="${onExercise}(this.value)">${exercises.map(e=>`<option value="${esc(e.exercise_id)}"${e.exercise_id===current.exercise_id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>`;
    html+=svgLineChart(current.points.map(pt=>Number(pt.max_weight_kg)));
    const lastPoint=current.points[current.points.length-1];
    if(lastPoint)html+=`<p class="mut">Последняя тренировка: ${esc(lastPoint.max_weight_kg)} кг · ${esc(dayLabel(lastPoint.on))}</p>`;
@@ -1544,6 +1611,7 @@ function routeContent(route){
   case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
   case'intake':return intakeScreen(route);
+  case'trainer-card':return trainerCardView(route.id);
   case'invite':return inviteAcceptance(route.token);
   case'auth-callback':return authCallbackView();
   case'auth-complete':return authComplete();
@@ -1569,6 +1637,8 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(next!=='chat-thread')teardownChatThread();
  if(next==='chat')loadChatInbox();
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
+ if(next==='client'&&myCard.status!=='loading')myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};
+ if(next==='trainer-card')trainerCardUi={id:'',status:'idle',card:null,error:''};
  if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
  render()});
 if(!location.hash&&!new URLSearchParams(location.search).has('invite'))

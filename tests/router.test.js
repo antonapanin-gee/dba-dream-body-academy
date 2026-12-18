@@ -49,6 +49,8 @@ test('#/auth/complete is its own route, also with ?invite= kept in the URL', () 
 test('existing routes are unchanged and unknown paths are still not-found', () => {
   assert.equal(router(`${BASE}#/home`).routeFromHash().type, 'home');
   assert.equal(router(`${BASE}#/trainees/abc`).routeFromHash().type, 'trainee');
+  assert.equal(router(`${BASE}#/trainer`).routeFromHash().type, 'trainer');
+  assert.equal(router(`${BASE}#/client`).routeFromHash().type, 'client');
   assert.equal(router(`${BASE}?invite=${TOKEN}`).routeFromHash().type, 'invite');
   assert.equal(router(`${BASE}#/invite/${TOKEN}`).routeFromHash().type, 'invite');
   assert.equal(router(`${BASE}#/does-not-exist`).routeFromHash().type, 'not-found');
@@ -89,4 +91,11 @@ test('DBA-M02: the client menu links to «Моя анкета», the trainee car
   assert.match(extract('nav'), /\['#\/intake','Моя анкета'\]/);
   assert.doesNotMatch(html, /Подробная анкета пока недоступна/);
   assert.match(extract('trainerClientDetail'), /traineeIntakeBlock\(id\)/);
+});
+
+test('DBA-M04: #/trainers/<id> is the trainer\'s public card (from the client card header)', () => {
+  const id = '22222222-2222-2222-2222-222222222222';
+  assert.deepEqual(router(`${BASE}#/trainers/${id}`).routeFromHash(), { type: 'trainer-card', id, key: `trainer-card:${id}` });
+  assert.equal(router(`${BASE}#/trainers`).routeFromHash().type, 'not-found');
+  assert.equal(router(`${BASE}#/trainers/${id}/x`).routeFromHash().type, 'not-found');
 });

@@ -9,6 +9,7 @@ import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGrou
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 import * as intakeView from './supabase/intake-view.js';
 import * as chatView from './supabase/chat-view.js';
+import * as clientCardView from './supabase/client-card-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -559,6 +560,14 @@ win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.create
   title,
   exercises: dba.traineeAssign.templatePayloadFromDraftExercises(exercises),
 });
+// DBA-M04 client card (bug fix 2026-12-17): the signed-in client's OWN card,
+// their trainer in the header and the trainer's public card.
+win().dbaClientCardView = clientCardView;
+win().dbaGetMyTrainer = () => dba.myTrainer.getMyTrainer();
+win().dbaGetMyProgress = () => dba.myTrainer.getMyProgress();
+win().dbaGetTrainerCard = (trainerId) => dba.myTrainer.getTrainerCard(trainerId);
+win().dbaGetMyTrainerCard = () => dba.myTrainer.getMyTrainerCard();
+win().dbaSaveMyTrainerCard = (card) => dba.myTrainer.saveMyTrainerCard(card);
 // DBA-M09/M10/M12 (step B): live chat screens, voice recorder, notifications.
 win().dbaChatView = chatView;
 win().dbaGetChatInbox = () => dba.chat.getChatInbox();
