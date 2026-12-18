@@ -8,6 +8,7 @@
 //     confirmation link for the NEW address (admin generate_link email_change_new — no real
 //     mailbox needed) returns to account.html?email=changed -> «E-mail изменён», the new
 //     address signs in; mailer_secure_email_change_enabled is reported (must be false).
+//   menu (DBA-M15 правка 2): the drawer is built for the role — no trainer items for a client.
 // A temporary, pre-confirmed client (dba-e2e-test+…@example.com) is created with the admin key
 // and deleted at the end.
 //
@@ -80,6 +81,16 @@ try {
     check(`${W} signed in on account.html`, (await page.getAttribute('#status', 'data-state')) === 'signed-in', await page.textContent('#status'));
     check(`${W} three forms, no «Каталоги» block`, (await page.locator('#name-form, #email-form, #password-form').count()) === 3
       && !((await page.textContent('#signed-in')) || '').includes('Каталоги'));
+    // DBA-M15 (правка 2): the drawer of a client has no trainer items.
+    const roleMenu = await page.waitForSelector('#account-nav[data-role="client"]', { timeout: 15000 }).then(() => true, () => false);
+    check(`${W} drawer built for the client role`, roleMenu);
+    if (roleMenu) {
+      await page.click('#menu-toggle');
+      await page.waitForSelector('#dba-drawer.is-open', { timeout: 5000 });
+      const labels = await page.locator('#account-nav a').allTextContents();
+      check(`${W} client menu: no «Мои подопечные» / «Мои пакеты»`, !labels.includes('Мои подопечные') && !labels.includes('Мои пакеты') && labels.includes('Мои тренировки'), labels.join(', '));
+      await page.click('#menu-close');
+    }
     check(`${W} no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     if (width === 390) {
       if (shotDir) await page.screenshot({ path: path.join(shotDir, 'profile-390.png'), fullPage: true });
