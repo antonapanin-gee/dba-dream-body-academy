@@ -329,7 +329,7 @@ try {
   };
   await signInFromHome();
   c = await countCards();
-  check(`single sign-in returns home with catalogue cards ${PAGE} / 14 (no second login)`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
+  check(`single sign-in returns home with exercise cards ${PAGE}, no food cards (no second login)`, c.ex === PAGE && c.food === 0, `${c.ex} / ${c.food}`);
   await page.click('#menu-toggle');
   check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
   await page.click('#menu-close');
