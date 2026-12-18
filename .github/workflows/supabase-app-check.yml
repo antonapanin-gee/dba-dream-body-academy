@@ -28,6 +28,9 @@
 #                    (function secrets RESEND_API_KEY/RESEND_FROM/NOTIFY_CRON_SECRET, Vault entries);
 #                    values are never printed
 #   restore-smtp     rollback of set-smtp: built-in mailer, 2 e-mails/hour, digest secrets removed
+#   email-e2e        after set-smtp: registration, e-mail change (new address only), invitation and
+#                    the unread digest really send mail (scripts/e2e-email.mjs; recipients are
+#                    Resend's test inbox delivered+...@resend.dev; test users deleted)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
@@ -56,7 +59,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -766,6 +769,64 @@ jobs:
                -d '{"query": "select name from vault.secrets where name in ('"'"'notify_unread_url'"'"','"'"'notify_cron_secret'"'"') order by name"}' \
                "$MGMT/projects/$PROJECT_REF/database/query" | jq -r '"Vault entries: \(map(.name) | join(", "))"'
           echo "Next: task set-email-change applies the Russian letters (needs this SMTP)."
+
+  email-e2e:
+    # DBA-M12/M01 Resend, after set-smtp + set-email-change: registration, e-mail change (new
+    # address only), invitation and the unread digest really send mail. Recipients are Resend's
+    # test inbox delivered+...@resend.dev (no real mailbox, no bounce); test users are deleted.
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'email-e2e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Letters in place (custom SMTP, Russian subjects; no secret)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
+            custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_sender_name, rate_limit_email_sent,
+            mailer_secure_email_change_enabled, mailer_autoconfirm,
+            subjects: { confirmation: .mailer_subjects_confirmation, email_change: .mailer_subjects_email_change,
+                        invite: .mailer_subjects_invite, magic_link: .mailer_subjects_magic_link } }'
+      - name: Registration, e-mail change, invitation, unread digest (live)
+        run: node scripts/e2e-email.mjs
+      - name: Auth mail log, last hour (addresses masked)
+        if: always()
+        run: |
+          start=$(date -u -d '-60 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          sql="select toString(timestamp) as ts, substring(event_message, 1, 400) as msg from logs
+               where source = 'auth_logs' and (positionCaseInsensitive(event_message, 'mail') > 0 or positionCaseInsensitive(event_message, 'smtp') > 0)
+               order by timestamp desc limit 30"
+          for attempt in 1 2 3 4; do
+            body="$(curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$sql" \
+                 --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
+                 "$MGMT/projects/$PROJECT_REF/analytics/endpoints/logs")"
+            grep -q 'Too Many Requests' <<<"$body" || break
+            sleep $((attempt * 15))
+          done
+          jq -r 'if .error then "query error: \(.error | tostring | .[0:300])" else (.result // [])[] | "\(.ts)  \(.msg)" end' <<<"$body" \
+            | sed -E 's/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/***@\1/g; s/"(token|token_hash|otp)":"[^"]*"/"\1":"<hidden>"/g'
+      - name: Cleanup safety net (delete any leftover e-mail test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'delivered+dba-e2e-%@resend.dev' or email_change like 'delivered+dba-e2e-%@resend.dev' returning 1"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover e-mail test users" else "deleted \(length) leftover e-mail test user(s)" end'
 
   restore-smtp:
     # Rollback of set-smtp to the state before Resend (inspect 2026-12-18): the built-in Supabase
