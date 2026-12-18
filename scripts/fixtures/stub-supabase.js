@@ -42,6 +42,16 @@ export function createClient() {
       }
       return { data: null, error: { code: 'PGRST116', message: 'no rows' } };
     }
+    // DBA-M09 (правка 2(в)): chat messages are stored, a thread reads its own (newest first).
+    if (table === 'messages') {
+      S.messages = S.messages || [];
+      if (op === 'insert') {
+        const row = { id: `msg-${S.messages.length + 1}`, sender_id: S.user?.id, kind: 'text', created_at: new Date().toISOString(), deleted_at: null, workout_session_id: null, ...arg };
+        S.messages.push(row);
+        return { data: row, error: null };
+      }
+      return { data: S.messages.filter((m) => !filters.conversation_id || m.conversation_id === filters.conversation_id).slice().reverse(), error: null };
+    }
     if (table === 'client_intakes') {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };

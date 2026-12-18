@@ -626,6 +626,80 @@ for (const width of [1280, 390]) {
     await ctx.close();
   }
 }
+// T. DBA-M09 правка 2(в) (владелец 2026-12-18): «Показать тренеру». The client's own workout ->
+// «Показать тренеру» -> the direct thread with the trainer holds a workout card -> the trainer
+// opens it from the chat: read-only, «создал сам». Without a trainer the button is disabled.
+{
+  const ownSession = { id: 'own-t1', title: 'Грудь сама', scheduled_on: '2026-12-22', status: 'completed', source: 'client', client_id: 'ct1', trainer_id: null,
+    energy_level: 4, fatigue_level: 3, next_load: 'same', client_notes: null,
+    session_exercises: [{ id: 'ot-se1', exercise_id: 'ea', name: 'Жим лёжа', position: 1, notes: null,
+      session_sets: [{ id: 'ot-1', set_number: 1, target_reps: 10, target_weight_kg: 40, reps: 10, weight_kg: 40, is_completed: true }] }] };
+  const progress = { data: { client_id: 'ct1', upcoming: [], recent: [{ id: 'own-t1', title: 'Грудь сама', scheduled_on: '2026-12-22', status: 'completed', source: 'client' }], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const conversations = [{ id: 'conv-t', kind: 'direct', title: null, conversation_participants: [
+    { user_id: 'ct1', last_read_at: null, profiles: { id: 'ct1', full_name: 'Ольга', avatar_url: null } },
+    { user_id: 'tt1', last_read_at: null, profiles: { id: 'tt1', full_name: 'Тренер T', avatar_url: null } }] }];
+  for (const width of [1280, 390]) {
+    const T = `T ${width}px:`;
+    const client = { id: 'ct1', email: 'ct1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client/sessions/own-t1', { hashValid: true, user: client, storedSession: true, sessions: { 'own-t1': structuredClone(ownSession) },
+      profile: { id: 'ct1', account_role: 'client', full_name: 'Ольга' },
+      tables: { conversations, trainer_clients: [{ id: 'lt1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'tt1', full_name: 'Тренер T', avatar_url: null } }] },
+      rpc: { get_trainee_progress: progress, start_direct_conversation: { data: 'conv-t', error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('[data-own-share]:not([disabled])', { timeout: 8000 });
+    const box = await page.locator('[data-own-share]').boundingBox();
+    check(`${T} own workout has «Показать тренеру» (≥ 44 px)`, (await page.textContent('[data-own-share]')) === 'Показать тренеру' && !!box && box.height >= 44);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `share-button-${width}.png`), fullPage: true });
+    await page.click('[data-own-share]');
+    await page.waitForFunction(() => location.hash === '#/chat/conv-t', null, { timeout: 8000 });
+    await page.waitForSelector('.chat-workout-card', { timeout: 8000 });
+    const c = await calls(page);
+    const ins = c.filter(([k]) => k === 'messages.insert');
+    check(`${T} the direct thread with the trainer is opened`, c.some(([k, a]) => k === 'rpc.start_direct_conversation' && a.p_other_user_id === 'tt1'));
+    check(`${T} one text message with workout_session_id and the card text`, ins.length === 1 && ins[0][1].conversation_id === 'conv-t' && ins[0][1].kind === 'text'
+      && ins[0][1].workout_session_id === 'own-t1' && /^Моя тренировка: «Грудь сама» · /.test(ins[0][1].body), JSON.stringify(ins));
+    const card = page.locator('.chat-workout-card');
+    check(`${T} the chat shows the card «Вы показали тренеру», opening the client's copy`, (await card.textContent()).includes('Вы показали тренеру')
+      && (await card.textContent()).includes('Открыть тренировку') && await card.getAttribute('href') === '#/client/sessions/own-t1');
+    check(`${T} toast «Тренировка отправлена тренеру»`, (await page.textContent('#toast')).includes('Тренировка отправлена тренеру'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `share-chat-client-${width}.png`), fullPage: true });
+    const stored = await page.evaluate(() => window.__stub.messages);
+    check(`${T} no page errors (client)`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+    // The trainer: the same thread -> the card -> the read-only workout «создал сам».
+    const trainer = { id: 'tt1', email: 'tt1@example.com', user_metadata: {} };
+    const t = await open(BASE + '#/chat/conv-t', { hashValid: true, user: trainer, storedSession: true, messages: stored, sessions: { 'own-t1': structuredClone(ownSession) },
+      profile: { id: 'tt1', account_role: 'trainer', full_name: 'Тренер T' },
+      tables: { conversations, trainer_clients: [{ id: 'lt1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ct1', full_name: 'Ольга' } }] },
+      rpc: { get_trainee_progress: progress } });
+    await t.page.setViewportSize({ width, height: 900 });
+    await t.page.waitForSelector('.chat-workout-card', { timeout: 8000 });
+    const tcard = t.page.locator('.chat-workout-card');
+    check(`${T} trainer: the card «Клиент показал тренировку» links to the client's card`, (await tcard.textContent()).includes('Клиент показал тренировку')
+      && (await tcard.textContent()).includes('Грудь сама') && await tcard.getAttribute('href') === '#/trainees/ct1/sessions/own-t1');
+    if (process.env.SHOT_DIR) await t.page.screenshot({ path: path.join(process.env.SHOT_DIR, `share-chat-trainer-${width}.png`), fullPage: true });
+    await tcard.click();
+    await t.page.waitForSelector('.session-detail', { timeout: 8000 });
+    check(`${T} trainer: the workout opens read-only, «создал сам», with the fact and the feedback`, (await t.page.textContent('.session-detail h1')).includes('создал сам')
+      && await t.page.locator('[data-session-edit]').count() === 0 && (await t.page.textContent('.session-detail')).includes('Факт: 10 × 40 кг')
+      && (await t.page.textContent('.session-detail')).includes('Отзыв клиента'));
+    check(`${T} no page errors (trainer)`, t.errors.length === 0, t.errors.join('; '));
+    await t.ctx.close();
+  }
+  // Without an active trainer: the button is disabled and says why; nothing is sent.
+  const client = { id: 'ct2', email: 'ct2@example.com', user_metadata: { account_role: 'client' } };
+  const { page, ctx, errors } = await open(BASE + '#/client/sessions/own-t1', { hashValid: true, user: client, storedSession: true,
+    sessions: { 'own-t1': { ...structuredClone(ownSession), client_id: 'ct2', status: 'planned' } },
+    profile: { id: 'ct2', account_role: 'client', full_name: 'Без тренера' }, tables: { trainer_clients: [] },
+    rpc: { get_trainee_progress: { data: { ...progress.data, client_id: 'ct2' }, error: null } } });
+  await page.waitForSelector('[data-own-share-hint]', { timeout: 8000 });
+  check('T no trainer: «Показать тренеру» disabled with the hint', await page.locator('[data-own-share]').isDisabled()
+    && (await page.textContent('[data-own-share-hint]')).includes('когда у вас есть тренер'));
+  await page.locator('[data-own-share]').click({ force: true });
+  check('T no trainer: nothing is sent', !(await calls(page)).some(([k]) => k === 'messages.insert' || k === 'rpc.start_direct_conversation'));
+  check('T no trainer: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 // F. unknown path still 404
 {
   const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });

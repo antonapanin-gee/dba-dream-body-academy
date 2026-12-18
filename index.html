@@ -225,6 +225,9 @@ body.menu-open{overflow:hidden}
 .src-tag[data-source="client"]{background:#e6eefc;color:#1d3d7a}
 .src-tag[data-source="trainer"]{background:#eef6d8;color:#3d5a00}
 .session-own-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)}
+.session-own-actions button,.session-own-actions .btnlink{min-height:44px;display:inline-flex;align-items:center}
+.session-own-actions button[disabled]{opacity:.55;cursor:not-allowed}
+[data-own-share-hint]{margin-top:var(--space-2)}
 .form-msg[data-state="error"]{color:#8a1f11;background:#fdf0ed;border-radius:10px;padding:var(--space-2) var(--space-3);font-size:14px}
 .session-run-list .session-ex{padding:0;border:0}
 .session-ex-open{display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-3);margin:var(--space-2) 0;border:1px solid #e2e6dc;border-radius:12px;color:inherit;text-decoration:none;background:#fff;transition:background-color .15s,border-color .15s}
@@ -300,6 +303,10 @@ body.menu-open{overflow:hidden}
 .chat-bubble{max-width:78%;padding:9px 12px;border-radius:16px;background:#eef1e6;color:#172012}
 .chat-bubble.mine{background:#dff0ae}
 .chat-bubble.deleted{background:#f3f3f3;color:#667}
+.chat-workout-card{display:flex;flex-direction:column;gap:4px;min-width:200px;min-height:44px;padding:10px 12px;margin:-2px -4px 2px;border-radius:12px;background:#fff;border:1px solid #cfd8b8;color:#172012;text-decoration:none}
+.chat-workout-card:hover,.chat-workout-card:focus-visible{border-color:#7a9a2a}
+.chat-workout-kicker{font-size:12px;color:#55604a}
+.chat-workout-open{font-size:14px;font-weight:600;color:#3d5a0c}
 .chat-time{display:block;margin-top:3px;font-size:12px;color:#6b7261;text-align:right}
 .chat-day{text-align:center;margin:14px 0 8px}
 .chat-day span{background:#eef1e6;border-radius:999px;padding:2px 12px;font-size:13px;color:#55604a}
@@ -1259,7 +1266,7 @@ function ensureMyCard(){
  Promise.all([window.dbaGetMyTrainer(),window.dbaGetMyProgress()])
   .then(([trainer,progress])=>{if(myCard.userId===forUser)myCard={userId:forUser,status:'ready',trainer,progress,error:'',exerciseId:keepExercise}})
   .catch(err=>{if(myCard.userId===forUser)myCard={...NO_MY_CARD,userId:forUser,status:'error',error:err?.message||String(err)}})
-  .finally(()=>{if(user?.id===forUser&&routeFromHash().type==='client')render()})}
+  .finally(()=>{if(user?.id===forUser&&['client','my-session'].includes(routeFromHash().type))render()})}
 function reloadMyCard(){myCard={...NO_MY_CARD};render()}
 function setMyProgressExercise(exerciseId){myCard.exerciseId=exerciseId;render()}
 function client(route){
@@ -1577,7 +1584,24 @@ function mySessionView(sid){
  }
  return message+window.dbaSessionRunView.runSessionHtml(detail,{backHref:back,backLabel,finishing:runUi.finishing,
   finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message,
-  own:own?{canEdit:window.dbaCanEditSession(detail,'client'),repeatHref:'#/client/workouts/new?repeat='+encodeURIComponent(detail.id)}:null})}
+  own:own?{canEdit:window.dbaCanEditSession(detail,'client'),repeatHref:'#/client/workouts/new?repeat='+encodeURIComponent(detail.id),share:ownShareState(detail)}:null})}
+// правка 2(в): «Показать тренеру» — карточка своей тренировки в диалоге с активным тренером (DBA-M09).
+let shareBusy=false;
+function ownShareState(detail){
+ if(typeof window.dbaShareState!=='function')return null;
+ ensureMyCard();
+ if(myCard.status==='error')return {can:false,hint:'Не удалось проверить тренера: '+myCard.error,busy:false};
+ if(myCard.status!=='ready')return {can:false,hint:'',busy:false};
+ return {...window.dbaShareState(detail,myCard.trainer),busy:shareBusy}}
+async function shareWithTrainer(){
+ const detail=sessionUi.detail;
+ if(shareBusy||!detail||!myCard.trainer?.id||typeof window.dbaShareWorkout!=='function')return;
+ shareBusy=true;render();
+ try{
+  const res=await window.dbaShareWorkout({trainerId:myCard.trainer.id,detail});
+  shareBusy=false;toast('Тренировка отправлена тренеру');navigate('/chat/'+encodeURIComponent(res.conversationId));
+ }catch(err){shareBusy=false;toast(err?.message||String(err));render()}
+}
 // правка 2: своя тренировка клиента — новая на дату или «Повторить» (конструктор предзаполнен прошлой).
 const NO_OWN_NEW={key:'',status:'idle',error:'',busy:false,message:''};
 let ownNew={...NO_OWN_NEW};
