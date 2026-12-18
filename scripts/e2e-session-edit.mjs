@@ -69,7 +69,8 @@ let page = null;
 const diag = [];
 const watch = (p) => {
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) diag.push(`console.${m.type()}: ${m.text().slice(0, 200)}`); });
-  p.on('requestfailed', (r) => diag.push(`requestfailed: ${r.url().replace(/\?.*/, '')} ${r.failure()?.errorText}`));
+  p.on('pageerror', (e) => diag.push(`pageerror: ${String(e?.stack || e).slice(0, 400)}`));
+  p.on('requestfailed', (r) => { if (!/\/rest\/v1\/exercises/.test(r.url())) diag.push(`requestfailed: ${r.url().replace(/\?.*/, '')} ${r.failure()?.errorText}`); });
   p.on('response', (r) => { if (r.status() >= 400) diag.push(`http ${r.status()}: ${r.url().replace(/\?.*/, '')}`); });
 };
 try {
