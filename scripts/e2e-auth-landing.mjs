@@ -429,6 +429,97 @@ for (const width of [1280, 390]) {
     await ctx.close();
   }
 }
+// R. DBA-M06/M08/M12 (правка 3, владелец 2026-12-18): the client opens a trainer's workout
+// («TEST ARms day», 3 exercises «3 × —») -> every exercise is a button -> the exercise screen
+// shows the plan, the trainer's recommendation and «В прошлый раз» -> the client types the fact
+// and ticks a set (saved at once, the workout starts, the rest timer starts with the preset)
+// -> «Завершить тренировку» -> questionnaire -> complete_my_session -> «выполнена» + the answers.
+{
+  const sets = (n, reps, w) => Array.from({ length: n }, (_, k) => ({ id: `${reps ?? 'x'}-${w ?? 'x'}-${k + 1}`, set_number: k + 1, target_reps: reps, target_weight_kg: w, reps: null, weight_kg: null, is_completed: false }));
+  const session = { id: 'sr1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned', client_id: 'cr1', trainer_id: 'tr1',
+    session_exercises: [
+      { id: 'sre1', exercise_id: 'ea', name: 'Сгибание рук со штангой', position: 1, notes: null, recommendation: 'Локти прижаты, без рывков', session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'a' + st.set_number })) },
+      { id: 'sre2', exercise_id: 'eb', name: 'Французский жим', position: 2, notes: null, session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'b' + st.set_number })) },
+      { id: 'sre3', exercise_id: 'ec', name: 'Молотки с гантелями', position: 3, notes: null, session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'c' + st.set_number })) },
+    ] };
+  const progress = { data: { client_id: 'cr1', upcoming: [{ id: 'sr1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const last = { data: { on: '2026-12-13', done_at: '2026-12-13T10:00:00Z', sets: [{ set_number: 1, reps: 10, weight_kg: 25 }, { set_number: 2, reps: 8, weight_kg: 27.5 }] }, error: null };
+  for (const width of [1280, 390]) {
+    const client = { id: 'cr1', email: 'cr1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client/sessions/sr1', { hashValid: true, user: client, storedSession: true, sessions: { sr1: structuredClone(session) },
+      profile: { id: 'cr1', account_role: 'client', full_name: 'Ирина' },
+      tables: { trainer_clients: [{ id: 'lr1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'tr1', full_name: 'Тренер R', avatar_url: null } }] },
+      rpc: { get_trainee_progress: progress, get_last_exercise_fact: last } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('.session-run [data-session-ex-open]', { timeout: 8000 });
+    const links = page.locator('[data-session-ex-open]');
+    check(`R ${width}px: all 3 exercises are links «3 × —»`, await links.count() === 3 && (await links.nth(0).getAttribute('href')) === '#/client/sessions/sr1/exercises/sre1'
+      && (await page.textContent('.session-run')).includes('3 × —'));
+    const box = await links.nth(1).boundingBox();
+    check(`R ${width}px: an exercise row is a ≥ 44 px target`, !!box && box.height >= 44);
+    check(`R ${width}px: no «Завершить» before a set is ticked, a hint instead`, !(await page.locator('[data-session-finish]').count())
+      && (await page.textContent('.session-run')).includes('Нажмите на упражнение'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-session-${width}.png`), fullPage: true });
+    await links.nth(0).click();
+    await page.waitForSelector('[data-session-exercise="sre1"]', { timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('[data-ex-last]')?.textContent.includes('27,5'), null, { timeout: 8000 });
+    const ex = await page.textContent('[data-session-exercise="sre1"]');
+    check(`R ${width}px: exercise screen — name, plan, recommendation`, ex.includes('Сгибание рук со штангой') && ex.includes('План тренера')
+      && ex.includes('Рекомендация тренера: Локти прижаты, без рывков') && ex.includes('Упражнение 1 из 3'), ex.slice(0, 200));
+    check(`R ${width}px: «В прошлый раз» shows the last fact`, ex.includes('В прошлый раз') && ex.includes('10 × 25 кг') && ex.includes('8 × 27,5 кг'));
+    check(`R ${width}px: «В прошлый раз» asked for this session exercise`, (await calls(page)).some(([k, a]) => k === 'rpc.get_last_exercise_fact' && a.p_session_exercise_id === 'sre1'));
+    check(`R ${width}px: a reps and a weight field per set (3 sets)`, await page.locator('[data-set-reps]').count() === 3 && await page.locator('[data-set-weight]').count() === 3);
+    check(`R ${width}px: rest presets 1:00 / 1:30 / 2:00, 1:30 by default`, await page.locator('[data-rest-preset]').count() === 3
+      && await page.getAttribute('[data-rest-preset="90"]', 'aria-pressed') === 'true');
+    await page.click('[data-rest-preset="60"]');
+    check(`R ${width}px: preset 60 is chosen and remembered`, await page.getAttribute('[data-rest-preset="60"]', 'aria-pressed') === 'true'
+      && await page.evaluate(() => localStorage.getItem('dba.restPreset')) === '60');
+    await page.fill('[data-set-reps="a1"]', '12');
+    await page.fill('[data-set-weight="a1"]', '22,5');
+    await page.fill('[data-set-reps="a2"]', '9'); // typed, not ticked yet — must survive the re-render
+    await page.click('[data-set-done="a1"]');
+    await page.waitForSelector('[data-set-row="1"][data-done="true"]', { timeout: 8000 });
+    const c1 = await calls(page);
+    check(`R ${width}px: «✓ Подход» saves the fact at once (12 × 22,5)`, c1.some(([k, a]) => k === 'session_sets.update' && a.reps === 12 && a.weight_kg === 22.5 && a.is_completed === true));
+    check(`R ${width}px: the first ticked set starts the workout`, c1.some(([k, a]) => k === 'workout_sessions.update' && a.status === 'in_progress'));
+    check(`R ${width}px: the rest timer started with the 60 s preset`, await page.getAttribute('[data-rest-timer]', 'data-running') === 'true'
+      && /^0:(5\d|60)|^1:00/.test(await page.textContent('#rest-timer-value')), await page.textContent('#rest-timer-value'));
+    check(`R ${width}px: the typed value of set 2 survived`, await page.inputValue('[data-set-reps="a2"]') === '9');
+    await page.click('[data-rest-stop]');
+    check(`R ${width}px: «Стоп» stops the timer`, await page.getAttribute('[data-rest-timer]', 'data-running') === 'false');
+    await page.click('[data-set-done="a2"]'); // reps 9 typed, empty weight -> plan (none) -> null
+    await page.waitForSelector('[data-set-row="2"][data-done="true"]', { timeout: 8000 });
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-exercise-${width}.png`), fullPage: true });
+    await page.click('[data-ex-next]');
+    await page.waitForSelector('[data-session-exercise="sre2"]', { timeout: 8000 });
+    check(`R ${width}px: «Следующее упражнение →» opens exercise 2, timer still there`, (await page.textContent('.ex-kicker')).includes('Упражнение 2 из 3'));
+    await page.locator('.session-back').click();
+    await page.waitForSelector('.session-run', { timeout: 8000 });
+    const runText = await page.textContent('.session-run');
+    check(`R ${width}px: back on the workout — «2 из 3» and the status «идёт сейчас», no reload`, runText.includes('2 из 3') && runText.includes('идёт сейчас')
+      && runText.includes('Сделано подходов: 2 из 9'));
+    await page.click('[data-session-finish]');
+    await page.waitForSelector('#session-finish-form', { timeout: 8000 });
+    await page.click('[data-finish-submit]');
+    check(`R ${width}px: the questionnaire asks for energy first`, (await page.textContent('#session-finish-form')).includes('Оцените энергию'));
+    await page.locator('[data-finish-scale="energy"] .finish-option', { hasText: '4' }).click();
+    await page.locator('[data-finish-scale="fatigue"] .finish-option', { hasText: '3' }).click();
+    await page.locator('[data-finish-scale="next"] .finish-option', { hasText: 'Тяжелее' }).click();
+    await page.fill('#finish-notes', 'Последний подход тяжело');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-finish-${width}.png`), fullPage: true });
+    await page.click('[data-finish-submit]');
+    await page.waitForSelector('.session-run[data-status="completed"]', { timeout: 8000 });
+    const fin = (await calls(page)).filter(([k]) => k === 'rpc.complete_my_session');
+    check(`R ${width}px: complete_my_session with the questionnaire`, fin.length === 1 && fin[0][1].p_session_id === 'sr1' && fin[0][1].p_energy === 4
+      && fin[0][1].p_fatigue === 3 && fin[0][1].p_next_load === 'harder' && fin[0][1].p_notes === 'Последний подход тяжело', JSON.stringify(fin));
+    const done = await page.textContent('.session-run');
+    check(`R ${width}px: «выполнена» with the client's answers, toast about the trainer`, done.includes('выполнена') && done.includes('Ваш отзыв') && done.includes('4 из 5')
+      && done.includes('Тяжелее') && (await page.textContent('#toast')).includes('тренер получил уведомление'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-done-${width}.png`), fullPage: true });
+    check(`R ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 // F. unknown path still 404
 {
   const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });

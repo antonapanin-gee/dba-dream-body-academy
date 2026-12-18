@@ -186,7 +186,11 @@ try {
   const mine = await page.textContent('.session-detail');
   check('client: own card opens the same workout with the added exercise', page.url().endsWith(`#/client/sessions/${sessionId}`)
     && mine.includes(exC.name) && mine.includes('4 × 12 · 14 кг') && !(await page.locator('[data-session-edit]').count()), mine.replace(/\s+/g, ' ').slice(0, 240));
-  check('client sees the trainer\'s recommendation', mine.includes('Рекомендация тренера: Локти прижаты, без рывков'));
+  // правка 3: every exercise is a button; the recommendation is on the exercise's own screen.
+  check('client: the added exercise is marked «есть рекомендация тренера»', mine.includes('есть рекомендация тренера'));
+  await page.locator('[data-session-ex-open]').nth(2).tap();
+  await page.waitForSelector('[data-session-exercise]', { timeout: 30000 });
+  check('client sees the trainer\'s recommendation on the exercise screen', (await page.textContent('[data-session-exercise]')).includes('Рекомендация тренера: Локти прижаты, без рывков'));
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-session-client-390.png'), fullPage: true });
   check('client: no page errors', cerrors.length === 0, cerrors.join(' | '));
   await cctx.close();

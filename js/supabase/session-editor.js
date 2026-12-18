@@ -7,17 +7,22 @@
 import { unwrap } from './client.js';
 import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 
-const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, '
+// DBA-M06 (правка 3): set ids (the client logs the fact per set) and the
+// post-workout questionnaire (migration 20261218110000).
+const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, completed_at, '
+  + 'energy_level, fatigue_level, next_load, client_notes, '
   + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
-  + 'session_sets(set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
+  + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
 
 /**
- * @typedef {{ set_number: number, target_reps: number | null, target_weight_kg: number | string | null,
+ * @typedef {{ id?: string, set_number: number, target_reps: number | null, target_weight_kg: number | string | null,
  *   reps: number | null, weight_kg: number | string | null, is_completed: boolean }} SessionSet
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
  *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, status: string, client_id: string,
- *   trainer_id: string | null, exercises: SessionExercise[] }} SessionDetail
+ *   trainer_id: string | null, exercises: SessionExercise[], completed_at?: string | null,
+ *   feedback?: SessionFeedback | null }} SessionDetail
+ * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null }} SessionFeedback
  */
 
 /**
@@ -38,6 +43,7 @@ export function normalizeSessionDetail(row) {
       recommendation: e.recommendation ?? null,
       sets: (Array.isArray(e.session_sets) ? e.session_sets : [])
         .map((/** @type {any} */ s) => ({
+          ...(s.id ? { id: String(s.id) } : {}),
           set_number: Number(s.set_number) || 0,
           target_reps: s.target_reps ?? null,
           target_weight_kg: s.target_weight_kg ?? null,
@@ -56,7 +62,20 @@ export function normalizeSessionDetail(row) {
     client_id: r.client_id,
     trainer_id: r.trainer_id ?? null,
     exercises,
+    completed_at: r.completed_at ?? null,
+    feedback: normalizeFeedback(r),
   };
+}
+
+/**
+ * The client's post-workout questionnaire, or null when it was never filled.
+ * @param {any} r
+ * @returns {SessionFeedback | null}
+ */
+function normalizeFeedback(r) {
+  const n = (/** @type {any} */ v) => (v === null || v === undefined ? null : Number(v));
+  const fb = { energy: n(r.energy_level), fatigue: n(r.fatigue_level), next_load: r.next_load ?? null, notes: r.client_notes ?? null };
+  return fb.energy === null && fb.fatigue === null && !fb.next_load && !fb.notes ? null : fb;
 }
 
 /**

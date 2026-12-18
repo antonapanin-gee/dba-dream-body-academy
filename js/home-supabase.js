@@ -13,6 +13,8 @@ import * as intakeView from './supabase/intake-view.js';
 import * as chatView from './supabase/chat-view.js';
 import * as clientCardView from './supabase/client-card-view.js';
 import * as sessionView from './supabase/session-view.js';
+import * as sessionRunView from './supabase/session-run-view.js';
+import * as sessionRun from './supabase/session-run.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -582,6 +584,14 @@ win().dbaGetSessionDetail = (sessionId) => dba.sessionEditor.getSessionDetail(se
 win().dbaCanEditSession = (detail) => dba.sessionEditor.canEditSession(detail);
 win().dbaSessionToDraft = (detail) => dba.sessionEditor.sessionToDraft(detail);
 win().dbaUpdateAssignedSession = (args) => dba.sessionEditor.updateAssignedSession(args);
+// DBA-M06/M08/M12 (правка 3): the client runs a workout — exercise screen,
+// fact per set, rest timer, «В прошлый раз», questionnaire.
+win().dbaSessionRunView = sessionRunView;
+win().dbaSessionRun = sessionRun; // pure helpers (REST_PRESETS, restTimerState, factForTick, …)
+win().dbaStartMySession = (detail) => dba.sessionRun.startMySession(detail);
+win().dbaSaveSetFact = (args) => dba.sessionRun.saveSetFact(args);
+win().dbaCompleteMySession = (args) => dba.sessionRun.completeMySession(args);
+win().dbaGetLastExerciseFact = (sessionExerciseId) => dba.sessionRun.getLastExerciseFact(sessionExerciseId);
 // DBA-M09/M10/M12 (step B): live chat screens, voice recorder, notifications.
 win().dbaChatView = chatView;
 win().dbaGetChatInbox = () => dba.chat.getChatInbox();
@@ -599,6 +609,8 @@ win().dbaChatUnreadTotal = async () => {
 win().dbaSubscribeChat = (conversationId, onMessage) => dba.chat.subscribeToConversation(conversationId, onMessage);
 win().dbaSubscribeNotifications = (onInsert) => dba.notifications.subscribeToNotifications(onInsert);
 win().dbaNotificationSender = (notification) => dba.notifications.getNotificationSender(notification);
+win().dbaWorkoutNotificationText = async (notification) => dba.notifications.workoutNotificationText(
+  await dba.notifications.getWorkoutNotification(notification).catch(() => null));
 let chatRecorder = null;
 win().dbaStartVoiceRecording = async () => {
   chatRecorder = new dba.chat.VoiceRecorder();
