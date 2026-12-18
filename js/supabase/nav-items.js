@@ -1,0 +1,54 @@
+// @ts-check
+// DBA-M15 (правка 2, 2026-12-18): the drawer destinations by account role.
+// index.html builds its drawer inline (nav(), classic script); account.html
+// builds it from this list. tests/nav-items.test.js keeps both equal, so a
+// client never sees the trainer items «Мои подопечные» / «Мои пакеты».
+
+/** @typedef {{ href: string, label: string }} NavItem */
+
+/** @type {Record<string, NavItem[]>} */
+const BY_ROLE = {
+  trainer: [
+    { href: '#/trainer', label: 'Мой профиль' },
+    { href: '#/trainees', label: 'Мои подопечные' },
+    { href: '#/workouts', label: 'Мои тренировки' },
+    { href: '#/packages', label: 'Мои пакеты' },
+    { href: '#/favorites', label: 'Избранные упражнения' },
+  ],
+  client: [
+    { href: '#/client', label: 'Мои тренировки' },
+    { href: '#/intake', label: 'Моя анкета' },
+  ],
+  club: [{ href: '#/club', label: 'Мой клуб' }],
+};
+
+export const CATALOGUE_LABEL = 'Каталоги упражнений и КБЖУ';
+
+/**
+ * App destinations (hash routes of index.html) for a role; '' / unknown = signed out.
+ * «Аккаунт» and «Выйти» are added by each page itself.
+ * @param {string | null | undefined} role
+ * @returns {NavItem[]}
+ */
+export function navDestinations(role) {
+  const r = role || '';
+  /** @type {NavItem[]} */
+  const items = [{ href: '#/home', label: 'О приложении' }, { href: '#/clubs', label: 'Каталог клубов' }];
+  items.push(...(BY_ROLE[r] || []));
+  if (BY_ROLE[r]) items.push({ href: '#/chat', label: 'Сообщения' });
+  items.push({ href: '#/catalogue', label: CATALOGUE_LABEL });
+  return items.map((i) => ({ ...i }));
+}
+
+/** @param {string} s */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/**
+ * The drawer links of a page next to index.html (account.html): app routes
+ * get the './' prefix, «Аккаунт» closes the list.
+ * @param {string | null | undefined} role @param {{ accountHref?: string }} [opts]
+ */
+export function navLinksHtml(role, { accountHref = 'account.html' } = {}) {
+  return navDestinations(role).map((i) => `<a href="./${esc(i.href)}">${esc(i.label)}</a>`).join('')
+    + `<a href="${esc(accountHref)}" aria-current="page">Аккаунт</a>`;
+}
