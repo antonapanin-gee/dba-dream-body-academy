@@ -1,0 +1,8 @@
+// DBA feature flags (classic script: loaded in <head> of index.html and account.html, before
+// any other script). A hidden feature keeps its code and data — flip one value to bring it back.
+window.DBA_FEATURES = Object.freeze({
+  // DBA-M07 правка 4 (owner-approved 2026-12-18): the food (KBJU) catalogue is hidden — the
+  // «Продукты (КБЖУ)» block on the catalogue page and «КБЖУ» in the menu. Trainer nutrition
+  // plans and the client's daily summary are NOT affected. true = show the catalogue again.
+  foodCatalogue: false,
+});

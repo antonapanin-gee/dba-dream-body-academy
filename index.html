@@ -233,7 +233,8 @@ body.menu-open{overflow:hidden}
 .chat-composer{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
 .chat-composer textarea{flex:1;min-height:44px;max-height:120px;padding:10px;border:1px solid #cfd6c2;border-radius:12px;font:inherit;resize:vertical}
 .chat-messages{max-height:60vh;overflow:auto;padding:4px 2px}
-</style></head><body>
+</style><script src="js/features.js"></script>
+</head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
@@ -242,7 +243,7 @@ body.menu-open{overflow:hidden}
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
 <main id="app"></main>
-<section id="dba-catalogue" data-state="loading" hidden><h1>Каталоги DBA <span class="mut">(Supabase)</span></h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
+<section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
 const KEY='dba-test-v3';
 // Единственный вход — Supabase (account.html): он открывает и приложение, и каталоги.
@@ -412,7 +413,8 @@ function nav(){
  if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
  if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
  if(['trainer','client','club'].includes(user?.role))destinations.push(['#/chat','Сообщения <span class="chat-badge" id="chat-nav-badge" hidden></span>']);
- destinations.push(['#/catalogue','Каталоги упражнений и КБЖУ']);
+ // DBA-M07 правка 4: каталог продуктов (КБЖУ) скрыт флагом js/features.js — в меню «Каталог упражнений».
+ destinations.push(['#/catalogue',window.DBA_FEATURES?.foodCatalogue?'Каталоги упражнений и КБЖУ':'Каталог упражнений']);
  const current='#/'+routeFromHash().key.split(':')[0];
  $('nav').innerHTML=destinations.map(([href,label])=>`<a href="${href}"${href===current?' aria-current="page"':''}>${label}</a>`).join('')
   +`<a href="account.html?next=./">Аккаунт</a>${user?'<button type="button" onclick="logout()">Выйти</button>':'<button type="button" class="pri" onclick="goLogin()">Войти / регистрация</button>'}`;

@@ -2,7 +2,8 @@
 // server in PR checks). With a temporary, pre-confirmed test user it checks:
 //   account.html sign-in and the editable profile (no catalogue counts since 2026-12-18);
 //   the home page (index.html) recognising that same session (shared sign-in),
-//   rendering the exercise/food catalogue cards from the database;
+//   rendering the exercise catalogue cards from the database (the food / KBJU catalogue is
+//   hidden by the foodCatalogue flag since 2026-12-18 — its absence is checked);
 //   sign-out from the home page (also signs out account.html); the single
 //   sign-in (home «Войти» -> account.html -> back home with catalogue AND app
 //   open); no prototype login / test credentials on the page; then deletes the user.
@@ -117,9 +118,12 @@ try {
   let c = await countCards();
   const PAGE = Math.min(24, truth.exercises);
   check(`home shows first page of exercise cards (${PAGE})`, c.ex === PAGE, String(c.ex));
-  check('home shows 14 food cards', c.food === 14, String(c.food));
-  check(`card counters show ${truth.exercises} / 14`, (await page.textContent('#dba-exercise-count')) === String(truth.exercises) && (await page.textContent('#dba-food-count')) === '14',
-    `${await page.textContent('#dba-exercise-count')} / ${await page.textContent('#dba-food-count')}`);
+  // DBA-M07 правка 4 (2026-12-18): the food (KBJU) catalogue is hidden by the foodCatalogue flag.
+  check('no «Продукты (КБЖУ)» block on the catalogue page', c.food === 0 && (await page.locator('#dba-food-cards, #dba-food-count').count()) === 0
+    && !/Продукты \(КБЖУ\)/.test((await page.textContent('#dba-catalogue')) || ''), String(c.food));
+  check('catalogue title and menu say «Каталог упражнений»', (await page.textContent('#dba-catalogue-title')) === 'Каталог упражнений'
+    && (await page.locator('#nav a[href="#/catalogue"]').textContent()) === 'Каталог упражнений');
+  check(`exercise counter shows ${truth.exercises}`, (await page.textContent('#dba-exercise-count')) === String(truth.exercises), await page.textContent('#dba-exercise-count'));
   if (truth.exercises > 24) {
     await page.click('#dba-exercise-more');
     await page.waitForFunction((n) => document.querySelectorAll('#dba-exercise-cards .dba-card').length > n, 24, { timeout: 15000 });
@@ -140,7 +144,6 @@ try {
   await page.fill('#dba-exercise-search', '');
   await page.waitForFunction(() => /Показано/.test(document.getElementById('dba-exercise-shown')?.textContent || '') && !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
   // --- «Избранные упражнения»: ★ on exercise cards (former «Черновик упражнений») ---
-  check('food cards have no ★ button', (await page.locator('#dba-food-cards .dba-fav').count()) === 0);
   check('no «+» (draft) buttons on cards any more', (await page.locator('#dba-exercise-cards .dba-add').count()) === 0);
   check('no «Черновик упражнений» on the page', !/Черновик упражнений/.test((await page.textContent('body')) || ''));
   const favBadge = async () => ((await page.textContent('#dba-fav-badge')) || '').trim();
@@ -278,8 +281,6 @@ try {
     }
   }
 
-  const firstFood = (await page.textContent('#dba-food-cards .dba-card')) || '';
-  check('food card has KBJU per 100 g', /ккал/.test(firstFood) && /Б /.test(firstFood) && /на 100 г/.test(firstFood), firstFood.slice(0, 80));
   const firstEx = (await page.textContent('#dba-exercise-cards .dba-card b')) || '';
   check('exercise card has a name', firstEx.trim().length > 0, firstEx);
   check('no exercise card links MoveKit media', (await page.locator('#dba-exercise-cards [src*="previews.movekit.com"], #dba-exercise-cards [href*="previews.movekit.com"]').count()) === 0);
@@ -328,7 +329,7 @@ try {
   };
   await signInFromHome();
   c = await countCards();
-  check(`single sign-in returns home with catalogue cards ${PAGE} / 14 (no second login)`, c.ex === PAGE && c.food === 14, `${c.ex} / ${c.food}`);
+  check(`single sign-in returns home with exercise cards ${PAGE}, no food cards (no second login)`, c.ex === PAGE && c.food === 0, `${c.ex} / ${c.food}`);
   await page.click('#menu-toggle');
   check('single sign-in also opens the app (trainer menu)', (await page.locator('#nav a[href="#/trainer"]', { hasText: 'Мой профиль' }).count()) === 1);
   await page.click('#menu-close');

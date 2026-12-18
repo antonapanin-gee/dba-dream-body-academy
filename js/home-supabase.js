@@ -3,6 +3,8 @@
 // (supabase-js keeps it in localStorage under a project-specific key).
 // Runs independently of the localStorage prototype in index.html.
 import { exerciseCard, foodCard, favStarButton, groupEditorHtml, esc } from './supabase/catalogue-cards.js';
+import { featureOn } from './supabase/features.js';
+import { catalogueLabel } from './supabase/nav-items.js';
 import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
 import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
 import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder } from './supabase/muscle-groups.js';
@@ -15,6 +17,7 @@ import * as sessionView from './supabase/session-view.js';
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
 const section = $('dba-catalogue');
+$('dba-catalogue-title').textContent = catalogueLabel(featureOn('foodCatalogue'));
 
 function setAuthState(state, html) {
   authBox.dataset.state = state;
@@ -38,7 +41,7 @@ const LOGIN_URL = 'account.html?next=./';
 
 function signedOutView() {
   return `<div class="card" id="dba-signin-card">
-    <p>Каталоги упражнений и продуктов открываются после входа в аккаунт DBA — тот же вход открывает и приложение.</p>
+    <p>${featureOn('foodCatalogue') ? 'Каталоги упражнений и продуктов открываются' : 'Каталог упражнений открывается'} после входа в аккаунт DBA — тот же вход открывает и приложение.</p>
     <p><a class="btnlink" id="dba-signin-link" href="${LOGIN_URL}">Войти</a></p>
     <p class="mut">Нет аккаунта? <a href="${LOGIN_URL}">Регистрация</a></p>
   </div>`;
@@ -77,9 +80,12 @@ async function render() {
   $('dba-signout-btn').addEventListener('click', async () => { await dba.auth.signOut(); render(); });
 
   section.dataset.state = 'loading';
-  $('dba-catalogue-body').innerHTML = '<p class="mut">Загрузка каталогов…</p>';
+  $('dba-catalogue-body').innerHTML = '<p class="mut">Загрузка каталога…</p>';
+  // DBA-M07 правка 4 (2026-12-18): the food (KBJU) catalogue is behind the foodCatalogue flag
+  // (js/features.js) — hidden, not deleted: no request, no block while it is off.
+  const showFoods = featureOn('foodCatalogue');
   try {
-    const [total, foods, groups] = await Promise.all([dba.workouts.countExercises(), dba.nutrition.searchFoods(),
+    const [total, foods, groups] = await Promise.all([dba.workouts.countExercises(), showFoods ? dba.nutrition.searchFoods() : Promise.resolve([]),
       dba.workouts.hasMuscleGroups().catch(() => false), loadFavourites()]);
     groupsReady = groups;
     catalogueMuscle = validMuscle(requestedMuscle);
@@ -99,8 +105,8 @@ async function render() {
         и <a href="https://github.com/yuhonas/free-exercise-db" rel="noopener">free-exercise-db</a>
         (общественное достояние, <a href="https://unlicense.org/" rel="noopener nofollow">Unlicense</a>);
         названия переведены на русский, источник и лицензия указаны в описании каждого упражнения.</p>
-      <h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
-      <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>`;
+      ${showFoods ? `<h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
+      <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>` : ''}`;
     ui = freshUi();
     renderTools();
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
@@ -116,7 +122,7 @@ async function render() {
     section.dataset.state = 'ready';
   } catch (err) {
     section.dataset.state = 'error';
-    $('dba-catalogue-body').innerHTML = `<div class="card mut">Не удалось загрузить каталоги: ${esc(err?.message || err)}</div>`;
+    $('dba-catalogue-body').innerHTML = `<div class="card mut">Не удалось загрузить каталог: ${esc(err?.message || err)}</div>`;
   }
 }
 

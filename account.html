@@ -31,7 +31,8 @@ body.menu-open{overflow:hidden}
 button:disabled{opacity:.6;cursor:default}
 @media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
-</style></head><body>
+</style><script src="js/features.js"></script>
+</head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
@@ -39,7 +40,7 @@ button:disabled{opacity:.6;cursor:default}
   <div class="drawer-account">Аккаунт</div>
   <nav id="account-nav" aria-label="Основные разделы" data-role="">
     <a href="./#/home">О приложении</a><a href="./#/clubs">Каталог клубов</a>
-    <a href="./#/catalogue">Каталоги упражнений и КБЖУ</a><a href="account.html" aria-current="page">Аккаунт</a>
+    <a href="./#/catalogue">Каталог упражнений</a><a href="account.html" aria-current="page">Аккаунт</a>
   </nav>
 </aside>
 <main id="account-main">

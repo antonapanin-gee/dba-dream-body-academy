@@ -22,21 +22,25 @@ const BY_ROLE = {
   club: [{ href: '#/club', label: 'Мой клуб' }],
 };
 
-export const CATALOGUE_LABEL = 'Каталоги упражнений и КБЖУ';
+import { featureOn } from './features.js';
+
+/** DBA-M07 правка 4: «КБЖУ» is in the label only while the food catalogue is on. @param {boolean} foods */
+export const catalogueLabel = (foods) => (foods ? 'Каталоги упражнений и КБЖУ' : 'Каталог упражнений');
 
 /**
  * App destinations (hash routes of index.html) for a role; '' / unknown = signed out.
  * «Аккаунт» and «Выйти» are added by each page itself.
  * @param {string | null | undefined} role
+ * @param {{ foodCatalogue?: boolean }} [opts] defaults to the js/features.js flag
  * @returns {NavItem[]}
  */
-export function navDestinations(role) {
+export function navDestinations(role, { foodCatalogue = featureOn('foodCatalogue') } = {}) {
   const r = role || '';
   /** @type {NavItem[]} */
   const items = [{ href: '#/home', label: 'О приложении' }, { href: '#/clubs', label: 'Каталог клубов' }];
   items.push(...(BY_ROLE[r] || []));
   if (BY_ROLE[r]) items.push({ href: '#/chat', label: 'Сообщения' });
-  items.push({ href: '#/catalogue', label: CATALOGUE_LABEL });
+  items.push({ href: '#/catalogue', label: catalogueLabel(foodCatalogue) });
   return items.map((i) => ({ ...i }));
 }
 
