@@ -49,6 +49,9 @@ const newClient = () => createDbaClient({
 
 let trainerId = null;
 let clientId = null;
+/** @type {import('playwright').Page | null} */
+let page = null;
+const consoleErrors = [];
 const browser = await chromium.launch();
 try {
   // 1. Trainer with a filled public card.
@@ -79,7 +82,8 @@ try {
 
   // 3. The client's browser already ran the old prototype (the owner's case).
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await ctx.newPage();
+  page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -152,6 +156,17 @@ try {
   await ctx.close();
 } catch (err) {
   check('scenario ran to the end', false, err?.message || String(err));
+  if (page) {
+    const state = await page.evaluate(() => ({
+      url: location.href.replace(/invite=[0-9a-f]+/, 'invite=<token>'),
+      auth: document.getElementById('dba-auth')?.dataset.state, authText: document.getElementById('dba-auth')?.textContent?.trim(),
+      h1: document.querySelector('#app h1')?.textContent, inviteError: document.getElementById('invite-error')?.textContent,
+      app: document.getElementById('app')?.textContent?.replace(/\s+/g, ' ').slice(0, 300),
+    })).catch((e) => ({ evaluateFailed: String(e) }));
+    console.log('page state:', JSON.stringify(state));
+    console.log('console errors:', consoleErrors.slice(0, 10).join(' | ') || 'none');
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-failure.png'), fullPage: true }).catch(() => {});
+  }
 } finally {
   await browser.close();
   if (!clientId) {
