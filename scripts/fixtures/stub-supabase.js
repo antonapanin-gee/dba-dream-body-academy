@@ -89,15 +89,24 @@ export function createClient() {
     rpc: async (fn, args) => {
       S.calls.push(['rpc.' + fn, args]);
       // update_assigned_session rewrites the SAME stored session, like the database.
+      const byId = Object.fromEntries(((S.tables || {}).exercises || []).map((e) => [e.id, e]));
+      const snapshot = (sid, list) => list.map((e, i) => ({
+        id: `${sid}-se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes, recommendation: e.recommendation ?? null,
+        session_sets: Array.from({ length: e.sets }, (_, k) => ({ id: `${sid}-se-${i + 1}-${k + 1}`, set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
+      }));
       if (fn === 'update_assigned_session' && S.sessions && S.sessions[args.p_session_id]) {
         const sess = S.sessions[args.p_session_id];
-        const byId = Object.fromEntries(((S.tables || {}).exercises || []).map((e) => [e.id, e]));
         sess.title = args.p_title; sess.scheduled_on = args.p_scheduled_on;
-        sess.session_exercises = args.p_exercises.map((e, i) => ({
-          id: `se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes, recommendation: e.recommendation ?? null,
-          session_sets: Array.from({ length: e.sets }, (_, k) => ({ set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
-        }));
+        sess.session_exercises = snapshot('se', args.p_exercises).map((e, i) => ({ ...e, id: `se-${i + 1}` }));
         return { data: { session_id: args.p_session_id, title: args.p_title, exercises: args.p_exercises.length }, error: null };
+      }
+      // правка 2: the client's own workout, source = client (like create_my_session).
+      if (fn === 'create_my_session') {
+        S.sessions = S.sessions || {};
+        const id = `own-new-${(S.ownSeq = (S.ownSeq || 0) + 1)}`;
+        S.sessions[id] = { id, title: args.p_title, scheduled_on: args.p_scheduled_on, status: 'planned', client_id: S.user?.id, trainer_id: null, source: 'client',
+          session_exercises: snapshot(id, args.p_exercises) };
+        return { data: { session_id: id, title: args.p_title, exercises: args.p_exercises.length }, error: null };
       }
       // правка 3: finish with the questionnaire, like complete_my_session.
       if (fn === 'complete_my_session' && S.sessions && S.sessions[args.p_session_id]) {

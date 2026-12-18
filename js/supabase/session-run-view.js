@@ -4,6 +4,7 @@
 // recommendation, «В прошлый раз», fact per set, rest timer) and the
 // questionnaire. No I/O; index.html wires the handlers. All values escaped.
 import { esc } from './catalogue-cards.js';
+import { sourceTagHtml } from './own-workouts-view.js';
 import { exercisePlanText, feedbackHtml, sessionDateText, sessionStatusText } from './session-view.js';
 
 export { feedbackHtml };
@@ -67,9 +68,10 @@ export function questionnaireHtml(draft, { busy = false, message = '' } = {}) {
  * The client's workout screen: every exercise is a button that opens it.
  * @param {import('./session-editor.js').SessionDetail} detail
  * @param {{ backHref: string, backLabel: string, finishing?: boolean, finishDraft?: FinishDraft,
- *   busy?: boolean, message?: string }} opts
+ *   busy?: boolean, message?: string, own?: { canEdit: boolean, repeatHref: string } | null }} opts
+ *   own — правка 2: the client's own workout gets «Редактировать» (until started) and «Повторить».
  */
-export function runSessionHtml(detail, { backHref, backLabel, finishing = false, finishDraft = {}, busy = false, message = '' }) {
+export function runSessionHtml(detail, { backHref, backLabel, finishing = false, finishDraft = {}, busy = false, message = '', own = null }) {
   const p = sessionProgress(detail);
   const runnable = canRunSession(detail);
   const list = detail.exercises.length
@@ -94,18 +96,22 @@ export function runSessionHtml(detail, { backHref, backLabel, finishing = false,
   else if (runnable) {
     footer = p.done
       ? '<button type="button" class="pri" data-session-finish onclick="openFinish()">Завершить тренировку</button>'
-      : `<p class="mut run-hint">Нажмите на упражнение, чтобы открыть его: план, рекомендация тренера и подходы. «Завершить тренировку» появится после первого отмеченного подхода.</p>`;
+      : `<p class="mut run-hint">Нажмите на упражнение, чтобы открыть его: ${own ? 'план и подходы' : 'план, рекомендация тренера и подходы'}. «Завершить тренировку» появится после первого отмеченного подхода.</p>`;
     if (message) footer = `<p class="form-msg" role="alert" data-state="error">${esc(message)}</p>` + footer;
   } else if (detail.status === 'completed') {
     footer = feedbackHtml(detail.feedback, { title: 'Ваш отзыв' }) || '<p class="mut">Тренировка выполнена.</p>';
   }
   return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a>
   <div class="card session-detail session-run" data-session-id="${esc(detail.id)}" data-status="${esc(detail.status)}">
-    <h1 class="session-title">${esc(detail.title)}</h1>
+    <h1 class="session-title">${esc(detail.title)}${sourceTagHtml(detail.source, 'client')}</h1>
     <p class="mut">${esc(sessionDateText(detail.scheduled_on))} · <span data-session-status>${esc(sessionStatusText(detail.status))}</span> · ${detail.exercises.length} упр.</p>
     ${bar}
     ${list}
     ${footer}
+    ${own && !finishing ? `<div class="session-own-actions">
+      ${own.canEdit ? '<button type="button" data-own-edit onclick="editSession()">Редактировать</button>' : ''}
+      <a class="btnlink ghost" href="${esc(own.repeatHref)}" data-own-repeat>Повторить</a>
+    </div>` : ''}
   </div>`;
 }
 

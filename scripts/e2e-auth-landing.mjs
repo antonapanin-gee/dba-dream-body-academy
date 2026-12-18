@@ -520,6 +520,112 @@ for (const width of [1280, 390]) {
     await ctx.close();
   }
 }
+// S. DBA-M06 правка 2 (владелец 2026-12-18): «Мои тренировки» клиента — две вкладки
+// («Тренировки тренера» / «Мои тренировки»), своя тренировка из каталога (без «Избранных»),
+// выполнение, «Повторить»; пометка «сам / от тренера»; тренер видит её «создал сам» без «Редактировать».
+{
+  const exercise = (id, name) => ({ id, name, name_en: '', owner_id: null, muscle_group: 'Грудь', muscle_groups: ['chest'], is_archived: false });
+  const trainerSession = { id: 'st1', title: 'Ноги от тренера', scheduled_on: '2026-12-21', status: 'planned', source: 'trainer' };
+  const ownDone = { id: 'sd1', title: 'Моя спина', scheduled_on: '2026-12-15', status: 'completed', source: 'client' };
+  const progress = { data: { client_id: 'cs1', upcoming: [trainerSession], recent: [ownDone], weight: [],
+    weeks: [{ week_start: '2026-12-14', is_current: true, completed: 2, completed_self: 1, tonnage: 1200 }], streak_weeks: 1 }, error: null };
+  const tables = { exercises: [exercise('ea', 'Жим лёжа'), exercise('eb', 'Разводка гантелей')],
+    trainer_clients: [{ id: 'ls1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'ts1', full_name: 'Тренер S', avatar_url: null } }] };
+  for (const width of [1280, 390]) {
+    const client = { id: 'cs1', email: 'cs1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cs1', account_role: 'client', full_name: 'Ольга' }, tables, rpc: { get_trainee_progress: progress, get_last_exercise_fact: { data: null, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    const S_ = `S ${width}px:`;
+    await page.waitForSelector('[role="tablist"] [role="tab"]', { timeout: 8000 });
+    const tabs = await page.locator('[role="tab"]').allTextContents();
+    check(`${S_} two tabs «Тренировки тренера» / «Мои тренировки»`, tabs.length === 2 && tabs.some((t) => t.includes('Тренировки тренера')) && tabs.some((t) => t.includes('Мои тренировки')), tabs.join(' | '));
+    check(`${S_} with a trainer the trainer tab is open first`, await page.getAttribute('[role="tab"][aria-selected="true"]', 'href') === '#/client?tab=trainer');
+    let panel = await page.textContent('#client-tabpanel');
+    check(`${S_} trainer tab: the trainer's workout tagged «от тренера», no own one`, panel.includes('Ноги от тренера') && !panel.includes('Моя спина')
+      && await page.locator('#client-tabpanel [data-session-row="st1"] .src-tag[data-source="trainer"]').count() === 1, panel.slice(0, 200));
+    check(`${S_} one «Прогресс» counts both: «от тренера 1 · сам 1»`, (await page.textContent('#app')).includes('Прогресс')
+      && (await page.textContent('[data-week-source]')).includes('от тренера 1 · сам 1'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `own-tabs-trainer-${width}.png`), fullPage: true });
+    await page.click('[role="tab"][href="#/client?tab=own"]');
+    await page.waitForFunction(() => location.hash === '#/client?tab=own' && document.querySelector('#client-tabpanel')?.dataset.tabPanel === 'own', null, { timeout: 8000 });
+    panel = await page.textContent('#client-tabpanel');
+    check(`${S_} own tab: own workout tagged «сам» + «＋ Создать тренировку»`, panel.includes('Моя спина') && !panel.includes('Ноги от тренера')
+      && await page.locator('#client-tabpanel [data-session-row="sd1"] .src-tag[data-source="client"]').count() === 1 && await page.locator('[data-own-create]').count() === 1);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `own-tabs-own-${width}.png`), fullPage: true });
+    // Create: the same constructor, without the trainer's favourites and recommendation.
+    await page.click('[data-own-create]');
+    await page.waitForFunction(() => location.hash === '#/client/workouts/new', null, { timeout: 8000 });
+    await page.waitForSelector('.exBlock', { timeout: 8000 });
+    check(`${S_} constructor without «Избранные» and «Рекомендация клиенту», with a date`, await page.locator('[data-fav-picker]').count() === 0
+      && await page.getByLabel('Рекомендация клиенту').count() === 0 && /^\d{4}-\d{2}-\d{2}$/.test(await page.inputValue('#sessionDate')));
+    await page.getByRole('button', { name: 'Создать тренировку' }).last().click();
+    check(`${S_} no title -> refused, nothing sent`, (await page.textContent('#toast')).includes('Введите название') && !(await calls(page)).some(([k]) => k === 'rpc.create_my_session'));
+    await page.fill('input[placeholder="Например, Тренировка ног"]', 'Грудь сама');
+    await page.fill('#sessionDate', '2026-12-22');
+    await page.locator('[data-ex-index="0"]').fill('Жим');
+    await page.locator('.dba-ac-opt', { hasText: 'Жим лёжа' }).first().click();
+    await page.waitForFunction(() => document.querySelector('[data-ex-index="0"]')?.value === 'Жим лёжа', null, { timeout: 8000 });
+    await page.locator('.exBlock').nth(0).locator('[data-ex-field="sets"]').fill('3');
+    await page.locator('.exBlock').nth(0).getByLabel('Повторения').fill('10');
+    await page.locator('.exBlock').nth(0).getByLabel('Вес').fill('40 кг');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `own-new-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Создать тренировку' }).last().click();
+    await page.waitForFunction(() => location.hash === '#/client/sessions/own-new-1', null, { timeout: 8000 });
+    await page.waitForSelector('.session-run', { timeout: 8000 });
+    let c = (await calls(page)).filter(([k]) => k === 'rpc.create_my_session');
+    check(`${S_} create_my_session(title, date, catalogue exercise 3 × 10 · 40)`, c.length === 1 && c[0][1].p_title === 'Грудь сама' && c[0][1].p_scheduled_on === '2026-12-22'
+      && c[0][1].p_exercises.length === 1 && c[0][1].p_exercises[0].exercise_id === 'ea' && c[0][1].p_exercises[0].sets === 3 && c[0][1].p_exercises[0].reps === 10
+      && c[0][1].p_exercises[0].weight_kg === 40 && !('name' in c[0][1].p_exercises[0]) && !('recommendation' in c[0][1].p_exercises[0]), JSON.stringify(c.map(([, a]) => a)));
+    check(`${S_} nothing written through the trainer's tables`, !(await calls(page)).some(([k]) => k === 'workout_sessions.insert' || k === 'rpc.update_assigned_session'));
+    const run = await page.textContent('.session-run');
+    check(`${S_} the new workout opens: «сам», «Редактировать», «Повторить», back to «Мои тренировки»`, run.includes('Грудь сама')
+      && await page.locator('.session-run h1 .src-tag[data-source="client"]').count() === 1 && await page.locator('[data-own-edit]').count() === 1
+      && await page.locator('[data-own-repeat]').count() === 1 && await page.getAttribute('.session-back', 'href') === '#/client?tab=own');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `own-run-${width}.png`), fullPage: true });
+    // Run: the same flow as a trainer's workout — a ticked set is saved and starts the workout.
+    await page.click('[data-session-ex-open]');
+    await page.waitForSelector('[data-session-exercise]', { timeout: 8000 });
+    const setId = await page.getAttribute('[data-set-done]', 'data-set-done');
+    await page.click(`[data-set-done="${setId}"]`);
+    await page.waitForSelector('[data-set-row="1"][data-done="true"]', { timeout: 8000 });
+    c = await calls(page);
+    check(`${S_} own workout runs: set saved 10 × 40, status «in_progress»`, c.some(([k, a]) => k === 'session_sets.update' && a.reps === 10 && a.weight_kg === 40 && a.is_completed === true)
+      && c.some(([k, a]) => k === 'workout_sessions.update' && a.status === 'in_progress'));
+    await page.locator('.session-back').click();
+    await page.waitForSelector('.session-run', { timeout: 8000 });
+    check(`${S_} once started, «Редактировать» is gone, «Повторить» stays`, await page.locator('[data-own-edit]').count() === 0 && await page.locator('[data-own-repeat]').count() === 1);
+    // «Повторить»: the constructor prefilled from this workout -> a NEW workout on another date.
+    await page.click('[data-own-repeat]');
+    await page.waitForFunction(() => location.hash === '#/client/workouts/new?repeat=own-new-1', null, { timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('[data-ex-index="0"]')?.value === 'Жим лёжа', null, { timeout: 8000 });
+    check(`${S_} «Повторить» prefills the title and the exercise`, await page.inputValue('input[placeholder="Например, Тренировка ног"]') === 'Грудь сама'
+      && (await page.textContent('#app')).includes('Повторить тренировку'));
+    await page.fill('#sessionDate', '2026-12-29');
+    await page.getByRole('button', { name: 'Создать тренировку' }).last().click();
+    await page.waitForFunction(() => location.hash === '#/client/sessions/own-new-2', null, { timeout: 8000 });
+    c = (await calls(page)).filter(([k]) => k === 'rpc.create_my_session');
+    check(`${S_} «Повторить» creates a second workout on 2026-12-29 with the same plan`, c.length === 2 && c[1][1].p_scheduled_on === '2026-12-29'
+      && c[1][1].p_exercises[0].exercise_id === 'ea' && c[1][1].p_exercises[0].sets === 3 && c[1][1].p_exercises[0].weight_kg === 40, JSON.stringify(c[1]?.[1]));
+    check(`${S_} no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    // The trainer: the client's own workout is read-only, tagged «создал сам».
+    const stored = await page.evaluate(() => window.__stub.sessions['own-new-1']);
+    const trainer = { id: 'ts1', email: 'ts1@example.com', user_metadata: {} };
+    const t = await open(BASE + '#/trainees/cs1/sessions/own-new-1', { hashValid: true, user: trainer, storedSession: true, sessions: { 'own-new-1': stored },
+      profile: { id: 'ts1', account_role: 'trainer', full_name: 'Тренер S' },
+      tables: { trainer_clients: [{ id: 'ls1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'cs1', full_name: 'Ольга' } }], exercises: tables.exercises },
+      rpc: { get_trainee_progress: { data: { ...progress.data, client_id: 'cs1' }, error: null } } });
+    await t.page.setViewportSize({ width, height: 900 });
+    await t.page.waitForSelector('.session-detail', { timeout: 8000 });
+    const tv = await t.page.textContent('.session-detail');
+    check(`${S_} trainer: «создал сам», no «Редактировать», the explanation`, tv.includes('Грудь сама') && (await t.page.textContent('.session-detail h1')).includes('создал сам')
+      && await t.page.locator('[data-session-edit]').count() === 0 && (await t.page.textContent('#app')).includes('Клиент создал эту тренировку сам — редактировать её может только он'), tv.slice(0, 200));
+    if (process.env.SHOT_DIR) await t.page.screenshot({ path: path.join(process.env.SHOT_DIR, `own-trainer-${width}.png`), fullPage: true });
+    check(`${S_} no page errors`, errors.length === 0 && t.errors.length === 0, [...errors, ...t.errors].join('; '));
+    await t.ctx.close();
+    await ctx.close();
+  }
+}
 // F. unknown path still 404
 {
   const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });

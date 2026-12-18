@@ -29,7 +29,7 @@ const supabase = createDbaClient({ createClient });
 const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft',
   'cleanName', 'nameProblem', 'normalizeEmail', 'emailProblem', 'profileErrorMessage', 'emailState',
   'restPreset', 'formatRest', 'restTimerState', 'parseSetFact', 'factForTick', 'exerciseProgress', 'sessionProgress', 'canRunSession',
-  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText']);
+  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(

@@ -215,6 +215,16 @@ body.menu-open{overflow:hidden}
 .session-ex-plan{font-variant-numeric:tabular-nums;color:#3d5a00;font-weight:600}
 .session-message{color:#8a1f11;background:#fdf0ed;border-radius:10px;padding:var(--space-3)}
 .session-run-list{list-style:none;padding:0}
+.client-tabs{display:flex;gap:var(--space-1);padding:var(--space-1);margin:0 0 var(--space-3);border-radius:12px;background:#eef1e6}
+.client-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:var(--space-2) var(--space-3);border-radius:9px;color:#4c5544;text-decoration:none;font-weight:600;text-align:center}
+.client-tab[aria-selected="true"]{background:#fff;color:#172012;box-shadow:0 1px 2px rgba(23,32,18,.12)}
+.client-tab:focus-visible{outline:3px solid #9fc92e;outline-offset:2px}
+.client-tab-count{min-width:22px;padding:0 6px;border-radius:99px;background:#b7e33c;color:#172012;font-size:12px;line-height:20px}
+.client-workouts [data-own-create]{margin-bottom:var(--space-2)}
+.src-tag{margin:0 0 0 var(--space-1);vertical-align:middle;font-weight:600}
+.src-tag[data-source="client"]{background:#e6eefc;color:#1d3d7a}
+.src-tag[data-source="trainer"]{background:#eef6d8;color:#3d5a00}
+.session-own-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)}
 .form-msg[data-state="error"]{color:#8a1f11;background:#fdf0ed;border-radius:10px;padding:var(--space-2) var(--space-3);font-size:14px}
 .session-run-list .session-ex{padding:0;border:0}
 .session-ex-open{display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-3);margin:var(--space-2) 0;border:1px solid #e2e6dc;border-radius:12px;color:inherit;text-decoration:none;background:#fff;transition:background-color .15s,border-color .15s}
@@ -442,6 +452,11 @@ function routeFromHash(){
  // DBA-M05 (шаг C): конструктор, открытый из потока назначения, помнит клиента (?for=<client-id>).
  const workoutNewQuery=location.hash.match(/^#\/workouts\/new\?(.*)$/);
  if(workoutNewQuery)return{type:'workout-new',key:'workout-new',forClient:new URLSearchParams(workoutNewQuery[1]).get('for')||''};
+ // правка 2: «Мои тренировки» клиента — вкладки (#/client?tab=own|trainer) и своя тренировка (#/client/workouts/new[?repeat=<id>]).
+ const clientQuery=location.hash.match(/^#\/client\?(.*)$/);
+ if(clientQuery)return{type:'client',key:'client',query:clientQuery[1]};
+ const ownNewQuery=location.hash.match(/^#\/client\/workouts\/new(?:\?(.*))?$/);
+ if(ownNewQuery){const repeat=new URLSearchParams(ownNewQuery[1]||'').get('repeat')||'';return{type:'my-workout-new',repeat,key:'my-workout-new:'+repeat}}
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
  if(!parts.length)return{type:'home',key:'home'};
  const [page,id,sub,extra,detail]=parts;
@@ -470,7 +485,7 @@ function routeFromHash(){
   return{type:'package-workout-edit',id,index:Number(detail),key:'package-workout-edit:'+id+':'+detail};
  if(page==='packages'&&id&&sub==='workouts'&&extra!==undefined&&parts.length===4&&/^\d+$/.test(extra))
   return{type:'package-workout',id,index:Number(extra),key:'package-workout:'+id+':'+extra};
- if(page==='client'&&parts.length===1)return{type:'client',key:'client'};
+ if(page==='client'&&parts.length===1)return{type:'client',key:'client',query:''};
  if(page==='client'&&id==='sessions'&&sub&&parts.length===3)return{type:'my-session',sessionId:sub,key:'my-session:'+sub};
  // DBA-M06 (правка 3): экран одного упражнения тренировки клиента — план, рекомендация, «В прошлый раз», подходы, таймер.
  if(page==='client'&&id==='sessions'&&sub&&extra==='exercises'&&detail&&parts.length===5)return{type:'my-session-exercise',sessionId:sub,exerciseId:detail,key:'my-session-exercise:'+sub+':'+detail};
@@ -791,17 +806,21 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
  <label>Вес<input value="${esc(e.weight)}" placeholder="60 кг" oninput="updEx(${i},'weight',this.value)"></label>
  </div>
  <label>Отдых / заметка<input value="${esc(e.note)}" placeholder="Например, отдых 90 сек" oninput="updEx(${i},'note',this.value)"></label>
- <label>Рекомендация клиенту<textarea rows="2" maxlength="1000" data-ex-field="recommendation" placeholder="Техника, темп, на что обратить внимание — клиент увидит это на экране упражнения" oninput="updEx(${i},'recommendation',this.value)">${esc(e.recommendation||'')}</textarea></label>
+ ${constructorForClient?'':`<label>Рекомендация клиенту<textarea rows="2" maxlength="1000" data-ex-field="recommendation" placeholder="Техника, темп, на что обратить внимание — клиент увидит это на экране упражнения" oninput="updEx(${i},'recommendation',this.value)">${esc(e.recommendation||'')}</textarea></label>`}
  <div class="exTools">
  <button onclick="moveExerciseBlock(${i},-1)" ${i===0?'disabled':''}>↑ Вверх</button>
  <button onclick="moveExerciseBlock(${i},1)" ${i===total-1?'disabled':''}>↓ Вниз</button>
  <button onclick="removeExerciseBlock(${i})">✕ Убрать упражнение</button>
  </div></div>`}
-function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint='',extra=''){const d=workoutDraft;
+// правка 2: клиент собирает свою тренировку тем же конструктором — без «Избранных» (функция тренера)
+// и без поля «Рекомендация клиенту».
+let constructorForClient=false;
+function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint='',extra='',{forClient=false}={}){const d=workoutDraft;
+ constructorForClient=forClient;
  return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
  <h2 style="margin-top:var(--space-3)">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
- <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка и рекомендация клиенту.</div>
- <section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>
+ <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка${forClient?'':' и рекомендация клиенту'}.</div>
+ ${forClient?'':'<section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>'}
  <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">${extra}
  ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
  <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
@@ -1243,18 +1262,30 @@ function ensureMyCard(){
   .finally(()=>{if(user?.id===forUser&&routeFromHash().type==='client')render()})}
 function reloadMyCard(){myCard={...NO_MY_CARD};render()}
 function setMyProgressExercise(exerciseId){myCard.exerciseId=exerciseId;render()}
-function client(){
+function client(route){
  ensureMyCard();
  const view=window.dbaClientCardView,name=user.fullName||user.name;
- if(!view||myCard.userId!==user.id||['idle','loading'].includes(myCard.status))
+ if(!view||!window.dbaOwnWorkoutsView||myCard.userId!==user.id||['idle','loading'].includes(myCard.status))
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p class="mut">Загрузка вашей карточки…</p></div>`;
  if(myCard.status==='error')
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p>Не удалось загрузить карточку: ${esc(myCard.error)}</p><button type="button" onclick="reloadMyCard()">Повторить</button></div>`;
  const p=myCard.progress,header=view.clientHeaderHtml({name,trainer:myCard.trainer});
- // Пусто, пока тренер ничего не назначил: вес из анкеты сам по себе прогрессом не считается.
+ // правка 2: «Мои тренировки» — вкладки «Тренировки тренера» / «Мои тренировки», ниже общий «Прогресс».
+ // Пусто, пока нет ни одной тренировки: вес из анкеты сам по себе прогрессом не считается.
  const nothing=!p.upcoming.length&&!p.recent.length;
- return header+intakeReminder()+(nothing?view.clientEmptyHtml({hasTrainer:!!myCard.trainer})
-  :progressCardsHtml(p,{viewer:'client',exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
+ const sessions=clientSessionsCardHtml(p,route?.query||'');
+ return header+intakeReminder()+(nothing?sessions
+  :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
+function clientSessionsCardHtml(p,query){
+ const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
+ const list=tab==='own'?split.own:split.trainer,href=s=>'#/client/sessions/'+encodeURIComponent(s.id);
+ const rows=(list.upcoming.length?`<h3>Предстоящие</h3>${list.upcoming.map(s=>sessionRowHtml(s,href(s),`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`,O.sourceTagHtml(s.source,'client'))).join('')}`:'')
+  +(list.recent.length?`<h3>Выполненные</h3>${list.recent.map(s=>sessionRowHtml(s,href(s),esc(dayLabel(s.scheduled_on)),O.sourceTagHtml(s.source,'client')+(s.status==='skipped'?' <span class="tag">пропущена</span>':''))).join('')}`:'');
+ const empty=tab==='own'?'<p>Вы ещё не создавали своих тренировок. Соберите тренировку из каталога упражнений и занимайтесь по ней — с фактом по подходам и опросником.</p>'
+  :hasTrainer?'<p>Тренер пока ничего не назначил: тренировки от тренера появятся здесь.</p>':'<p>Тренировки от тренера появятся здесь, когда у вас будет тренер.</p>';
+ const create=tab==='own'?'<a class="btnlink" href="#/client/workouts/new" data-own-create>＋ Создать тренировку</a>':'';
+ return `<div class="card client-workouts"><h2>Мои тренировки</h2>${O.clientTabsHtml(tab,{trainer:split.trainer.upcoming.length,own:split.own.upcoming.length})}
+  <div id="client-tabpanel" role="tabpanel" aria-labelledby="client-tab-${tab}" data-tab-panel="${tab}">${create}${rows||empty}</div></div>`}
 // Карточка тренера для клиента (#/trainers/<id>): публичные поля профиля тренера.
 function ensureTrainerCard(id){
  if(trainerCardUi.id===id&&trainerCardUi.status!=='idle')return;
@@ -1406,23 +1437,26 @@ function traineeProgressBlock(id){
 // (у тренера — с правкой на месте, у клиента — просмотр). sessionHref(s) даёт адрес.
 function sessionRowHtml(s,href,meta,extra=''){
  return `<a class="session-row" href="${esc(href)}" data-session-row="${esc(s.id)}" aria-label="Открыть тренировку ${esc(s.title)}"><span class="session-row-title">${esc(s.title)}${extra}</span><span class="session-row-meta mut">${meta}</span><span class="session-row-chevron" aria-hidden="true">›</span></a>`}
-function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',onExercise,sessionHref=()=>'#'}){
+function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',onExercise,sessionHref=()=>'#',sessionsHtml=''}){
+ const srcTag=s=>window.dbaOwnWorkoutsView?window.dbaOwnWorkoutsView.sourceTagHtml(s.source,viewer):'';
  const hasSessions=p.upcoming.length>0||p.recent.length>0;
  const hasCompleted=p.recent.some(s=>s.status==='completed');
  let html='';
- if(!hasSessions){
+ if(sessionsHtml)html+=sessionsHtml;
+ else if(!hasSessions){
   html+=viewer==='client'?`<div class="card"><h2>Тренировки</h2><p>Тренер пока не назначил тренировок.</p></div>`
    :`<div class="card"><h2>Тренировки</h2><p>У клиента пока нет тренировок. Назначьте первую — кнопка «Добавить тренировку» выше.</p>${active?`<p><a class="btnlink" href="${assignHref}">＋ Добавить тренировку</a></p>`:''}</div>`;
  }else{
   html+=`<div class="card"><h2>Тренировки</h2>
-  ${p.upcoming.length?`<h3>Предстоящие</h3>${p.upcoming.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`)).join('')}`:''}
-  ${p.recent.length?`<h3>Выполненные</h3>${p.recent.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))}${s.perceived_effort?` · RPE ${esc(s.perceived_effort)}`:''}`,s.status==='skipped'?' <span class="tag">пропущена</span>':'')).join('')}`:''}
+  ${p.upcoming.length?`<h3>Предстоящие</h3>${p.upcoming.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`,srcTag(s))).join('')}`:''}
+  ${p.recent.length?`<h3>Выполненные</h3>${p.recent.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))}${s.perceived_effort?` · RPE ${esc(s.perceived_effort)}`:''}`,srcTag(s)+(s.status==='skipped'?' <span class="tag">пропущена</span>':''))).join('')}`:''}
   </div>`;
  }
  html+='<div class="card"><h2>Прогресс</h2>';
  if(!hasCompleted){
   if(hasSessions)html+='<p class="mut">Пока нет выполненных тренировок — графики появятся после первой завершённой.</p>';
  }else{
+  if(window.dbaOwnWorkoutsView)html+=`<p data-week-source>${esc(window.dbaOwnWorkoutsView.weekSourceText(p.weeks))}</p>`;
   html+=`<p>Серия недель с тренировками: <b>${p.streak_weeks}</b>${p.last_activity_at?` · Последняя активность: ${esc(inviteDate(p.last_activity_at))}`:''}</p>`;
   html+=`<h3>Недели: выполнено / запланировано</h3><div style="display:flex;gap:4px;flex-wrap:wrap">${p.weeks.map(w=>`<div title="Неделя с ${esc(dayLabel(w.week_start))}" style="flex:1 1 58px;border:1px solid ${w.is_current?'#9fc92e':'#e2e6dc'};${w.is_current?'background:#f4fae4;':''}border-radius:8px;padding:6px 2px;text-align:center"><div class="mut" style="font-size:11px">${esc(dayLabel(w.week_start))}</div><b>${esc(w.completed)}/${esc(w.scheduled)}</b></div>`).join('')}</div>`;
   html+=`<h3>Тоннаж по неделям, кг</h3>${svgBars(p.weeks.map(w=>Number(w.tonnage_kg)||0))}`;
@@ -1520,20 +1554,69 @@ function traineeSessionView(cid,sid){
   return `<h1>${esc(detail.title)}</h1>${message}${workoutConstructor('Редактировать тренировку','Сохранить','saveSessionEdit','cancelSessionEdit','← К тренировке',
    'Изменения сохранятся в этой же назначенной тренировке — клиент сразу увидит обновлённую версию. Упражнения выбирайте из каталога или «Избранных».',date)}`;
  }
- const editable=link.status==='active'&&window.dbaCanEditSession(detail);
- const locked=link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
+ const editable=link.status==='active'&&window.dbaCanEditSession(detail,'trainer');
+ // правка 2 (б): свою тренировку клиент создал сам — тренер её видит, но не правит (проверяет и база).
+ const locked=detail.source==='client'?'Клиент создал эту тренировку сам — редактировать её может только он.'
+  :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- return message+window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel})}
+ return message+window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer'})}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
 // экран упражнения: план и рекомендация тренера, «В прошлый раз», факт по подходам, таймер отдыха
 // 60/90/120 с. «Завершить тренировку» → опросник → complete_my_session, тренер получает уведомление.
 function mySessionView(sid){
- const back='#/client',backLabel='← Моя карточка';
  ensureSessionDetail(sid,'my-session');
+ const own=sessionUi.detail?.source==='client',back=own?'#/client?tab=own':'#/client',backLabel=own?'← Мои тренировки':'← Моя карточка';
  if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,backLabel);
- return window.dbaSessionRunView.runSessionHtml(sessionUi.detail,{backHref:back,backLabel,finishing:runUi.finishing,
-  finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message})}
+ const detail=sessionUi.detail,message=sessionUi.message?`<p class="session-message" role="alert">${esc(sessionUi.message)}</p>`:'';
+ // правка 2: свою тренировку клиент правит тем же конструктором, пока не начал (без «Избранных»).
+ if(own&&sessionUi.mode==='edit'&&workoutDraft){
+  const date=`<label for="sessionDate">Дата тренировки</label><input id="sessionDate" type="date" value="${esc(workoutDraft.scheduledOn||'')}" oninput="workoutDraft.scheduledOn=this.value">`;
+  return `<h1>${esc(detail.title)}</h1>${message}${workoutConstructor('Редактировать тренировку','Сохранить','saveSessionEdit','cancelSessionEdit','← К тренировке',
+   'Упражнения выбирайте из каталога — так считается прогресс по рабочим весам.',date,{forClient:true})}`;
+ }
+ return message+window.dbaSessionRunView.runSessionHtml(detail,{backHref:back,backLabel,finishing:runUi.finishing,
+  finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message,
+  own:own?{canEdit:window.dbaCanEditSession(detail,'client'),repeatHref:'#/client/workouts/new?repeat='+encodeURIComponent(detail.id)}:null})}
+// правка 2: своя тренировка клиента — новая на дату или «Повторить» (конструктор предзаполнен прошлой).
+const NO_OWN_NEW={key:'',status:'idle',error:'',busy:false,message:''};
+let ownNew={...NO_OWN_NEW};
+function localToday(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function ensureOwnDraft(route){
+ if(ownNew.key===route.key&&ownNew.status!=='idle')return;
+ workoutMode='list';editWorkoutId=null;
+ if(!route.repeat){workoutDraft={title:'',scheduledOn:localToday(),exercises:[blankExercise()]};ownNew={...NO_OWN_NEW,key:route.key,status:'ready'};return}
+ if(typeof window.dbaGetSessionDetail!=='function'){ownNew={...NO_OWN_NEW,key:route.key,status:'error',error:'Сервис тренировок пока недоступен'};return}
+ ownNew={...NO_OWN_NEW,key:route.key,status:'loading'};
+ window.dbaGetSessionDetail(route.repeat).then(detail=>{if(ownNew.key!==route.key)return;
+   workoutDraft=window.dbaRepeatDraft(detail,localToday());if(!workoutDraft.exercises.length)workoutDraft.exercises=[blankExercise()];
+   ownNew={...NO_OWN_NEW,key:route.key,status:'ready'}})
+  .catch(err=>{if(ownNew.key===route.key)ownNew={...NO_OWN_NEW,key:route.key,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().key===route.key)render()})}
+function myWorkoutNewView(route){
+ ensureOwnDraft(route);
+ const back='<a class="session-back" href="#/client?tab=own">← Мои тренировки</a>';
+ if(ownNew.status==='loading')return back+'<div class="card"><h1>Повторить тренировку</h1><p class="mut">Загрузка тренировки…</p></div>';
+ if(ownNew.status==='error')return back+`<div class="card"><h1>Мои тренировки</h1><p>Не удалось открыть тренировку: ${esc(ownNew.error)}</p></div>`;
+ if(!workoutDraft)return back;
+ const message=ownNew.message?`<p class="session-message" role="alert">${esc(ownNew.message)}</p>`:'';
+ const date=`<label for="sessionDate">Дата тренировки</label><input id="sessionDate" type="date" value="${esc(workoutDraft.scheduledOn||'')}" oninput="workoutDraft.scheduledOn=this.value">`;
+ return `<h1>${route.repeat?'Повторить тренировку':'Моя тренировка'}</h1>${message}${workoutConstructor(route.repeat?'Повторить на новую дату':'Создать тренировку',
+  ownNew.busy?'Сохраняем…':'Создать тренировку','saveMyWorkout','cancelMyWorkout','← Мои тренировки',
+  'Своя тренировка: упражнения из каталога, подходы, повторения и вес. Выполняется так же, как тренировки тренера — с фактом по подходам и опросником.',date,{forClient:true})}`}
+function cancelMyWorkout(){workoutDraft=null;ownNew={...NO_OWN_NEW};navigate('/client?tab=own')}
+async function saveMyWorkout(){
+ if(ownNew.busy||!workoutDraft)return;
+ if(typeof window.dbaCreateMySession!=='function')return toast('Сервис тренировок пока недоступен');
+ const t=String(workoutDraft.title||'').trim();if(!t)return toast('Введите название тренировки');
+ const ex=draftExercises();if(!ex.length)return toast('Добавьте хотя бы одно упражнение');
+ ownNew={...ownNew,busy:true,message:''};render();
+ try{
+  const res=await window.dbaCreateMySession({title:t,scheduledOn:workoutDraft.scheduledOn||'',exercises:ex});
+  workoutDraft=null;ownNew={...NO_OWN_NEW};myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};
+  toast('Тренировка создана');navigate('/client/sessions/'+encodeURIComponent(res.session_id));
+ }catch(err){ownNew={...ownNew,busy:false,message:err?.message||String(err)};render();window.scrollTo(0,0)}
+}
 function ensureLastFact(eid){
  if(lastFact.id===eid&&lastFact.status!=='idle')return;
  if(typeof window.dbaGetLastExerciseFact!=='function'){lastFact={id:eid,status:'error',fact:null};return}
@@ -1643,7 +1726,8 @@ async function saveSessionEdit(){
   workoutDraft=null;
   sessionUi={...NO_SESSION_UI};
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
-  toast('Тренировка обновлена — клиент видит изменения');
+  if(user?.role==='client'){myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};toast('Тренировка обновлена')}
+  else toast('Тренировка обновлена — клиент видит изменения');
   render();window.scrollTo(0,0);
  }catch(err){sessionUi={...sessionUi,busy:false,message:err?.message||String(err)};render();window.scrollTo(0,0)}
 }
@@ -1918,9 +2002,10 @@ function routeContent(route){
   case'package-new':return trainerPackageCreate();
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
    return `<h1>Мои пакеты</h1>${trainerPackages()}`;
-  case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+  case'client':return user?.role==='client'?client(route):`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
   case'my-session':return user?.role==='client'?mySessionView(route.sessionId):`<div class="card"><h1>Тренировка</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+  case'my-workout-new':return user?.role==='client'?myWorkoutNewView(route):`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'my-session-exercise':return user?.role==='client'?mySessionExerciseView(route.sessionId,route.exerciseId):`<div class="card"><h1>Упражнение</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'intake':return intakeScreen(route);
   case'trainer-card':return trainerCardView(route.id);
@@ -1951,6 +2036,8 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(!sameRun&&(next==='trainee-session'||next==='my-session'||next==='my-session-exercise')){sessionUi={...NO_SESSION_UI};runUi={...NO_RUN_UI,inputs:{},finishDraft:{}};if(workoutMode==='list')workoutDraft=null}
  if(sameRun)runUi={...runUi,message:'',finishing:next==='my-session'&&runUi.finishing};
  if(next!=='my-session-exercise')lastFact={id:'',status:'idle',fact:null};
+ if(next!=='my-workout-new'&&ownNew.key){ownNew={...NO_OWN_NEW};if(workoutMode==='list'&&sessionUi.mode!=='edit')workoutDraft=null}
+ if(next==='my-workout-new'&&nextRoute.key!==ownNew.key)ownNew={...NO_OWN_NEW};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
  if(next!=='chat-thread')teardownChatThread();
  if(next==='chat')loadChatInbox();

@@ -9,7 +9,7 @@ import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 
 // DBA-M06 (правка 3): set ids (the client logs the fact per set) and the
 // post-workout questionnaire (migration 20261218110000).
-const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, completed_at, '
+const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, source, completed_at, '
   + 'energy_level, fatigue_level, next_load, client_notes, '
   + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
   + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
@@ -20,7 +20,7 @@ const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, c
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
  *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, status: string, client_id: string,
- *   trainer_id: string | null, exercises: SessionExercise[], completed_at?: string | null,
+ *   trainer_id: string | null, source?: 'trainer' | 'client', exercises: SessionExercise[], completed_at?: string | null,
  *   feedback?: SessionFeedback | null }} SessionDetail
  * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null }} SessionFeedback
  */
@@ -61,6 +61,8 @@ export function normalizeSessionDetail(row) {
     status: String(r.status ?? ''),
     client_id: r.client_id,
     trainer_id: r.trainer_id ?? null,
+    // правка 2: who made it — the trainer (assigned) or the client (own); older rows = trainer.
+    source: r.source === 'client' ? 'client' : 'trainer',
     exercises,
     completed_at: r.completed_at ?? null,
     feedback: normalizeFeedback(r),
@@ -92,12 +94,15 @@ export async function getSessionDetail(sb, sessionId) {
 }
 
 /**
- * The trainer may edit while the client has not started: status «planned»
- * and no completed set. The database checks the same rule.
+ * A workout may be edited while it has not been started: status «planned»
+ * and no completed set. Who edits (правка 2): the trainer — workouts assigned
+ * by a trainer; the client — only their own. The database checks the same.
  * @param {SessionDetail | null | undefined} detail
+ * @param {'trainer' | 'client'} [viewer]
  */
-export function canEditSession(detail) {
+export function canEditSession(detail, viewer = 'trainer') {
   if (!detail || detail.status !== 'planned') return false;
+  if ((detail.source === 'client') !== (viewer === 'client')) return false;
   return !detail.exercises.some((e) => e.sets.some((s) => s.is_completed));
 }
 
@@ -160,8 +165,11 @@ export function sessionPayloadFromDraft(draft) {
 /** @param {any} err */
 function readableError(err) {
   const code = err?.cause?.code || err?.code || '';
+  const msg = String(err?.cause?.message || err?.message || '');
+  if (code === '42501' && /client created/.test(msg)) return 'Клиент создал эту тренировку сам — редактировать её может только он';
+  if (code === '42501' && /only a client/.test(msg)) return 'Свою тренировку может создать только клиент';
   if (code === '42501') return 'Редактировать тренировку может только активный тренер клиента';
-  if (code === '55000') return 'Клиент уже начал или выполнил эту тренировку — редактировать её нельзя';
+  if (code === '55000') return 'Тренировка уже начата или выполнена — редактировать её нельзя';
   if (code === 'P0002') return 'Упражнение не найдено в каталоге — выберите его из списка подсказок';
   return 'Не удалось сохранить тренировку: ' + (err?.message || String(err));
 }
@@ -191,4 +199,39 @@ export async function updateAssignedSession(sb, { sessionId, title, scheduledOn 
     /** @type {any} */ (e).cause = err;
     throw e;
   }
+}
+
+/**
+ * правка 2: the client creates their OWN workout on a date (also «Повторить»:
+ * the constructor is pre-filled from an earlier workout). One call to
+ * create_my_session; the database sets source = client.
+ * @param {any} sb
+ * @param {{ title: string, scheduledOn?: string, exercises: any[] }} p
+ * @returns {Promise<{ session_id: string, title: string, exercises: number }>}
+ */
+export async function createMySession(sb, { title, scheduledOn = '', exercises }) {
+  const t = (title || '').trim().replace(/\s+/g, ' ');
+  if (!t) throw new Error('Введите название тренировки');
+  if (t.length > 120) throw new Error('Название тренировки — не больше 120 символов');
+  if (scheduledOn && !/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn)) throw new Error('Дата тренировки указана неверно');
+  const payload = sessionPayloadFromDraft(exercises).map((e) => {
+    const { name, ...rest } = /** @type {any} */ (e);
+    return rest; // a new workout has no «kept» rows: catalogue exercises only
+  });
+  try {
+    return unwrap(await sb.rpc('create_my_session', { p_title: t, p_scheduled_on: scheduledOn || null, p_exercises: payload }));
+  } catch (err) {
+    const e = new Error(readableError(err).replace('Не удалось сохранить тренировку', 'Не удалось создать тренировку'));
+    /** @type {any} */ (e).cause = err;
+    throw e;
+  }
+}
+
+/**
+ * «Повторить»: an earlier workout as a fresh constructor draft for a new date.
+ * @param {SessionDetail} detail @param {string} day YYYY-MM-DD
+ */
+export function repeatDraft(detail, day) {
+  const d = sessionToDraft(detail);
+  return { ...d, scheduledOn: day, exercises: d.exercises.filter((e) => !e.keptName) };
 }
