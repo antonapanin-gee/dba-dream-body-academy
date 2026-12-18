@@ -75,32 +75,44 @@ never logged), e.g. `send-invite failed {"stage":"profile","code":"42501",...}`.
 also logs why an e-mail was not sent (`send-invite degraded {"stage":"email-invite",...}`).
 Every response carries `X-DBA-Build: <commit>`.
 
-### E-mail delivery (custom SMTP)
+### E-mail delivery via Resend (DBA-M12/M01, prepared 2026-12-18)
 
-The live project has **no custom SMTP**. Supabase's built-in mailer then only delivers to
-members of the Supabase organisation that owns the project, a few messages per hour, so a
-client's address normally gets no e-mail: `send-invite` answers `email_status: "failed"` and the
-trainer copies the link instead. Creating the invitation, the copy-link button and acceptance all
-work without SMTP.
+**State on the live project (`inspect`, 2026-12-18):** no custom SMTP (`smtp_host` empty, the
+built-in Supabase mailer), `rate_limit_email_sent = 2`, `mailer_secure_email_change_enabled =
+false`; the Auth letters are the default English ones (the Russian template was refused with
+`entitlement_required` — the free tier allows custom letters only with custom SMTP); the digest
+function secrets `RESEND_API_KEY` / `RESEND_FROM` / `NOTIFY_CRON_SECRET` and the Vault entries are
+not set; repository secrets `SMTP_*` are not set. The Gmail SMTP recorded for 2026-12-15 was
+never saved on this project. The built-in mailer only delivers to members of the Supabase
+organisation, a few messages per hour, so a client's address normally gets no e-mail:
+`send-invite` answers `email_status: "failed"` and the trainer copies the link instead.
+Creating the invitation, the copy-link button and acceptance all work without SMTP.
 
-To turn on e-mail **without dashboard access** (the repository's `SUPABASE_ACCESS_TOKEN` can
-change Auth settings through the Management API):
+**One key, one place.** The owner creates a Resend API key (*Sending access*, domain
+`mail.geepix.art`, verified in Resend → Domains) and stores it **only** as the repository secret
+`RESEND_API_KEY` (Settings → Secrets and variables → Actions). It never goes into the chat or the
+repository. The workflow then spreads it through the Management API:
 
-1. Get SMTP credentials from a provider (e.g. Resend, Brevo, Postmark, or the ones entered by
-   mistake on the twin project `swqysklvvyglrnfpmtsg`) and a sender address on a domain you
-   control, with SPF, DKIM and DMARC set up for it.
-2. Add repository secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
-   `SMTP_SENDER_EMAIL`, `SMTP_SENDER_NAME` (Settings → Secrets and variables → Actions).
-3. Actions → **Supabase app check** → `set-smtp` (optionally `email_rate_limit`, default 30/h).
-   It sets only the SMTP fields and the e-mail rate limit and reads back
-   `custom_smtp_configured` (the password is never printed). If any secret is missing it fails
-   and changes nothing.
-4. `inspect` then reports `custom_smtp_configured: true`.
+1. Actions → **Supabase app check** → `set-smtp` (optional `email_rate_limit`, default 30/h):
+   prints a masked snapshot first, then sets Auth custom SMTP — `smtp.resend.com:465`, user
+   `resend`, password = the key, sender `DBA — Dream Body Academy <noreply@mail.geepix.art>` —
+   and the digest: function secrets `RESEND_API_KEY`, `RESEND_FROM` (the same sender) and a fresh
+   random `NOTIFY_CRON_SECRET`, plus the Vault entries `notify_unread_url` / `notify_cron_secret`
+   (same value). Reads back names and flags only. Without the secret it fails and changes nothing.
+2. `set-email-change` — Russian letters from `supabase/templates/` (also in `config.toml`):
+   e-mail change «DBA: подтвердите новый e-mail», invitation «DBA: приглашение от тренера»
+   (`send-invite` → `inviteUserByEmail`), sign-in link «DBA: вход в аккаунт» (existing users →
+   `signInWithOtp`). All keep `{{ .ConfirmationURL }}`.
+3. Checks: `inspect` (`custom_smtp_configured: true`, `russian_body: true` for all three letters,
+   function secrets and Vault entries «set»), `profile-e2e`, `invite-e2e`; the owner: invite a
+   real address and change the e-mail to a real one — both letters arrive in Russian from
+   `noreply@mail.geepix.art`; the unread digest arrives within 10–15 minutes (checklist below).
 
-The default Invite User, Magic Link and Reset Password templates already link through
-`{{ .ConfirmationURL }}`; keep that if you customise them. No SMTP credentials belong in this
-repository. Once SMTP is on, each `invite-e2e` / deploy smoke-test run sends one invitation to a
-reserved `@example.com` test address, which bounces.
+**Rollback:** `restore-smtp` — Auth back to the built-in mailer with 2 e-mails per hour, the
+digest function secrets and Vault entries removed (the function answers `{ disabled: true }`).
+The Russian templates may stay; with the built-in mailer the project uses the default letters.
+The older `SMTP_*` repository secrets are no longer used. Once SMTP is on, each `invite-e2e` /
+deploy smoke-test run sends one invitation to a reserved `@example.com` test address, which bounces.
 
 ### Landing from e-mail links
 
@@ -172,6 +184,9 @@ non-muted participant except the sender. pg_cron runs
 e-mail per (user, conversation) group — **at most one per hour per
 conversation**, only the unread count and a `#/chat/<id>` link, never message
 text or audio. Users with `profiles.notify_email = false` are skipped.
+
+**Resend (2026-12-18):** the steps below are automated by `set-smtp` (see «E-mail delivery via
+Resend» above) — the owner only stores the key as the repository secret `RESEND_API_KEY`.
 
 **State on the live project (2026-12-17): deployed but DISABLED.** The
 function secrets contain no `RESEND_API_KEY` and no `NOTIFY_CRON_SECRET`

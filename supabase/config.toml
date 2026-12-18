@@ -90,6 +90,16 @@ otp_expiry = 3600
 subject = "DBA: подтвердите новый e-mail"
 content_path = "./supabase/templates/email-change.html"
 
+# Resend prep (2026-12-18): Russian invitation and sign-in letters (live: task set-email-change,
+# applied once custom SMTP is on — the free tier refuses templates with the built-in mailer).
+[auth.email.template.invite]
+subject = "DBA: приглашение от тренера"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "DBA: вход в аккаунт"
+content_path = "./supabase/templates/magic-link.html"
+
 [auth.sms]
 enabled = false
 
