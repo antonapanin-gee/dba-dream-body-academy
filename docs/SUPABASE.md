@@ -75,9 +75,19 @@ never logged), e.g. `send-invite failed {"stage":"profile","code":"42501",...}`.
 also logs why an e-mail was not sent (`send-invite degraded {"stage":"email-invite",...}`).
 Every response carries `X-DBA-Build: <commit>`.
 
-### E-mail delivery via Resend (DBA-M12/M01, prepared 2026-12-18)
+### E-mail delivery via Resend (DBA-M12/M01, applied 2026-12-18)
 
-**State on the live project (`inspect`, 2026-12-18):** no custom SMTP (`smtp_host` empty, the
+**Applied 2026-12-18 (owner: «ключ на месте»):** `set-smtp` → Auth custom SMTP
+`smtp.resend.com:465`, sender `DBA — Dream Body Academy <noreply@mail.geepix.art>`, 30 e-mails/h;
+function secrets `RESEND_API_KEY` / `RESEND_FROM` / `NOTIFY_CRON_SECRET` and both Vault entries
+set. `set-email-change` → Russian e-mail change, invitation and sign-in letters accepted
+(read-back `russian_*: true`). Live check `email-e2e` (`scripts/e2e-email.mjs`, recipients
+Resend's test inbox `delivered+…@resend.dev`): registration letter sent, e-mail change — one
+letter to the new address only, invitation `email_status: "sent"`, the digest tick answered
+`{ sent: 1, failed: 0 }` and a second message in the same hour was not e-mailed; test users
+deleted. Still English: the sign-up confirmation and password-reset letters (not in the package).
+
+**State before Resend (`inspect`, 2026-12-18):** no custom SMTP (`smtp_host` empty, the
 built-in Supabase mailer), `rate_limit_email_sent = 2`, `mailer_secure_email_change_enabled =
 false`; the Auth letters are the default English ones (the Russian template was refused with
 `entitlement_required` — the free tier allows custom letters only with custom SMTP); the digest
