@@ -1,0 +1,72 @@
+// @ts-check
+// DBA-M06 (task 3): pure HTML renderers (no I/O) for one assigned workout —
+// opened from the client card by the trainer (#/trainees/<id>/sessions/<sid>)
+// or the client (#/client/sessions/<sid>). All values are HTML-escaped.
+import { esc } from './catalogue-cards.js';
+
+/** @param {string} status */
+export function sessionStatusText(status) {
+  return /** @type {Record<string, string>} */ ({
+    planned: 'запланирована', in_progress: 'идёт сейчас', completed: 'выполнена', skipped: 'пропущена', cancelled: 'отменена',
+  })[status] || status;
+}
+
+/** @param {unknown} v */
+const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+/** @param {number} n */
+const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+
+/** @param {string | null} day */
+export function sessionDateText(day) {
+  if (!day) return 'без даты';
+  const d = new Date(day + 'T12:00:00');
+  if (Number.isNaN(d.getTime())) return String(day);
+  return new Intl.DateTimeFormat('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }).format(d);
+}
+
+/**
+ * «4 × 10 · 32,5 кг» — the plan of one exercise. Different reps or weights
+ * per set are listed («10/8/6»).
+ * @param {{ sets: Array<{ target_reps: any, target_weight_kg: any }> }} ex
+ */
+export function exercisePlanText(ex) {
+  const sets = ex.sets || [];
+  if (!sets.length) return '';
+  const uniq = (/** @type {Array<number | null>} */ list) => [...new Set(list.map((v) => (v === null ? '' : fmt(v))))];
+  const reps = uniq(sets.map((s) => num(s.target_reps)));
+  const weights = uniq(sets.map((s) => num(s.target_weight_kg)));
+  let text = `${sets.length} ×`;
+  text += reps.length === 1 ? (reps[0] ? ` ${reps[0]}` : ' —') : ` ${reps.map((r) => r || '—').join('/')}`;
+  if (weights.some((w) => w)) {
+    text += ` · ${weights.length === 1 ? weights[0] : weights.map((w) => w || '—').join('/')} кг`;
+  }
+  return text;
+}
+
+/**
+ * The opened workout: title, date, status and every exercise with its plan
+ * (sets × reps · weight), notes and — for completed sets — the logged fact.
+ * @param {import('./session-editor.js').SessionDetail} detail
+ * @param {{ canEdit?: boolean, lockedNote?: string, backHref: string, backLabel: string }} opts
+ */
+export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', backHref, backLabel }) {
+  const list = detail.exercises.length
+    ? `<ol class="session-ex-list">${detail.exercises.map((e) => {
+      const plan = exercisePlanText(e);
+      const done = e.sets.filter((s) => s.is_completed);
+      const fact = done.length
+        ? `<div class="mut">Факт: ${done.map((s) => esc(`${s.reps ?? '—'} × ${num(s.weight_kg) === null ? '—' : fmt(/** @type {number} */ (num(s.weight_kg)))} кг`)).join(', ')}</div>` : '';
+      return `<li class="session-ex"><div class="session-ex-head"><b>${esc(e.name)}</b>${plan ? `<span class="session-ex-plan">${esc(plan)}</span>` : ''}</div>${e.notes ? `<div class="mut">${esc(e.notes)}</div>` : ''}${fact}</li>`;
+    }).join('')}</ol>`
+    : '<p class="mut">В тренировке пока нет упражнений.</p>';
+  const action = canEdit
+    ? '<button type="button" class="pri" data-session-edit onclick="editSession()">Редактировать тренировку</button>'
+    : (lockedNote ? `<p class="mut">${esc(lockedNote)}</p>` : '');
+  return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a>
+  <div class="card session-detail" data-session-id="${esc(detail.id)}">
+    <h1 class="session-title">${esc(detail.title)}</h1>
+    <p class="mut">${esc(sessionDateText(detail.scheduled_on))} · ${esc(sessionStatusText(detail.status))} · ${detail.exercises.length} упр.</p>
+    ${list}
+    ${action}
+  </div>`;
+}

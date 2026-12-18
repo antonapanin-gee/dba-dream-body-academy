@@ -28,6 +28,8 @@ export function createClient() {
       if (op === 'update' && S.profile) Object.assign(S.profile, arg);
       return { data: S.profile, error: null };
     }
+    // DBA-M06 task 3: S.sessions[id] answers the opened workout (.eq('id', id).maybeSingle()).
+    if (table === 'workout_sessions' && S.sessions && filters.id) return { data: S.sessions[filters.id] ?? null, error: null };
     if (table === 'client_intakes') {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };
@@ -65,7 +67,21 @@ export function createClient() {
       signInWithPassword: async (args) => { S.calls.push(['signIn', args.email]); session = { access_token: 'pw', user: S.user }; setTimeout(() => emit('SIGNED_IN'), 0); return { data: { user: S.user, session }, error: null }; },
     },
     from: builder,
-    rpc: async (fn, args) => { S.calls.push(['rpc.' + fn, args]); return (S.rpc || {})[fn] || { data: [], error: null }; },
+    rpc: async (fn, args) => {
+      S.calls.push(['rpc.' + fn, args]);
+      // update_assigned_session rewrites the SAME stored session, like the database.
+      if (fn === 'update_assigned_session' && S.sessions && S.sessions[args.p_session_id]) {
+        const sess = S.sessions[args.p_session_id];
+        const byId = Object.fromEntries(((S.tables || {}).exercises || []).map((e) => [e.id, e]));
+        sess.title = args.p_title; sess.scheduled_on = args.p_scheduled_on;
+        sess.session_exercises = args.p_exercises.map((e, i) => ({
+          id: `se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes,
+          session_sets: Array.from({ length: e.sets }, (_, k) => ({ set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
+        }));
+        return { data: { session_id: args.p_session_id, title: args.p_title, exercises: args.p_exercises.length }, error: null };
+      }
+      return (S.rpc || {})[fn] || { data: [], error: null };
+    },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },
     storage: { from: () => ({}) },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),

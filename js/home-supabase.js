@@ -10,6 +10,7 @@ import { authErrorMessage, completeRegistration, passwordProblem, registrationNe
 import * as intakeView from './supabase/intake-view.js';
 import * as chatView from './supabase/chat-view.js';
 import * as clientCardView from './supabase/client-card-view.js';
+import * as sessionView from './supabase/session-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -568,6 +569,13 @@ win().dbaGetMyProgress = () => dba.myTrainer.getMyProgress();
 win().dbaGetTrainerCard = (trainerId) => dba.myTrainer.getTrainerCard(trainerId);
 win().dbaGetMyTrainerCard = () => dba.myTrainer.getMyTrainerCard();
 win().dbaSaveMyTrainerCard = (card) => dba.myTrainer.saveMyTrainerCard(card);
+// DBA-M06 (task 3): open an assigned workout from the client card; the trainer
+// edits it in place (update_assigned_session keeps the same session id).
+win().dbaSessionView = sessionView;
+win().dbaGetSessionDetail = (sessionId) => dba.sessionEditor.getSessionDetail(sessionId);
+win().dbaCanEditSession = (detail) => dba.sessionEditor.canEditSession(detail);
+win().dbaSessionToDraft = (detail) => dba.sessionEditor.sessionToDraft(detail);
+win().dbaUpdateAssignedSession = (args) => dba.sessionEditor.updateAssignedSession(args);
 // DBA-M09/M10/M12 (step B): live chat screens, voice recorder, notifications.
 win().dbaChatView = chatView;
 win().dbaGetChatInbox = () => dba.chat.getChatInbox();
