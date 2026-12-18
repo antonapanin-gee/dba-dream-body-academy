@@ -82,7 +82,7 @@ export function createClient() {
         const byId = Object.fromEntries(((S.tables || {}).exercises || []).map((e) => [e.id, e]));
         sess.title = args.p_title; sess.scheduled_on = args.p_scheduled_on;
         sess.session_exercises = args.p_exercises.map((e, i) => ({
-          id: `se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes,
+          id: `se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes, recommendation: e.recommendation ?? null,
           session_sets: Array.from({ length: e.sets }, (_, k) => ({ set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
         }));
         return { data: { session_id: args.p_session_id, title: args.p_title, exercises: args.p_exercises.length }, error: null };

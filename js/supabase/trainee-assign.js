@@ -40,8 +40,8 @@ export async function assignTemplate(sb, { templateId, clientId, scheduledOn }) 
  * must come from the catalogue (exerciseId): a template row cannot exist
  * without a catalogue exercise, so a hand-typed exercise is refused with a
  * message the trainer can act on.
- * @param {Array<{ exerciseId?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string }>} draft
- * @returns {Array<{ exercise_id: string, target_sets: number, target_reps: number | null, target_weight_kg: number | null, notes: string | null }>}
+ * @param {Array<{ exerciseId?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string }>} draft
+ * @returns {Array<{ exercise_id: string, target_sets: number, target_reps: number | null, target_weight_kg: number | null, notes: string | null, recommendation?: string }>}
  */
 export function templatePayloadFromDraftExercises(draft) {
   const items = (draft || []).filter((e) => (e.name || '').trim());
@@ -53,12 +53,17 @@ export function templatePayloadFromDraftExercises(draft) {
     const sets = parseCount(e.sets, 'подходов', 1, 50) ?? 3;
     const reps = parseCount(e.reps, 'повторений', 1, 1000);
     const weight = parseWeight(e.weight);
+    // DBA-M05 правка 3(в): the per-exercise advice for the client; sent only when
+    // filled, so the payload stays valid for older databases.
+    const recommendation = (e.recommendation || '').trim();
+    if (recommendation.length > 1000) throw new Error(`Рекомендация к «${(e.name || '').trim()}» — не больше 1000 символов`);
     return {
       exercise_id: e.exerciseId,
       target_sets: sets,
       target_reps: reps,
       target_weight_kg: weight,
       notes: (e.note || '').trim() || null,
+      ...(recommendation ? { recommendation } : {}),
     };
   });
 }

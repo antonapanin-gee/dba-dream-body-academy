@@ -394,12 +394,17 @@ for (const width of [1280, 390]) {
     await page.locator('.exBlock').nth(2).locator('[data-ex-field="sets"]').fill('4');
     await page.locator('.exBlock').nth(2).getByLabel('Повторения').fill('12');
     await page.locator('.exBlock').nth(2).getByLabel('Вес').fill('14 кг');
+    // DBA-M05 правка 3(в): a per-exercise recommendation for the client.
+    await page.locator('.exBlock').nth(2).getByLabel('Рекомендация клиенту').fill('Локти прижаты, без рывков');
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('.session-detail')?.textContent.includes('Молотки с гантелями'), null, { timeout: 8000 });
     const c = (await calls(page)).filter(([k]) => k === 'rpc.update_assigned_session');
     check(`O ${width}px: saved into the SAME session (update_assigned_session so1, 3 exercises)`, c.length === 1 && c[0][1].p_session_id === 'so1'
       && c[0][1].p_exercises.length === 3 && c[0][1].p_exercises[2].exercise_id === 'ec' && c[0][1].p_exercises[2].sets === 4 && c[0][1].p_exercises[2].weight_kg === 14,
       JSON.stringify(c.map(([, a]) => a)));
+    check(`O ${width}px: recommendation sent only for the exercise that has one`, c[0][1].p_exercises[2].recommendation === 'Локти прижаты, без рывков'
+      && !('recommendation' in c[0][1].p_exercises[0]));
+    check(`O ${width}px: the opened workout shows «Рекомендация тренера»`, (await page.textContent('.session-detail')).includes('Рекомендация тренера: Локти прижаты, без рывков'));
     check(`O ${width}px: no copy — nothing assigned anew`, !(await calls(page)).some(([k]) => k === 'rpc.create_session_from_template' || k === 'workout_sessions.insert'));
     const after = await page.textContent('.session-detail');
     check(`O ${width}px: the opened workout shows the added exercise`, after.includes('Молотки с гантелями') && after.includes('4 × 12 · 14 кг') && (await page.textContent('#toast')).includes('клиент видит'));

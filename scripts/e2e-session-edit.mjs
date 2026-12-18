@@ -151,6 +151,8 @@ try {
   await block.locator('[data-ex-field="sets"]').fill('4');
   await block.getByLabel('Повторения').fill('12');
   await block.getByLabel('Вес').fill('14 кг');
+  // DBA-M05 правка 3(в): the per-exercise «Рекомендация» for the client.
+  await block.getByLabel('Рекомендация клиенту').fill('Локти прижаты, без рывков');
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-session-editor-1280.png'), fullPage: true });
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await page.waitForFunction((n) => document.querySelector('.session-detail')?.textContent.includes(n), exC.name, { timeout: 30000 });
@@ -163,10 +165,11 @@ try {
   await ctx.close();
 
   // ---- database: the SAME session, no copy
-  const rows = (await clientApi.from('session_exercises').select('name, position, session_sets(set_number)').eq('session_id', sessionId)).data || [];
+  const rows = (await clientApi.from('session_exercises').select('name, position, recommendation, session_sets(set_number)').eq('session_id', sessionId)).data || [];
   rows.sort((a, b) => a.position - b.position);
   check('same session id now has 3 exercises (2 -> 3)', rows.length === 3 && rows[2].name === exC.name && rows[2].session_sets.length === 4,
     rows.map((r) => `${r.position}:${r.name}×${r.session_sets.length}`).join(' | '));
+  check('recommendation saved on the added exercise only', rows[2]?.recommendation === 'Локти прижаты, без рывков' && !rows[0]?.recommendation, rows[2]?.recommendation);
   check('no copy: the client has the same number of sessions', await countSessions() === before, `${before}`);
 
   // ---- the client in a real browser
@@ -183,6 +186,7 @@ try {
   const mine = await page.textContent('.session-detail');
   check('client: own card opens the same workout with the added exercise', page.url().endsWith(`#/client/sessions/${sessionId}`)
     && mine.includes(exC.name) && mine.includes('4 × 12 · 14 кг') && !(await page.locator('[data-session-edit]').count()), mine.replace(/\s+/g, ' ').slice(0, 240));
+  check('client sees the trainer\'s recommendation', mine.includes('Рекомендация тренера: Локти прижаты, без рывков'));
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-session-client-390.png'), fullPage: true });
   check('client: no page errors', cerrors.length === 0, cerrors.join(' | '));
   await cctx.close();
