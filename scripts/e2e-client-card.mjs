@@ -99,12 +99,20 @@ try {
 
   // 4. Invitation link -> registration on the page -> questionnaire -> «Сохранить».
   await page.goto(`${base}?invite=${token}`);
+  // Wait until the page knows there is no session: the first render of the form is
+  // replaced once Supabase has initialised, which would clear fields filled earlier.
+  await page.waitForSelector('#dba-auth[data-state="signed-out"]', { timeout: 30000 });
   await page.locator('#invite-accept').waitFor({ timeout: 20000 });
   if (await page.locator('#invite-email').count()) await page.fill('#invite-email', clientEmail);
   await page.fill('#invite-password', clientPassword);
   await page.fill('#invite-name', CLIENT_NAME);
   await page.click('#invite-accept');
-  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 30000 });
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 30000 }).catch(async (err) => {
+    const state = await page.evaluate(() => ({ hash: location.hash, error: document.getElementById('invite-error')?.textContent || '',
+      h1: document.querySelector('#app h1')?.textContent || '' }));
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-failure-after-accept.png'), fullPage: true });
+    throw new Error(`no questionnaire after accepting: ${JSON.stringify(state)} (${err.message.split('\n')[0]})`);
+  });
   check('after registration the questionnaire pops up', true);
   await page.fill('#intake-weight_kg', '64');
   await page.check('input[name="goal_code"][value="definition"]');
