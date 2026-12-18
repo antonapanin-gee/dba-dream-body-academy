@@ -301,6 +301,27 @@ and GitHub Pages serves the new `main`:
 4. A client with no workouts at all shows the instructive plaque with the
    «Добавить тренировку» button, not an empty page.
 
+## Owner checklist: own client card after the questionnaire (bug fix 2026-12-17)
+
+After the migration `20261217120000` is applied (Supabase deploy, `dry_run = false`)
+and GitHub Pages serves the new `main`. Automated version: Actions → «Supabase app
+check» → task `client-card-e2e` (temporary users, screenshots as an artifact).
+
+1. As the trainer → «Мой профиль» → fill «Информация / специализация», «Описание»,
+   «Соцсети», «Где работаю», «Регалии» → «Сохранить профиль» (now saved to the
+   account, not the browser; «Как видит клиент» opens the card).
+2. «Мои подопечные» → invite a **new** e-mail. In another browser (or the same one —
+   old prototype data in it no longer matters) open the e-mail link → register →
+   the questionnaire pops up → fill it → «Сохранить».
+3. The card that opens is the client's OWN: the header is the client's name (not
+   «Клиент · …»), below it «Тренер: <имя тренера>» and «Написать тренеру»; the body
+   says «Тренер пока ничего не назначил». No «Алексей», no package «8 тренировок»,
+   no «День 1 · Ноги и спина», no KBJU 2200, no weekly history.
+4. Click the trainer's name → the trainer card with the info from step 1 →
+   «Написать тренеру» → the dialog with the trainer opens.
+5. As the trainer, assign a workout from the client's card → the client's card
+   lists it under «Предстоящие» instead of the empty message.
+
 ## Owner checklist: live chat (step B, 2026-12-17)
 
 After the migration `20261217092000` is applied (Supabase deploy, `dry_run = false`)

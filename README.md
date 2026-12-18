@@ -5,7 +5,8 @@
 Отдельное статическое приложение для реального теста юзабилити: роли клуб / тренер / клиент, каталог и поиск клубов, карточка клуба, приглашение тренера с подтверждением, пакеты, назначение и выполнение тренировок, анкета после тренировки, КБЖУ, прогресс.
 
 - Русский интерфейс, светлый дизайн с общей шкалой отступов.
-- Main screens use hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue`, `#/account`, `#/client`, `#/club`); trainee details and existing workout/package views also have deep links. Browser back/forward and refresh preserve the current route.
+- Клиент (DBA-M04, фикс 2026-12-17): `#/client` — своя карточка вошедшего клиента из Supabase: имя, «Тренер: <имя>» со ссылкой на карточку тренера `#/trainers/<id>`, «Написать тренеру»; пусто, пока тренер ничего не назначил. Демо-клиента «Алексей» из прототипа (localStorage) больше нет.
+- Main screens use hash routes (`#/home`, `#/clubs`, `#/trainer`, `#/trainees`, `#/workouts`, `#/packages`, `#/favorites`, `#/catalogue`, `#/account`, `#/client`, `#/club`, `#/trainers/<id>`); trainee details and existing workout/package views also have deep links. Browser back/forward and refresh preserve the current route.
 - Open the hamburger in the top-right corner to navigate. The same right-side drawer is used on desktop and mobile; the app logo and account entry are inside the drawer.
 - Данные теста сохраняются в localStorage браузера (переживают перезагрузку, но не синхронизируются между устройствами).
 - Реальной регистрации и оплаты пока нет — тестовые входы по ролям.
