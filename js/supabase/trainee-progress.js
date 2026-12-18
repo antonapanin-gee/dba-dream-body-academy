@@ -4,6 +4,9 @@
 // the database: only the client's ACTIVE trainer gets a result.
 import { unwrap } from './client.js';
 
+/** @param {any} s */
+const withSource = (s) => ({ ...s, source: s?.source === 'client' ? 'client' : 'trainer' });
+
 /**
  * Normalise the RPC payload so the card UI can rely on every section being
  * present (the RPC already guarantees this; the defaults keep the UI safe
@@ -16,9 +19,10 @@ export function normalizeProgress(raw) {
   return {
     client_id: p.client_id ?? null,
     weight: Array.isArray(p.weight) ? p.weight : [],
-    upcoming: Array.isArray(p.upcoming) ? p.upcoming : [],
-    recent: Array.isArray(p.recent) ? p.recent : [],
-    weeks: Array.isArray(p.weeks) ? p.weeks : [],
+    // правка 2: every listed workout carries its source (older databases: trainer).
+    upcoming: (Array.isArray(p.upcoming) ? p.upcoming : []).map(withSource),
+    recent: (Array.isArray(p.recent) ? p.recent : []).map(withSource),
+    weeks: (Array.isArray(p.weeks) ? p.weeks : []).map((/** @type {any} */ w) => ({ ...w, completed_self: Number(w?.completed_self) || 0 })),
     working_weights: {
       default_exercise_id: ww.default_exercise_id ?? null,
       exercises: Array.isArray(ww.exercises) ? ww.exercises : [],

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFakeSupabase } from './fake-supabase.js';
 import { clientHeaderHtml, clientEmptyHtml, trainerCardHtml, safePhotoUrl } from '../js/supabase/client-card-view.js';
+import * as ownWorkoutsView from '../js/supabase/own-workouts-view.js';
 import { getMyTrainer, getMyProgress, getTrainerCard, saveMyTrainerCard, cleanTrainerDetails } from '../js/supabase/my-trainer.js';
 import { normalizeProgress } from '../js/supabase/trainee-progress.js';
 
@@ -138,10 +139,11 @@ test('regression: client() no longer renders the prototype seed client', () => {
 
 /** Run client() from index.html with stubbed browser state. S is NOT defined: any seed access throws. */
 function runClientCard({ trainer, progress }) {
-  const names = ['ensureMyCard', 'client', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
+  const names = ['ensureMyCard', 'client', 'clientSessionsCardHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
   const source = names.map(extract).join('\n');
   const window = {
     dbaClientCardView: { clientHeaderHtml, clientEmptyHtml },
+    dbaOwnWorkoutsView: ownWorkoutsView,
     dbaGetMyTrainer: async () => trainer,
     dbaGetMyProgress: async () => normalizeProgress(progress),
   };

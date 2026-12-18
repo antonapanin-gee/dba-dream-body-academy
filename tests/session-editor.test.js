@@ -124,7 +124,7 @@ test('updateAssignedSession: validation and readable database errors', async () 
   await assert.rejects(updateAssignedSession(sb0, { sessionId: 's1', title: 'T', scheduledOn: '21.12', exercises: ok }), /Дата/);
   assert.equal(sb0.calls.length, 0, 'nothing is sent for an invalid form');
   /** @type {Array<[string, RegExp]>} */
-  const cases = [['42501', /активный тренер/], ['55000', /уже начал или выполнил/], ['P0002', /каталоге/]];
+  const cases = [['42501', /активный тренер/], ['55000', /уже начата или выполнена/], ['P0002', /каталоге/]];
   for (const [code, re] of cases) {
     const sb = createFakeSupabase({ results: { 'rpc:update_assigned_session': { data: null, error: { code, message: 'x' } } } });
     await assert.rejects(updateAssignedSession(sb, { sessionId: 's1', title: 'T', exercises: ok }), re);

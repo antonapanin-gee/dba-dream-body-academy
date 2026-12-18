@@ -15,6 +15,7 @@ import * as clientCardView from './supabase/client-card-view.js';
 import * as sessionView from './supabase/session-view.js';
 import * as sessionRunView from './supabase/session-run-view.js';
 import * as sessionRun from './supabase/session-run.js';
+import * as ownWorkoutsView from './supabase/own-workouts-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -581,7 +582,11 @@ win().dbaSaveMyTrainerCard = (card) => dba.myTrainer.saveMyTrainerCard(card);
 // edits it in place (update_assigned_session keeps the same session id).
 win().dbaSessionView = sessionView;
 win().dbaGetSessionDetail = (sessionId) => dba.sessionEditor.getSessionDetail(sessionId);
-win().dbaCanEditSession = (detail) => dba.sessionEditor.canEditSession(detail);
+win().dbaCanEditSession = (detail, viewer) => dba.sessionEditor.canEditSession(detail, viewer);
+// правка 2: the client's own workouts — tabs, source tags, create / «Повторить».
+win().dbaOwnWorkoutsView = ownWorkoutsView;
+win().dbaCreateMySession = (args) => dba.sessionEditor.createMySession(args);
+win().dbaRepeatDraft = (detail, day) => dba.sessionEditor.repeatDraft(detail, day);
 win().dbaSessionToDraft = (detail) => dba.sessionEditor.sessionToDraft(detail);
 win().dbaUpdateAssignedSession = (args) => dba.sessionEditor.updateAssignedSession(args);
 // DBA-M06/M08/M12 (правка 3): the client runs a workout — exercise screen,

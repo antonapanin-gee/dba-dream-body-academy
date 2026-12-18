@@ -4,6 +4,7 @@
 // or the client (#/client/sessions/<sid>). All values are HTML-escaped.
 import { esc } from './catalogue-cards.js';
 import { NEXT_LOAD } from './session-run.js';
+import { sourceTagHtml } from './own-workouts-view.js';
 
 /** @param {string} status */
 export function sessionStatusText(status) {
@@ -70,9 +71,9 @@ export function feedbackHtml(fb, { title = 'Отзыв клиента после
  * The opened workout: title, date, status and every exercise with its plan
  * (sets × reps · weight), notes and — for completed sets — the logged fact.
  * @param {import('./session-editor.js').SessionDetail} detail
- * @param {{ canEdit?: boolean, lockedNote?: string, backHref: string, backLabel: string }} opts
+ * @param {{ canEdit?: boolean, lockedNote?: string, backHref: string, backLabel: string, viewer?: 'trainer' | 'client' }} opts
  */
-export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', backHref, backLabel }) {
+export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', backHref, backLabel, viewer = 'trainer' }) {
   const list = detail.exercises.length
     ? `<ol class="session-ex-list">${detail.exercises.map((e) => {
       const plan = exercisePlanText(e);
@@ -88,7 +89,7 @@ export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', ba
     : (lockedNote ? `<p class="mut">${esc(lockedNote)}</p>` : '');
   return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a>
   <div class="card session-detail" data-session-id="${esc(detail.id)}">
-    <h1 class="session-title">${esc(detail.title)}</h1>
+    <h1 class="session-title">${esc(detail.title)}${sourceTagHtml(detail.source, viewer)}</h1>
     <p class="mut">${esc(sessionDateText(detail.scheduled_on))} · ${esc(sessionStatusText(detail.status))} · ${detail.exercises.length} упр.</p>
     ${list}
     ${detail.status === 'completed' ? feedbackHtml(detail.feedback) : ''}
