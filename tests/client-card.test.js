@@ -174,6 +174,15 @@ test('a new client after the questionnaire sees THEIR OWN empty card', async () 
   }
 });
 
+test('the questionnaire weight alone does not make progress: still the empty card', async () => {
+  const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME, weight: [{ measured_at: '2026-12-18', weight_kg: 64 }] } });
+  page.client();
+  await new Promise((r) => setTimeout(r, 0));
+  const out = page.client();
+  assert.match(out, /Тренер пока ничего не назначил/);
+  assert.doesNotMatch(out, /<h2>Прогресс<\/h2>|64 кг/);
+});
+
 test('once the trainer assigns a workout, the client card lists it', async () => {
   const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME, upcoming: [{ id: 's1', title: 'Спина и плечи', scheduled_on: '2026-12-20', status: 'planned' }] } });
   page.client();

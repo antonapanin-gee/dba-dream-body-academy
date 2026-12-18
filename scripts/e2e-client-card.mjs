@@ -49,6 +49,9 @@ const newClient = () => createDbaClient({
 
 let trainerId = null;
 let clientId = null;
+/** @type {import('playwright').Page | null} */
+let page = null;
+const consoleErrors = [];
 const browser = await chromium.launch();
 try {
   // 1. Trainer with a filled public card.
@@ -79,7 +82,8 @@ try {
 
   // 3. The client's browser already ran the old prototype (the owner's case).
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await ctx.newPage();
+  page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -99,12 +103,20 @@ try {
 
   // 4. Invitation link -> registration on the page -> questionnaire -> «Сохранить».
   await page.goto(`${base}?invite=${token}`);
+  // Wait until the page knows there is no session: the first render of the form is
+  // replaced once Supabase has initialised, which would clear fields filled earlier.
+  await page.waitForSelector('#dba-auth[data-state="signed-out"]', { state: 'attached', timeout: 30000 }); // inside the closed drawer
   await page.locator('#invite-accept').waitFor({ timeout: 20000 });
   if (await page.locator('#invite-email').count()) await page.fill('#invite-email', clientEmail);
   await page.fill('#invite-password', clientPassword);
   await page.fill('#invite-name', CLIENT_NAME);
   await page.click('#invite-accept');
-  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 30000 });
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 30000 }).catch(async (err) => {
+    const state = await page.evaluate(() => ({ hash: location.hash, error: document.getElementById('invite-error')?.textContent || '',
+      h1: document.querySelector('#app h1')?.textContent || '' }));
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-failure-after-accept.png'), fullPage: true });
+    throw new Error(`no questionnaire after accepting: ${JSON.stringify(state)} (${err.message.split('\n')[0]})`);
+  });
   check('after registration the questionnaire pops up', true);
   await page.fill('#intake-weight_kg', '64');
   await page.check('input[name="goal_code"][value="definition"]');
@@ -144,6 +156,17 @@ try {
   await ctx.close();
 } catch (err) {
   check('scenario ran to the end', false, err?.message || String(err));
+  if (page) {
+    const state = await page.evaluate(() => ({
+      url: location.href.replace(/invite=[0-9a-f]+/, 'invite=<token>'),
+      auth: document.getElementById('dba-auth')?.dataset.state, authText: document.getElementById('dba-auth')?.textContent?.trim(),
+      h1: document.querySelector('#app h1')?.textContent, inviteError: document.getElementById('invite-error')?.textContent,
+      app: document.getElementById('app')?.textContent?.replace(/\s+/g, ' ').slice(0, 300),
+    })).catch((e) => ({ evaluateFailed: String(e) }));
+    console.log('page state:', JSON.stringify(state));
+    console.log('console errors:', consoleErrors.slice(0, 10).join(' | ') || 'none');
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-failure.png'), fullPage: true }).catch(() => {});
+  }
 } finally {
   await browser.close();
   if (!clientId) {

@@ -1133,7 +1133,8 @@ function client(){
  if(myCard.status==='error')
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p>Не удалось загрузить карточку: ${esc(myCard.error)}</p><button type="button" onclick="reloadMyCard()">Повторить</button></div>`;
  const p=myCard.progress,header=view.clientHeaderHtml({name,trainer:myCard.trainer});
- const nothing=!p.upcoming.length&&!p.recent.length&&!p.weight.length;
+ // Пусто, пока тренер ничего не назначил: вес из анкеты сам по себе прогрессом не считается.
+ const nothing=!p.upcoming.length&&!p.recent.length;
  return header+intakeReminder()+(nothing?view.clientEmptyHtml({hasTrainer:!!myCard.trainer})
   :progressCardsHtml(p,{viewer:'client',exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise'}))}
 // Карточка тренера для клиента (#/trainers/<id>): публичные поля профиля тренера.
