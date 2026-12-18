@@ -242,6 +242,9 @@ try {
       const withItems = groupOpts.find(([v, t]) => v !== '_none' && Number(t.split(' · ')[1]) > 0);
       if (withItems) {
         await page.selectOption('#dba-fav-muscle', withItems[0]);
+        // The list repaints after the change event: wait for it instead of reading the old list.
+        await page.waitForFunction((n) => document.querySelectorAll('#dba-fav-list .dba-draft-name').length === n,
+          Number(withItems[1].split(' · ')[1]), { timeout: 10000 }).catch(() => {});
         const byGroup = await favNames();
         check('muscle-group filter narrows the list', byGroup.length >= 1 && byGroup.length < 3 && !byGroup.includes(ownName), `${withItems[1]}: ${byGroup.join(' | ')}`);
       }
