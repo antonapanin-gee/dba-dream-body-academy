@@ -81,8 +81,9 @@ try {
     check(`${W} signed in on account.html`, (await page.getAttribute('#status', 'data-state')) === 'signed-in', await page.textContent('#status'));
     check(`${W} three forms, no «Каталоги» block`, (await page.locator('#name-form, #email-form, #password-form').count()) === 3
       && !((await page.textContent('#signed-in')) || '').includes('Каталоги'));
-    // DBA-M15 (правка 2): the drawer of a client has no trainer items.
-    const roleMenu = await page.waitForSelector('#account-nav[data-role="client"]', { timeout: 15000 }).then(() => true, () => false);
+    // DBA-M15 (правка 2): the drawer of a client has no trainer items. The drawer is closed (hidden),
+    // so wait for the attribute (attached), not for visibility.
+    const roleMenu = await page.waitForSelector('#account-nav[data-role="client"]', { state: 'attached', timeout: 15000 }).then(() => true, () => false);
     check(`${W} drawer built for the client role`, roleMenu);
     if (roleMenu) {
       await page.click('#menu-toggle');
