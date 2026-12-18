@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normName, timesWord, usesText, localUseCounts, rankFavourites, filterFavourites, muscleOptionsHtml, noGroupHintHtml,
-  favPanelHtml, favResultsHtml, favBuildHtml, favPickerHtml, favPickerResultsHtml,
+  favPanelHtml, favResultsHtml, favBuildHtml, favPickerHtml, favPickerResultsHtml, favFindLinkHtml,
 } from '../js/supabase/favourites-view.js';
 import { listFavoriteExercises, setFavoriteExercise, buildWorkoutFromExercises } from '../js/supabase/workouts.js';
 import { createFakeSupabase } from './fake-supabase.js';
@@ -138,6 +138,16 @@ test('constructor picker: states, sorted buttons, already-added mark', () => {
   const empty = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'neck' });
   assert.match(empty, /data-fav-state="group-empty">В этой группе пока нет избранных упражнений\./);
   assert.match(empty, /<a href="#\/catalogue\?muscle=neck" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Шея<\/a>/);
+  // Owner decision 2026-12-17: the link is under the rows for EVERY selected group, favourites or not.
+  const withFavs = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'quads' });
+  assert.match(withFavs, /data-favpick="b"/, 'the group has favourites');
+  assert.match(withFavs, /<div id="dba-favpick-find"><p class="dba-favpick-find"><a href="#\/catalogue\?muscle=quads" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Квадрицепс<\/a>/);
+  assert.ok(withFavs.indexOf('data-favpick="b"') < withFavs.indexOf('data-fav-find'), 'the link is under the cards');
+  assert.ok(empty.indexOf('group-empty') < empty.indexOf('data-fav-find'), 'the link is under the empty state');
+  assert.equal((empty.match(/data-fav-find/g) || []).length, 1, 'one link, not two');
+  assert.doesNotMatch(defaultHtml, /data-fav-find/, 'no group selected: no link');
+  assert.doesNotMatch(favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: '_none' }), /data-fav-find/, '«Без группы»: no catalogue group');
+  assert.match(favPickerHtml({ state: 'ready', items: [], muscle: 'abs' }), /Найти в каталоге: Пресс/, 'no favourites at all: still offered');
   assert.match(favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: '_none' }), /data-favpick="c"/);
   assert.match(favPickerResultsHtml({ items: FAVS, shown: [], inWorkout: () => 0, muscle: '_none' }), /Все избранные упражнения разнесены по группам/);
   assert.match(favPickerHtml({ state: 'ready', items: [] }), /data-fav-state="empty"/);
@@ -157,4 +167,11 @@ test('favourites API calls the RPCs', async () => {
     ['set_favorite_exercise', { p_exercise_id: 'a', p_favorite: false }],
     ['build_workout_from_exercises', { p_title: 'Ноги', p_exercise_ids: ['b', 'a'] }],
   ]);
+});
+
+test('favFindLinkHtml: «Найти в каталоге: <группа>» for every catalogue group, nothing otherwise', () => {
+  for (const [code, name] of [['abs', 'Пресс'], ['quads', 'Квадрицепс'], ['hamstrings', 'Задняя поверхность бедра']]) {
+    assert.match(favFindLinkHtml(code), new RegExp(`href="#/catalogue\\?muscle=${code}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${name}</a>`));
+  }
+  for (const none of ['', '_none', 'bogus', '"><x>']) assert.equal(favFindLinkHtml(none), '', JSON.stringify(none));
 });
