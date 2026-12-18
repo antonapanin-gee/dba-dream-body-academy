@@ -467,13 +467,18 @@ jobs:
             email_change_template_set: ((.mailer_templates_email_change_content // "") != "") }'
       - name: E-mail change confirmed on the new address only, Russian letter (no other Auth setting is touched)
         run: |
+          # Two PATCHes (the flag, then the letter) so a refusal of one names itself; the API's
+          # error text is printed (it never contains a secret).
+          patch() {
+            code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                         -H "Content-Type: application/json" -d "$2" "$MGMT/projects/$PROJECT_REF/config/auth")"
+            if [ "$code" -ge 300 ]; then echo "::error::$1: HTTP $code $(head -c 600 /tmp/resp.json)"; return 1; fi
+            echo "$1: accepted"
+          }
+          patch "secure e-mail change off" '{"mailer_secure_email_change_enabled": false}'
           body="$(jq -n --rawfile tpl supabase/templates/email-change.html \
-                  '{mailer_secure_email_change_enabled: false,
-                    mailer_subjects_email_change: "DBA: подтвердите новый e-mail",
-                    mailer_templates_email_change_content: $tpl}')"
-          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" >/dev/null
-          echo "PATCH accepted"
+                  '{mailer_subjects_email_change: "DBA: подтвердите новый e-mail", mailer_templates_email_change_content: $tpl}')"
+          patch "Russian e-mail change letter" "$body"
       - name: Read back
         run: |
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq -e '{
