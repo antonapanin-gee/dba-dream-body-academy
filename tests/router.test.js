@@ -99,3 +99,16 @@ test('DBA-M04: #/trainers/<id> is the trainer\'s public card (from the client ca
   assert.equal(router(`${BASE}#/trainers`).routeFromHash().type, 'not-found');
   assert.equal(router(`${BASE}#/trainers/${id}/x`).routeFromHash().type, 'not-found');
 });
+
+test('DBA-M06 task 3: assigned workout opened from the trainee card / own client card', () => {
+  const cid = '33333333-3333-3333-3333-333333333333';
+  const sid = '44444444-4444-4444-4444-444444444444';
+  assert.deepEqual(router(`${BASE}#/trainees/${cid}/sessions/${sid}`).routeFromHash(),
+    { type: 'trainee-session', id: cid, sessionId: sid, key: `trainee-session:${cid}:${sid}` });
+  assert.deepEqual(router(`${BASE}#/client/sessions/${sid}`).routeFromHash(),
+    { type: 'my-session', sessionId: sid, key: `my-session:${sid}` });
+  assert.equal(router(`${BASE}#/trainees/${cid}`).routeFromHash().type, 'trainee');
+  assert.equal(router(`${BASE}#/trainees/${cid}/assign/workout`).routeFromHash().type, 'trainee-assign');
+  assert.equal(router(`${BASE}#/trainees/${cid}/sessions`).routeFromHash().type, 'not-found');
+  assert.equal(router(`${BASE}#/client/sessions`).routeFromHash().type, 'not-found');
+});

@@ -219,7 +219,11 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
     profile: { id: 't9', account_role: 'trainer', full_name: 'Данил' },
     tables: { trainer_clients: [{ id: 'l9', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'c9', full_name: 'Анна' } }] } });
   await page.getByRole('heading', { name: 'Карточка клиента · Анна' }).waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => !document.getElementById('app').textContent.includes('Загрузка анкеты'), null, { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('[data-intake-fold]')?.textContent.includes('загрузка'), null, { timeout: 8000 });
+  // Task 3: collapsed by default — the status is on the «Анкета» row; a press opens it.
+  check(`L card (${label}): questionnaire collapsed, status on the row`, await page.getAttribute('[data-intake-fold]', 'aria-expanded') === 'false'
+    && (await page.textContent('[data-intake-fold]')).includes(intake ? 'заполнена' : 'не заполнена') && await page.locator('#trainee-intake-body').isHidden());
+  await page.click('[data-intake-fold]');
   const text = await page.textContent('#app');
   if (!intake) check('L card, empty: «Анкета не заполнена»', text.includes('Анкета не заполнена') && !text.includes('пока недоступна'));
   else check('L card, filled: answers with Russian labels', ['Набор массы', 'До года', '3 тренировки', '168 см', '78 кг', 'Колено'].every((t) => text.includes(t)), text.slice(0, 400));
@@ -330,6 +334,95 @@ for (const width of [1280, 390]) {
   check(`N ${width}px back to «Выберите группу мышц»: the link goes away`, !(await page.locator('[data-fav-find]').count()));
   check(`N ${width}px: no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
+}
+// O. DBA-M06 task 3 (owner-approved 2026-12-17): the trainer opens the card -> the
+// questionnaire is collapsed -> the upcoming workout opens by a press -> «Редактировать» ->
+// adds an exercise from the catalogue -> «Сохранить» -> the SAME session is updated; the
+// client opens it from their own card and sees the added exercise.
+{
+  const exercise = (id, name) => ({ id, name, name_en: '', owner_id: null, muscle_group: 'Бицепс', muscle_groups: ['biceps'], is_archived: false });
+  const sets = (n, reps, w) => Array.from({ length: n }, (_, k) => ({ set_number: k + 1, target_reps: reps, target_weight_kg: w, reps: null, weight_kg: null, is_completed: false }));
+  const session = { id: 'so1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned', client_id: 'co1', trainer_id: 'to1',
+    session_exercises: [
+      { id: 'se1', exercise_id: 'ea', name: 'Сгибание рук со штангой', position: 1, notes: null, session_sets: sets(3, 10, '30.00') },
+      { id: 'se2', exercise_id: 'eb', name: 'Французский жим', position: 2, notes: 'отдых 90 сек', session_sets: sets(3, 12, '20.00') },
+    ] };
+  const sessions = { so1: session };
+  const tables = {
+    trainer_clients: [{ id: 'lo1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'co1', full_name: 'Ирина' } }],
+    exercises: [exercise('ea', 'Сгибание рук со штангой'), exercise('eb', 'Французский жим'), exercise('ec', 'Молотки с гантелями')],
+  };
+  const progress = { data: { client_id: 'co1', upcoming: [{ id: 'so1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const intake = { client_id: 'co1', birth_date: '1995-04-20', height_cm: 168, weight_kg: 78, goal_code: 'muscle_gain', experience_level: 'lt_1y',
+    injuries: 'Колено', dietary_notes: null, workouts_per_week: 3, updated_at: '2026-12-15T10:00:00Z' };
+  for (const width of [1280, 390]) {
+    const user = { id: 'to1', email: 'to1@example.com', user_metadata: {} };
+    const { page, ctx, errors } = await open(BASE + '#/trainees/co1', { hashValid: true, user, storedSession: true, intake, sessions: structuredClone(sessions), tables,
+      profile: { id: 'to1', account_role: 'trainer', full_name: 'Тренер O' }, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('heading', { name: 'Карточка клиента · Ирина' }).waitFor({ timeout: 8000 });
+    await page.waitForSelector('[data-session-row="so1"]', { timeout: 8000 });
+    const fold = page.locator('[data-intake-fold]');
+    check(`O ${width}px: questionnaire collapsed — only the «Анкета» row`, await fold.getAttribute('aria-expanded') === 'false'
+      && await page.locator('#trainee-intake-body').isHidden() && !(await page.textContent('#app')).includes('Колено'));
+    const box = await fold.boundingBox();
+    check(`O ${width}px: the «Анкета» row is a full-width button ≥ 44 px`, !!box && box.height >= 44);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `session-card-${width}.png`), fullPage: true });
+    await fold.click();
+    check(`O ${width}px: a press opens the questionnaire`, await fold.getAttribute('aria-expanded') === 'true' && (await page.textContent('#trainee-intake-body')).includes('Колено'));
+    await page.locator('[data-intake-fold]').click();
+    check(`O ${width}px: a second press collapses it`, await page.getAttribute('[data-intake-fold]', 'aria-expanded') === 'false' && await page.locator('#trainee-intake-body').isHidden());
+    // The workout is a button-row; it opens the workout itself.
+    const row = page.locator('[data-session-row="so1"]');
+    check(`O ${width}px: the workout is a row-link «TEST ARms day · … · запланирована»`, (await row.textContent()).includes('TEST ARms day') && (await row.textContent()).includes('запланирована'));
+    await row.click();
+    await page.waitForFunction(() => location.hash === '#/trainees/co1/sessions/so1', null, { timeout: 8000 });
+    await page.waitForSelector('.session-detail', { timeout: 8000 });
+    const view = await page.textContent('.session-detail');
+    check(`O ${width}px: opened workout shows exercises, sets × reps · weight`, view.includes('Сгибание рук со штангой') && view.includes('3 × 10 · 30 кг')
+      && view.includes('Французский жим') && view.includes('3 × 12 · 20 кг') && view.includes('отдых 90 сек'), view.slice(0, 200));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `session-view-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Редактировать тренировку' }).click();
+    await page.waitForSelector('.exBlock', { timeout: 8000 });
+    check(`O ${width}px: the full editor opens on the same screen with the workout`, await page.locator('.exBlock').count() === 2
+      && page.url().endsWith('#/trainees/co1/sessions/so1') && await page.inputValue('[data-ex-index="0"]') === 'Сгибание рук со штангой');
+    await page.getByRole('button', { name: '＋ Добавить упражнение' }).click();
+    const input = page.locator('[data-ex-index="2"]');
+    await input.fill('Молот');
+    await page.locator('.dba-ac-opt', { hasText: 'Молотки с гантелями' }).first().click();
+    await page.waitForFunction(() => document.querySelector('[data-ex-index="2"]')?.value === 'Молотки с гантелями', null, { timeout: 8000 });
+    await page.locator('.exBlock').nth(2).locator('[data-ex-field="sets"]').fill('4');
+    await page.locator('.exBlock').nth(2).getByLabel('Повторения').fill('12');
+    await page.locator('.exBlock').nth(2).getByLabel('Вес').fill('14 кг');
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.session-detail')?.textContent.includes('Молотки с гантелями'), null, { timeout: 8000 });
+    const c = (await calls(page)).filter(([k]) => k === 'rpc.update_assigned_session');
+    check(`O ${width}px: saved into the SAME session (update_assigned_session so1, 3 exercises)`, c.length === 1 && c[0][1].p_session_id === 'so1'
+      && c[0][1].p_exercises.length === 3 && c[0][1].p_exercises[2].exercise_id === 'ec' && c[0][1].p_exercises[2].sets === 4 && c[0][1].p_exercises[2].weight_kg === 14,
+      JSON.stringify(c.map(([, a]) => a)));
+    check(`O ${width}px: no copy — nothing assigned anew`, !(await calls(page)).some(([k]) => k === 'rpc.create_session_from_template' || k === 'workout_sessions.insert'));
+    const after = await page.textContent('.session-detail');
+    check(`O ${width}px: the opened workout shows the added exercise`, after.includes('Молотки с гантелями') && after.includes('4 × 12 · 14 кг') && (await page.textContent('#toast')).includes('клиент видит'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `session-saved-${width}.png`), fullPage: true });
+    // The client: own card -> the same workout, updated.
+    const stored = await page.evaluate(() => window.__stub.sessions.so1);
+    const client = { id: 'co1', email: 'co1@example.com', user_metadata: { account_role: 'client' } };
+    const other = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: { so1: stored },
+      profile: { id: 'co1', account_role: 'client', full_name: 'Ирина' }, intake,
+      tables: { trainer_clients: [{ id: 'lo1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'to1', full_name: 'Тренер O', avatar_url: null } }] },
+      rpc: { get_trainee_progress: { data: { ...progress.data, upcoming: [{ ...progress.data.upcoming[0], title: stored.title }] }, error: null } } });
+    await other.page.setViewportSize({ width, height: 900 });
+    await other.page.waitForSelector('[data-session-row="so1"]', { timeout: 8000 });
+    await other.page.click('[data-session-row="so1"]');
+    await other.page.waitForSelector('.session-detail', { timeout: 8000 });
+    const mine = await other.page.textContent('.session-detail');
+    check(`O ${width}px client: own card opens the same workout with the added exercise, read-only`, other.page.url().endsWith('#/client/sessions/so1')
+      && mine.includes('Молотки с гантелями') && mine.includes('4 × 12 · 14 кг') && !(await other.page.locator('[data-session-edit]').count()));
+    if (process.env.SHOT_DIR) await other.page.screenshot({ path: path.join(process.env.SHOT_DIR, `session-client-${width}.png`), fullPage: true });
+    check(`O ${width}px: no page errors`, errors.length === 0 && other.errors.length === 0, [...errors, ...other.errors].join('; '));
+    await other.ctx.close();
+    await ctx.close();
+  }
 }
 // F. unknown path still 404
 {

@@ -75,7 +75,8 @@ function parseCount(value, label, min, max) {
 
 /** @param {string | undefined} value */
 function parseWeight(value) {
-  const text = (value || '').trim().replace(',', '.');
+  // The constructor's placeholder is «60 кг»: a trailing «кг» / «kg» is fine.
+  const text = (value || '').trim().replace(/\s*(кг|kg)\.?$/i, '').replace(',', '.');
   if (!text) return null;
   const n = Number(text);
   if (!Number.isFinite(n) || n < 0 || n > 1000) throw new Error(`Вес должен быть от 0 до 1000 кг: «${value}»`);

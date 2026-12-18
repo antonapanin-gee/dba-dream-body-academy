@@ -138,7 +138,7 @@ test('regression: client() no longer renders the prototype seed client', () => {
 
 /** Run client() from index.html with stubbed browser state. S is NOT defined: any seed access throws. */
 function runClientCard({ trainer, progress }) {
-  const names = ['ensureMyCard', 'client', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
+  const names = ['ensureMyCard', 'client', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
   const source = names.map(extract).join('\n');
   const window = {
     dbaClientCardView: { clientHeaderHtml, clientEmptyHtml },
@@ -190,4 +190,67 @@ test('once the trainer assigns a workout, the client card lists it', async () =>
   const out = page.client();
   assert.match(out, /Спина и плечи/);
   assert.doesNotMatch(out, /Тренер пока ничего не назначил/);
+  // DBA-M06 task 3: the workout is a row-link that opens it (read-only for the client).
+  assert.match(out, /<a class="session-row" href="#\/client\/sessions\/s1"[^>]*aria-label="Открыть тренировку Спина и плечи"/);
+});
+
+// ------------------------------------------------------------------ task 3: trainer card
+/**
+ * progressCardsHtml + traineeIntakeBlock from index.html in a sandbox.
+ * @param {{ intake?: any, intakeStatus?: string }} [opts]
+ */
+function runTraineeCard({ intake = null, intakeStatus = 'ready' } = {}) {
+  const names = ['sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars',
+    'traineeIntakeStatus', 'toggleTraineeIntake', 'traineeIntakeBlock'];
+  const source = names.map(extract).join('\n');
+  const window = { dbaIntakeView: { intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };
+  const document = { querySelector: () => null };
+  const run = new Function('window', 'document', `
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const inviteDate=v=>String(v);
+    let traineeIntakeOpen='';
+    let traineeIntake={id:'c1',status:${JSON.stringify(intakeStatus)},intake:${JSON.stringify(intake)},error:''};
+    const ensureTraineeIntake=()=>{};
+    const render=()=>{};
+    ${source}
+    return {progressCardsHtml, traineeIntakeBlock, toggleTraineeIntake};`);
+  return run(window, document);
+}
+
+test('task 3: the questionnaire is collapsed by default and toggles open / closed', () => {
+  const full = { goal_code: 'strength', birth_date: '1990-01-01', height_cm: 170, weight_kg: 70 };
+  const page = runTraineeCard({ intake: full });
+  const closed = page.traineeIntakeBlock('c1');
+  assert.match(closed, /<button type="button" class="intake-fold"[^>]*aria-expanded="false"/);
+  assert.match(closed, /Анкета<\/span>/);
+  assert.match(closed, /заполнена/);
+  assert.doesNotMatch(closed, /ANKETA/, 'the questionnaire body is not rendered while collapsed');
+  page.toggleTraineeIntake('c1');
+  const open = page.traineeIntakeBlock('c1');
+  assert.match(open, /aria-expanded="true"/);
+  assert.match(open, /ANKETA strength/);
+  page.toggleTraineeIntake('c1');
+  assert.doesNotMatch(page.traineeIntakeBlock('c1'), /ANKETA/, 'a second press collapses it');
+  // Another client's card opens collapsed.
+  page.toggleTraineeIntake('c1');
+  assert.match(page.traineeIntakeBlock('c2'), /aria-expanded="false"/);
+});
+
+test('task 3: collapsed row shows the questionnaire status', () => {
+  assert.match(runTraineeCard({ intake: null }).traineeIntakeBlock('c1'), /не заполнена/);
+  assert.match(runTraineeCard({ intake: { goal_code: 'x', birth_date: null, height_cm: 170, weight_kg: 70 } }).traineeIntakeBlock('c1'), /заполнена частично/);
+  assert.match(runTraineeCard({ intakeStatus: 'loading' }).traineeIntakeBlock('c1'), /загрузка/);
+});
+
+test('task 3: trainer card workouts are row-links to the session (upcoming and finished)', () => {
+  const { progressCardsHtml } = runTraineeCard();
+  const p = normalizeProgress({
+    upcoming: [{ id: 's1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }],
+    recent: [{ id: 's0', title: '<i>Ноги</i>', scheduled_on: '2026-12-10', status: 'skipped' }],
+  });
+  const out = progressCardsHtml(p, { viewer: 'trainer', active: true, sessionHref: (s) => `#/trainees/c1/sessions/${s.id}` });
+  assert.match(out, /<a class="session-row" href="#\/trainees\/c1\/sessions\/s1"[^>]*>.*TEST ARms day.*запланирована/s);
+  assert.match(out, /href="#\/trainees\/c1\/sessions\/s0"/);
+  assert.match(out, /&lt;i&gt;Ноги&lt;\/i&gt;/);
+  assert.doesNotMatch(out, /<div class="row"[^>]*><span>TEST ARms day/, 'no plain-text rows any more');
 });
