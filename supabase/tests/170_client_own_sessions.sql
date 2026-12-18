@@ -70,6 +70,17 @@ select tests.ok((select count(*) from public.session_sets st join public.session
   'the trainer reads their exercises and sets');
 select tests.fails_with(format($$select public.update_assigned_session(%L, 'Тренер правит', null, '[{"exercise_id":"00000000-0000-0000-0000-00000001791a"}]')$$, :'psid'), '42501',
   'the trainer cannot edit an own workout through the RPC');
+-- …and is told why (fix 20261218130100: the row is read without FOR UPDATE, which RLS hid)
+do $$
+begin
+  perform public.update_assigned_session((select id from public.workout_sessions where title = 'Ноги сам' and client_id = '00000000-0000-0000-0000-000000001792'), 'X', null,
+    '[{"exercise_id":"00000000-0000-0000-0000-00000001791a"}]');
+  raise exception 'EXPECTED FAILURE DID NOT HAPPEN: trainer edit of an own workout';
+exception when insufficient_privilege then
+  if sqlerrm not like 'the client created this workout%' then
+    raise exception 'WRONG MESSAGE for the trainer''s edit of an own workout: %', sqlerrm;
+  end if;
+end $$;
 update public.workout_sessions set title = 'взлом' where id = :'psid';
 update public.session_exercises set notes = 'взлом' where session_id = :'psid';
 update public.session_sets set target_reps = 99 where session_exercise_id in (select id from public.session_exercises where session_id = :'psid');
