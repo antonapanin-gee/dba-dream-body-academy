@@ -237,7 +237,8 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   const state = {
     hashValid: true, user: me, profile: { id: 'cm1', account_role: 'client', full_name: '' }, profiles: { tm1: trainer },
     tables: { trainer_clients: [{ id: 'lm1', started_at: '2026-12-17T10:02:00Z', trainer: { id: 'tm1', full_name: 'Мария Тренер', avatar_url: null } }] },
-    rpc: { get_trainee_progress: { data: { client_id: 'cm1', weight: [], upcoming: [], recent: [], weeks: [], streak_weeks: 0 }, error: null },
+    // The questionnaire weight is already a body_measurements point (as on the live project).
+    rpc: { get_trainee_progress: { data: { client_id: 'cm1', weight: [{ measured_at: '2026-12-17T10:05:00Z', weight_kg: 64 }], upcoming: [], recent: [], weeks: [], streak_weeks: 0 }, error: null },
       start_direct_conversation: { data: 'conv-m1', error: null } },
     functions: {
       'list-pending': { data: { eligible: true, invitations: [{ id: 'im1', trainer_name: 'Мария Тренер', expires_at: '2026-12-24' }], expired: 0 }, error: null },
