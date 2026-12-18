@@ -217,11 +217,14 @@ try {
       await page.locator(`${ownCard} .dba-fav`).click();
       await page.waitForFunction(() => document.getElementById('dba-fav-badge')?.textContent?.trim() === '1', null, { timeout: 15000 });
       await page.fill('#dba-exercise-search', '');
-      await page.waitForFunction(() => !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
-      const pick = [page.locator('#dba-exercise-cards .dba-fav').nth(2), page.locator('#dba-exercise-cards .dba-fav').nth(5)];
+      await page.waitForFunction(() => /Показано/.test(document.getElementById('dba-exercise-shown')?.textContent || '')
+        && !/Найдено/.test(document.getElementById('dba-exercise-shown')?.textContent || ''), null, { timeout: 15000 });
       const pickedIds = [];
       const pickedNames = [];
-      for (const [k, b] of pick.entries()) {
+      for (const [k, n] of [2, 5].entries()) {
+        // Read the id from the SAME element that is clicked: the card list may repaint in between.
+        const b = await page.locator('#dba-exercise-cards .dba-fav').nth(n).elementHandle();
+        if (!b) throw new Error(`no ★ button #${n}`);
         pickedIds.push(await b.getAttribute('data-fav-exercise'));
         pickedNames.push(await b.getAttribute('data-name'));
         await b.click();
