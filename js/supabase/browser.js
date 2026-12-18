@@ -20,6 +20,7 @@ import * as sessionEditor from './session-editor.js';
 import * as notifications from './notifications.js';
 import * as profile from './profile.js';
 import * as sessionRun from './session-run.js';
+import * as workoutShare from './workout-share.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -29,7 +30,7 @@ const supabase = createDbaClient({ createClient });
 const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft',
   'cleanName', 'nameProblem', 'normalizeEmail', 'emailProblem', 'profileErrorMessage', 'emailState',
   'restPreset', 'formatRest', 'restTimerState', 'parseSetFact', 'factForTick', 'exerciseProgress', 'sessionProgress', 'canRunSession',
-  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft']);
+  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft', 'shareCardText', 'shareState']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -51,4 +52,5 @@ export const dba = {
   notifications: bind(notifications),
   profile: bind(profile),
   sessionRun: bind(sessionRun),
+  workoutShare: bind(workoutShare),
 };

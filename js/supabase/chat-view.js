@@ -107,11 +107,32 @@ export function messageBubbleHtml(m, { mine, read = false }) {
     return `<div class="chat-row ${mine ? 'mine' : ''}"><div class="chat-bubble deleted"><i>Сообщение удалено</i>
       <span class="chat-time">${esc(timeLabel(m.created_at))}</span></div></div>`;
   }
-  const body = m.kind === 'voice' ? voiceBubbleHtml(m) : esc(m.body || '');
+  const body = m.kind === 'voice' ? voiceBubbleHtml(m) : m.workout_session_id ? workoutCardHtml(m, mine) : esc(m.body || '');
   return `<div class="chat-row ${mine ? 'mine' : ''}"><div class="chat-bubble ${mine ? 'mine' : ''}">
     ${body}
     <span class="chat-time">${esc(timeLabel(m.created_at))}${mine && read ? ' · Прочитано' : ''}</span>
   </div></div>`;
+}
+
+/**
+ * «Показать тренеру» (DBA-M09, правка 2): a shared workout is a card with a link.
+ * Only the client can share (the database checks it), so the sender is the client:
+ * their own copy opens #/client/sessions/<id>, the trainer's — the read-only
+ * workout in the client's card #/trainees/<client>/sessions/<id>.
+ * @param {any} m @param {boolean} mine
+ */
+export function workoutShareHref(m, mine) {
+  const sid = encodeURIComponent(String(m.workout_session_id));
+  return mine ? `#/client/sessions/${sid}` : `#/trainees/${encodeURIComponent(String(m.sender_id || ''))}/sessions/${sid}`;
+}
+
+/** @param {any} m @param {boolean} mine */
+function workoutCardHtml(m, mine) {
+  return `<a class="chat-workout-card" data-shared-workout="${esc(m.workout_session_id)}" href="${esc(workoutShareHref(m, mine))}">
+      <span class="chat-workout-kicker">${mine ? 'Вы показали тренеру' : 'Клиент показал тренировку'}</span>
+      <b>${esc(m.body || 'Тренировка')}</b>
+      <span class="chat-workout-open">Открыть тренировку →</span>
+    </a>`;
 }
 
 /** A day separator line. @param {string} label */

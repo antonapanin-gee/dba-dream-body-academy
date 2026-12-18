@@ -68,8 +68,9 @@ export function questionnaireHtml(draft, { busy = false, message = '' } = {}) {
  * The client's workout screen: every exercise is a button that opens it.
  * @param {import('./session-editor.js').SessionDetail} detail
  * @param {{ backHref: string, backLabel: string, finishing?: boolean, finishDraft?: FinishDraft,
- *   busy?: boolean, message?: string, own?: { canEdit: boolean, repeatHref: string } | null }} opts
- *   own — правка 2: the client's own workout gets «Редактировать» (until started) and «Повторить».
+ *   busy?: boolean, message?: string, own?: { canEdit: boolean, repeatHref: string, share?: { can: boolean, hint: string, busy?: boolean } } | null }} opts
+ *   own — правка 2: the client's own workout gets «Редактировать» (until started), «Повторить» and
+ *   «Показать тренеру» (share — disabled with a hint without an active trainer).
  */
 export function runSessionHtml(detail, { backHref, backLabel, finishing = false, finishDraft = {}, busy = false, message = '', own = null }) {
   const p = sessionProgress(detail);
@@ -111,7 +112,9 @@ export function runSessionHtml(detail, { backHref, backLabel, finishing = false,
     ${own && !finishing ? `<div class="session-own-actions">
       ${own.canEdit ? '<button type="button" data-own-edit onclick="editSession()">Редактировать</button>' : ''}
       <a class="btnlink ghost" href="${esc(own.repeatHref)}" data-own-repeat>Повторить</a>
-    </div>` : ''}
+      ${own.share ? `<button type="button" data-own-share onclick="shareWithTrainer()"${own.share.can && !own.share.busy ? '' : ' disabled'}${own.share.hint ? ' aria-describedby="own-share-hint"' : ''}>${own.share.busy ? 'Отправляем…' : 'Показать тренеру'}</button>` : ''}
+    </div>
+    ${own.share?.hint ? `<p class="mut" id="own-share-hint" data-own-share-hint>${esc(own.share.hint)}</p>` : ''}` : ''}
   </div>`;
 }
 

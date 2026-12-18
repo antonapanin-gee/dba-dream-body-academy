@@ -8,7 +8,7 @@ import { buildVoicePath, validateVoiceRecording } from './voice-utils.js';
 
 const MESSAGE_COLUMNS =
   'id, conversation_id, sender_id, kind, body, reply_to_id, voice_storage_path, voice_duration_ms, ' +
-  'voice_mime_type, voice_size_bytes, voice_waveform, transcript, transcript_status, created_at, deleted_at';
+  'voice_mime_type, voice_size_bytes, voice_waveform, transcript, transcript_status, created_at, deleted_at, workout_session_id';
 
 /** @param {any} sb */
 async function currentUserId(sb) {

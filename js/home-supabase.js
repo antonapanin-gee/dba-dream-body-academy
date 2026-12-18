@@ -587,6 +587,9 @@ win().dbaCanEditSession = (detail, viewer) => dba.sessionEditor.canEditSession(d
 win().dbaOwnWorkoutsView = ownWorkoutsView;
 win().dbaCreateMySession = (args) => dba.sessionEditor.createMySession(args);
 win().dbaRepeatDraft = (detail, day) => dba.sessionEditor.repeatDraft(detail, day);
+// DBA-M09 правка 2(в): «Показать тренеру» — the client's own workout as a card in the trainer chat.
+win().dbaShareState = (detail, trainer) => dba.workoutShare.shareState(detail, trainer);
+win().dbaShareWorkout = (args) => dba.workoutShare.shareWorkoutWithTrainer(args);
 win().dbaSessionToDraft = (detail) => dba.sessionEditor.sessionToDraft(detail);
 win().dbaUpdateAssignedSession = (args) => dba.sessionEditor.updateAssignedSession(args);
 // DBA-M06/M08/M12 (правка 3): the client runs a workout — exercise screen,
