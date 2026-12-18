@@ -29,7 +29,19 @@ export function createClient() {
       return { data: S.profile, error: null };
     }
     // DBA-M06 task 3: S.sessions[id] answers the opened workout (.eq('id', id).maybeSingle()).
-    if (table === 'workout_sessions' && S.sessions && filters.id) return { data: S.sessions[filters.id] ?? null, error: null };
+    // правка 3: «начать» (update status, only from the filtered status) changes the stored session.
+    if (table === 'workout_sessions' && S.sessions && filters.id) {
+      const sess = S.sessions[filters.id] ?? null;
+      if (op === 'update' && sess && (!filters.status || sess.status === filters.status)) Object.assign(sess, arg);
+      return { data: sess, error: null };
+    }
+    // правка 3: a set's fact is saved by its id into the stored session.
+    if (table === 'session_sets' && op === 'update' && S.sessions && filters.id) {
+      for (const sess of Object.values(S.sessions)) for (const e of sess.session_exercises || []) for (const st of e.session_sets || []) {
+        if (st.id === filters.id) { Object.assign(st, arg); return { data: { ...st }, error: null }; }
+      }
+      return { data: null, error: { code: 'PGRST116', message: 'no rows' } };
+    }
     if (table === 'client_intakes') {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };
@@ -86,6 +98,14 @@ export function createClient() {
           session_sets: Array.from({ length: e.sets }, (_, k) => ({ set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
         }));
         return { data: { session_id: args.p_session_id, title: args.p_title, exercises: args.p_exercises.length }, error: null };
+      }
+      // правка 3: finish with the questionnaire, like complete_my_session.
+      if (fn === 'complete_my_session' && S.sessions && S.sessions[args.p_session_id]) {
+        const sess = S.sessions[args.p_session_id];
+        const done = (sess.session_exercises || []).flatMap((e) => e.session_sets || []).filter((st) => st.is_completed).length;
+        if (!done) return { data: null, error: { code: '22023', message: 'mark at least one set before finishing' } };
+        Object.assign(sess, { status: 'completed', energy_level: args.p_energy, fatigue_level: args.p_fatigue, next_load: args.p_next_load, client_notes: args.p_notes });
+        return { data: { session_id: sess.id, completed_sets: done }, error: null };
       }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },

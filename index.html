@@ -214,6 +214,75 @@ body.menu-open{overflow:hidden}
 .session-ex-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-1) var(--space-3)}
 .session-ex-plan{font-variant-numeric:tabular-nums;color:#3d5a00;font-weight:600}
 .session-message{color:#8a1f11;background:#fdf0ed;border-radius:10px;padding:var(--space-3)}
+.session-run-list{list-style:none;padding:0}
+.form-msg[data-state="error"]{color:#8a1f11;background:#fdf0ed;border-radius:10px;padding:var(--space-2) var(--space-3);font-size:14px}
+.session-run-list .session-ex{padding:0;border:0}
+.session-ex-open{display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-3);margin:var(--space-2) 0;border:1px solid #e2e6dc;border-radius:12px;color:inherit;text-decoration:none;background:#fff;transition:background-color .15s,border-color .15s}
+.session-ex-open:hover{background:#f7faef;border-color:#cfdab6}
+.session-ex-open:focus-visible{outline:3px solid #9fc92e;outline-offset:2px}
+.session-ex-open[data-done="true"]{background:#f7faef}
+.session-ex-num{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eef1e6;font-weight:700;font-variant-numeric:tabular-nums}
+.session-ex-open[data-done="true"] .session-ex-num{background:#b7e33c}
+.session-ex-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.session-ex-has-rec{font-size:12px;color:#5b7d0e}
+.session-ex-state{white-space:nowrap;font-size:13px;color:#4c5544;font-variant-numeric:tabular-nums}
+.session-ex-chevron{color:#5b7d0e;font-size:22px;line-height:1}
+.run-progress{height:8px;border-radius:99px;background:#eef1e6;overflow:hidden;margin-top:var(--space-3)}
+.run-progress span{display:block;height:100%;background:#9fc92e;transition:width .3s}
+.run-progress-text{margin:var(--space-1) 0 0}
+.run-hint{margin-top:var(--space-3)}
+.session-finish{margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid #edf0e8}
+.finish-scale{border:0;padding:0;margin:0 0 var(--space-4)}
+.finish-scale legend{font-weight:600;margin-bottom:var(--space-2)}
+.finish-options{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:var(--space-2)}
+.finish-options-wide{grid-template-columns:repeat(3,1fr)}
+.finish-option{position:relative;display:block;margin:0;font-size:15px;color:inherit}
+.finish-option input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.finish-option span{display:grid;place-items:center;min-height:44px;border:1px solid #d5dcc9;border-radius:10px;background:#fff;cursor:pointer;font-weight:600;font-variant-numeric:tabular-nums}
+.finish-option input:checked+span{background:#b7e33c;border-color:#9fc92e}
+.finish-option input:focus-visible+span{outline:3px solid #9fc92e;outline-offset:2px}
+.finish-hint{margin:var(--space-1) 0 0}
+.session-finish-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.session-feedback{margin-top:var(--space-4);padding:var(--space-3) var(--space-4);border-radius:12px;background:#f7faef}
+.session-feedback h2{margin:0 0 var(--space-2);font-size:16px}
+.session-feedback-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2);margin:0}
+.session-feedback-grid dt{font-size:12px;color:#68705f}.session-feedback-grid dd{margin:0;font-weight:700}
+.session-feedback-note{margin:var(--space-2) 0 0;overflow-wrap:anywhere}
+.ex-kicker{margin:0}
+.ex-title{margin-top:var(--space-1)}
+.ex-plan-box{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-radius:12px;background:#172012;color:#fff}
+.ex-plan-box .mut{color:#c9d4bb}.ex-plan-box b{font-size:20px;font-variant-numeric:tabular-nums}
+.ex-notes{margin:var(--space-2) 0 0}
+.ex-last,.ex-sets,.rest-timer{margin-top:var(--space-4)}
+.ex-last h2,.ex-sets h2,.rest-timer h2{margin:0 0 var(--space-2);font-size:16px}
+.ex-last-sets{list-style:none;padding:0;margin:var(--space-1) 0 0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.ex-last-sets li{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-3) var(--space-1) var(--space-1);border:1px solid #e2e6dc;border-radius:99px;font-variant-numeric:tabular-nums}
+.set-list{list-style:none;padding:0;margin:0}
+.set-row{display:grid;grid-template-columns:32px 1fr auto;grid-template-areas:"num fields actions" ". plan plan";gap:0 var(--space-3);align-items:center;padding:var(--space-2) 0;border-bottom:1px solid #edf0e8}
+.set-row:last-child{border-bottom:0}
+.set-row[data-done="true"]{background:linear-gradient(90deg,#f7faef,transparent)}
+.set-num{grid-area:num;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eef1e6;font-weight:700;font-variant-numeric:tabular-nums}
+.set-row[data-done="true"] .set-num{background:#b7e33c}
+.set-fields{grid-area:fields;display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.set-fields label{display:flex;flex-direction:column;font-size:12px}
+.set-fields input{margin:2px 0 0;padding:var(--space-2) var(--space-3);min-height:44px;font-variant-numeric:tabular-nums}
+.set-plan{grid-area:plan;margin-top:2px}
+.set-actions{grid-area:actions;display:flex;flex-direction:column;gap:var(--space-1)}
+.set-btn{min-height:44px;white-space:nowrap}
+.set-undo{font-size:12px;padding:var(--space-1) var(--space-2)}
+.rest-timer{padding:var(--space-3) var(--space-4);border:1px solid #e2e6dc;border-radius:12px}
+.rest-row{display:flex;align-items:center;gap:var(--space-3)}
+.rest-value{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;min-width:4ch}
+.rest-timer[data-running="true"] .rest-value{color:#3d5a00}
+.rest-timer[data-done="true"]{border-color:#9fc92e;background:#f4fae4}
+.rest-status{margin:var(--space-1) 0 var(--space-2)}
+.rest-presets{display:flex;gap:var(--space-2)}
+.rest-presets button{min-height:44px;min-width:64px;font-variant-numeric:tabular-nums}
+.rest-presets button[aria-pressed="true"]{background:#172012;color:#fff;border-color:#172012}
+.ex-nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-5)}
+.btnlink.ghost{background:#fff;border-color:#d5dcc9;font-weight:600}.btnlink.ghost:hover{background:#f7faef}
+@media (max-width:480px){.set-row{grid-template-columns:32px 1fr;grid-template-areas:"num fields" ". plan" ". actions"}.set-actions{flex-direction:row;margin-top:var(--space-2)}.set-btn{flex:1}.ex-nav .btnlink{flex:1 1 100%;text-align:center}}
+@media (prefers-reduced-motion:reduce){.run-progress span{transition:none}}
 @media(max-width:600px){.trainer-card-list{grid-template-columns:1fr}.trainer-card-list dd{margin-bottom:var(--space-2)}.client-head-actions button{flex:1 1 100%}}
 .chat-badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:#7aa600;color:#fff;font-size:13px;font-weight:700;text-align:center;vertical-align:middle}
 .chat-row{display:flex;margin:6px 0}
@@ -294,6 +363,14 @@ let traineeIntakeOpen='';
 // DBA-M06 (задание 3): открытая назначенная тренировка (просмотр / правка на месте).
 const NO_SESSION_UI={id:'',status:'idle',detail:null,error:'',mode:'view',busy:false,message:''};
 let sessionUi={...NO_SESSION_UI};
+// DBA-M06 (правка 3): выполнение тренировки клиентом. Факт подхода сохраняется сразу при «✓ Подход»;
+// введённые, но ещё не отмеченные значения живут в runUi.inputs, чтобы перерисовка их не стирала.
+const NO_RUN_UI={inputs:{},busySetId:'',message:'',finishing:false,finishDraft:{},busy:false};
+let runUi={...NO_RUN_UI,inputs:{},finishDraft:{}};
+let lastFact={id:'',status:'idle',fact:null};
+const REST_KEY='dba.restPreset';
+let restTimer={endsAt:null,duration:0,preset:90,doneShown:false},restTick=null,restAudio=null;
+try{restTimer.preset=Number(localStorage.getItem(REST_KEY))||90}catch{}
 // DBA-M09/M10/M12 (шаг B): состояние чата (список диалогов, открытый диалог, запись голоса).
 let chatInbox={status:'idle',rows:[],error:''};
 let chatThread={id:'',status:'idle',messages:[],title:'',kind:'',otherUserId:'',otherReadAt:null,error:'',sending:false,recording:false,recStartedAt:0,recTimer:null};
@@ -395,6 +472,8 @@ function routeFromHash(){
   return{type:'package-workout',id,index:Number(extra),key:'package-workout:'+id+':'+extra};
  if(page==='client'&&parts.length===1)return{type:'client',key:'client'};
  if(page==='client'&&id==='sessions'&&sub&&parts.length===3)return{type:'my-session',sessionId:sub,key:'my-session:'+sub};
+ // DBA-M06 (правка 3): экран одного упражнения тренировки клиента — план, рекомендация, «В прошлый раз», подходы, таймер.
+ if(page==='client'&&id==='sessions'&&sub&&extra==='exercises'&&detail&&parts.length===5)return{type:'my-session-exercise',sessionId:sub,exerciseId:detail,key:'my-session-exercise:'+sub+':'+detail};
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
  if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
  return{type:'not-found',key:'not-found:'+location.hash};
@@ -1446,11 +1525,104 @@ function traineeSessionView(cid,sid){
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
  return message+window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel})}
+// DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
+// экран упражнения: план и рекомендация тренера, «В прошлый раз», факт по подходам, таймер отдыха
+// 60/90/120 с. «Завершить тренировку» → опросник → complete_my_session, тренер получает уведомление.
 function mySessionView(sid){
  const back='#/client',backLabel='← Моя карточка';
  ensureSessionDetail(sid,'my-session');
- if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionView)return sessionLoadingHtml(back,backLabel);
- return window.dbaSessionView.sessionDetailHtml(sessionUi.detail,{canEdit:false,backHref:back,backLabel})}
+ if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,backLabel);
+ return window.dbaSessionRunView.runSessionHtml(sessionUi.detail,{backHref:back,backLabel,finishing:runUi.finishing,
+  finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message})}
+function ensureLastFact(eid){
+ if(lastFact.id===eid&&lastFact.status!=='idle')return;
+ if(typeof window.dbaGetLastExerciseFact!=='function'){lastFact={id:eid,status:'error',fact:null};return}
+ lastFact={id:eid,status:'loading',fact:null};
+ window.dbaGetLastExerciseFact(eid).then(fact=>{if(lastFact.id===eid)lastFact={id:eid,status:'ready',fact}})
+  .catch(()=>{if(lastFact.id===eid)lastFact={id:eid,status:'error',fact:null}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='my-session-exercise'&&r.exerciseId===eid)paintLastFact()})}
+function paintLastFact(){
+ const el=document.querySelector('[data-ex-last]');
+ if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.lastFactHtml(lastFact)}
+function restView(){
+ const st=window.dbaSessionRun?window.dbaSessionRun.restTimerState(restTimer,Date.now()):{running:false,done:false,text:''};
+ return{preset:restTimer.preset,running:st.running,done:restTimer.doneShown&&!st.running,text:st.running?st.text:window.dbaSessionRun?.formatRest(restTimer.preset)||''}}
+function mySessionExerciseView(sid,eid){
+ const back=`#/client/sessions/${encodeURIComponent(sid)}`;
+ ensureSessionDetail(sid,'my-session-exercise');
+ if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,'← К тренировке');
+ ensureLastFact(eid);
+ return window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
+  busySetId:runUi.busySetId,message:runUi.message})}
+function findRunSet(setId){
+ for(const e of sessionUi.detail?.exercises||[])for(const st of e.sets)if(st.id===setId)return st;
+ return null}
+function setSetInput(setId,field,value){runUi.inputs[setId]={...(runUi.inputs[setId]||{}),[field]:value}}
+async function tickSet(setId,done){
+ if(runUi.busySetId||sessionUi.status!=='ready')return;
+ const detail=sessionUi.detail,set=findRunSet(setId);if(!set)return;
+ if(typeof window.dbaSaveSetFact!=='function')return toast('Сервис тренировок пока недоступен');
+ unlockRestSound();
+ const typed=runUi.inputs[setId]||{},wasDone=set.is_completed;
+ let fact;
+ try{fact=done?window.dbaSessionRun.factForTick(set,typed)
+  :window.dbaSessionRun.parseSetFact({reps:typed.reps??set.reps,weight:typed.weight??set.weight_kg})}
+ catch(err){runUi.message=err?.message||String(err);render();return}
+ runUi.busySetId=setId;runUi.message='';render();
+ try{
+  if(done&&detail.status==='planned')detail.status=await window.dbaStartMySession(detail)||'in_progress';
+  const row=await window.dbaSaveSetFact({setId,reps:fact.reps,weight:fact.weight_kg,done});
+  Object.assign(set,{reps:row.reps,weight_kg:row.weight_kg,is_completed:!!row.is_completed});
+  delete runUi.inputs[setId];
+  if(done&&!wasDone)startRest();
+ }catch(err){runUi.message=err?.message||String(err)}
+ runUi.busySetId='';render()}
+// Таймер отдыха: перерисовывается только его блок, поля подходов не трогаются.
+function unlockRestSound(){
+ try{if(!restAudio){const A=window.AudioContext||window.webkitAudioContext;if(A)restAudio=new A()}restAudio?.resume?.()}catch{}}
+function restBeep(){
+ try{navigator.vibrate?.([200,100,200])}catch{}
+ try{if(!restAudio)return;const o=restAudio.createOscillator(),g=restAudio.createGain();o.frequency.value=880;g.gain.value=0.15;
+  o.connect(g);g.connect(restAudio.destination);o.start();o.stop(restAudio.currentTime+0.5)}catch{}}
+function paintRest(){
+ const el=document.querySelector('[data-rest-timer]');
+ if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.restTimerHtml(restView())}
+function startRest(){
+ unlockRestSound();
+ restTimer={...restTimer,duration:restTimer.preset,endsAt:Date.now()+restTimer.preset*1000,doneShown:false};
+ clearInterval(restTick);
+ restTick=setInterval(()=>{
+  const st=window.dbaSessionRun.restTimerState(restTimer,Date.now());
+  if(!st.running){clearInterval(restTick);restTick=null;restTimer={...restTimer,endsAt:null,doneShown:true};restBeep();paintRest();return}
+  const v=document.getElementById('rest-timer-value');if(v)v.textContent=st.text},250);
+ paintRest()}
+function stopRest(){clearInterval(restTick);restTick=null;restTimer={...restTimer,endsAt:null,doneShown:false};paintRest()}
+function setRestPreset(sec){
+ restTimer.preset=window.dbaSessionRun?window.dbaSessionRun.restPreset(sec):sec;
+ try{localStorage.setItem(REST_KEY,String(restTimer.preset))}catch{}
+ if(restTimer.endsAt)startRest();else paintRest()}
+// Завершение: опросник (энергия, усталость, легче / так же / тяжелее, комментарий).
+function openFinish(){runUi={...runUi,finishing:true,message:''};render();
+ document.getElementById('session-finish-form')?.scrollIntoView({block:'start'})}
+function cancelFinish(){runUi={...runUi,finishing:false,message:'',busy:false};render()}
+function setFinishField(k,v){runUi.finishDraft={...runUi.finishDraft,[k]:v};
+ if(runUi.message){runUi.message='';document.querySelector('#session-finish-form .form-msg')?.remove()}}
+async function submitFinish(e){
+ e?.preventDefault?.();
+ if(runUi.busy||sessionUi.status!=='ready')return;
+ if(typeof window.dbaCompleteMySession!=='function')return toast('Сервис тренировок пока недоступен');
+ const problem=window.dbaSessionRun.questionnaireProblem(runUi.finishDraft);
+ if(problem){runUi={...runUi,message:problem};render();return}
+ runUi={...runUi,busy:true,message:''};render();
+ try{
+  await window.dbaCompleteMySession({sessionId:sessionUi.id,...runUi.finishDraft});
+  stopRest();
+  runUi={...NO_RUN_UI,inputs:{},finishDraft:{}};
+  sessionUi={...NO_SESSION_UI};
+  toast('Тренировка завершена — тренер получил уведомление');
+  render();window.scrollTo(0,0);
+ }catch(err){runUi={...runUi,busy:false,message:err?.message||String(err)};render()}
+}
 function editSession(){
  if(sessionUi.status!=='ready'||typeof window.dbaSessionToDraft!=='function')return;
  // Черновик конструктора общий: режим «список» не даёт ему попасть в «Создать тренировку».
@@ -1492,6 +1664,14 @@ function startChatWatch(){
   notifUnsubscribe=window.dbaSubscribeNotifications(async n=>{
    updateChatBadge();
    const route=routeFromHash();
+   // DBA-M12 (правка 3): клиент выполнил тренировку — тост тренеру; открытая карточка / тренировка обновится.
+   if(n.kind==='workout_completed'){
+    let text='Клиент выполнил тренировку';
+    try{if(typeof window.dbaWorkoutNotificationText==='function')text=await window.dbaWorkoutNotificationText(n)}catch{/* текст по умолчанию */}
+    toast(text);
+    if(route.type==='trainee-session'&&route.sessionId===n.workout_session_id&&sessionUi.mode!=='edit'){sessionUi={...NO_SESSION_UI};render()}
+    else if(route.type==='trainee'){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
+    return}
    if(route.type==='chat')loadChatInbox();
    if(route.type==='chat-thread'&&route.id===n.conversation_id)return; // уже вижу этот диалог
    let who='';
@@ -1741,6 +1921,7 @@ function routeContent(route){
   case'client':return user?.role==='client'?client():`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
   case'my-session':return user?.role==='client'?mySessionView(route.sessionId):`<div class="card"><h1>Тренировка</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+  case'my-session-exercise':return user?.role==='client'?mySessionExerciseView(route.sessionId,route.exerciseId):`<div class="card"><h1>Упражнение</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'intake':return intakeScreen(route);
   case'trainer-card':return trainerCardView(route.id);
   case'invite':return inviteAcceptance(route.token);
@@ -1764,7 +1945,12 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  // Fresh questionnaire data each time a screen that shows it is opened.
  const next=routeFromHash().type;
  if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};traineeIntakeOpen=''}
- if(next==='trainee-session'||next==='my-session'){sessionUi={...NO_SESSION_UI};if(workoutMode==='list')workoutDraft=null}
+ // Переход между тренировкой клиента и её упражнениями не перезагружает тренировку (факт уже в памяти).
+ const nextRoute=routeFromHash();
+ const sameRun=(next==='my-session'||next==='my-session-exercise')&&nextRoute.sessionId===sessionUi.id&&sessionUi.status==='ready';
+ if(!sameRun&&(next==='trainee-session'||next==='my-session'||next==='my-session-exercise')){sessionUi={...NO_SESSION_UI};runUi={...NO_RUN_UI,inputs:{},finishDraft:{}};if(workoutMode==='list')workoutDraft=null}
+ if(sameRun)runUi={...runUi,message:'',finishing:next==='my-session'&&runUi.finishing};
+ if(next!=='my-session-exercise')lastFact={id:'',status:'idle',fact:null};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
  if(next!=='chat-thread')teardownChatThread();
  if(next==='chat')loadChatInbox();

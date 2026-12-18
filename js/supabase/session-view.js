@@ -3,6 +3,7 @@
 // opened from the client card by the trainer (#/trainees/<id>/sessions/<sid>)
 // or the client (#/client/sessions/<sid>). All values are HTML-escaped.
 import { esc } from './catalogue-cards.js';
+import { NEXT_LOAD } from './session-run.js';
 
 /** @param {string} status */
 export function sessionStatusText(status) {
@@ -43,6 +44,28 @@ export function exercisePlanText(ex) {
   return text;
 }
 
+/** @param {string | null | undefined} v */
+const nextLoadText = (v) => NEXT_LOAD.find((o) => o.value === v)?.label || '';
+
+/**
+ * The client's answers after the workout — shown to the client and to the trainer.
+ * @param {import('./session-editor.js').SessionFeedback | null | undefined} fb
+ * @param {{ title?: string }} [opts]
+ */
+export function feedbackHtml(fb, { title = 'Отзыв клиента после тренировки' } = {}) {
+  if (!fb) return '';
+  const rows = [
+    fb.energy !== null ? `<div><dt>Энергия</dt><dd>${esc(fb.energy)} из 5</dd></div>` : '',
+    fb.fatigue !== null ? `<div><dt>Усталость</dt><dd>${esc(fb.fatigue)} из 5</dd></div>` : '',
+    fb.next_load ? `<div><dt>В следующий раз</dt><dd>${esc(nextLoadText(fb.next_load))}</dd></div>` : '',
+  ].join('');
+  return `<section class="session-feedback" data-session-feedback>
+    <h2>${esc(title)}</h2>
+    ${rows ? `<dl class="session-feedback-grid">${rows}</dl>` : ''}
+    ${fb.notes ? `<p class="session-feedback-note">«${esc(fb.notes)}»</p>` : ''}
+  </section>`;
+}
+
 /**
  * The opened workout: title, date, status and every exercise with its plan
  * (sets × reps · weight), notes and — for completed sets — the logged fact.
@@ -68,6 +91,7 @@ export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', ba
     <h1 class="session-title">${esc(detail.title)}</h1>
     <p class="mut">${esc(sessionDateText(detail.scheduled_on))} · ${esc(sessionStatusText(detail.status))} · ${detail.exercises.length} упр.</p>
     ${list}
+    ${detail.status === 'completed' ? feedbackHtml(detail.feedback) : ''}
     ${action}
   </div>`;
 }

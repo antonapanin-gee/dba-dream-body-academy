@@ -4,7 +4,7 @@
 // Used by the global badge/toasts in index.html (step B).
 import { unwrap } from './client.js';
 
-const NOTIFICATION_COLUMNS = 'id, user_id, kind, conversation_id, message_id, created_at, read_at, emailed_at';
+const NOTIFICATION_COLUMNS = 'id, user_id, kind, conversation_id, message_id, workout_session_id, created_at, read_at, emailed_at';
 
 /**
  * The caller's notifications, newest first.
@@ -53,6 +53,33 @@ export async function getNotificationSender(sb, notification) {
     .eq('id', msg.sender_id)
     .maybeSingle());
   return { senderName: profile?.full_name || null, kind: msg.kind };
+}
+
+/**
+ * DBA-M12 (правка 3): the toast text for «клиент выполнил тренировку» —
+ * the client's name and the workout title. The trainer reads both under RLS.
+ * Returns null when the workout is no longer readable.
+ * @param {any} sb @param {{ kind?: string, workout_session_id?: string | null }} notification
+ * @returns {Promise<{ clientName: string | null, title: string, sessionId: string, clientId: string } | null>}
+ */
+export async function getWorkoutNotification(sb, notification) {
+  if (notification?.kind !== 'workout_completed' || !notification.workout_session_id) return null;
+  const s = unwrap(await sb.from('workout_sessions')
+    .select('id, title, client_id')
+    .eq('id', notification.workout_session_id)
+    .maybeSingle());
+  if (!s) return null;
+  const profile = unwrap(await sb.from('profiles')
+    .select('full_name')
+    .eq('id', s.client_id)
+    .maybeSingle());
+  return { clientName: profile?.full_name || null, title: String(s.title || ''), sessionId: s.id, clientId: s.client_id };
+}
+
+/** Toast text for a workout notification. @param {{ clientName: string | null, title: string } | null} w */
+export function workoutNotificationText(w) {
+  if (!w) return 'Клиент выполнил тренировку';
+  return `${w.clientName ? 'Клиент ' + w.clientName : 'Клиент'} выполнил тренировку «${w.title}»`;
 }
 
 /**
