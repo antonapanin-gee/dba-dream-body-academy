@@ -5,7 +5,7 @@
 // top of the workout constructor (js/favourites-picker.js).
 import { esc, targetText, favStarButton } from './catalogue-cards.js';
 import { exercisesWord } from './draft-view.js';
-import { MUSCLE_GROUPS, NO_GROUP, groupCounts, groupLabels, groupsOf, inGroup, muscleLabel } from './muscle-groups.js';
+import { MUSCLE_GROUPS, NO_GROUP, groupCounts, groupLabels, groupsOf, inGroup, isMuscleCode, muscleLabel } from './muscle-groups.js';
 
 /** @typedef {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, muscle_groups?: string[] | null, equipment?: string | null,
  *   owner_id?: string | null, default_sets?: number | null, default_reps?: number | null, default_notes?: string | null,
@@ -185,9 +185,7 @@ export function favPickerResultsHtml({ items, shown, inWorkout, query = '', musc
   if (!normName(query) && !muscle) return '<p class="mut" data-fav-state="select-muscle">Выберите группу мышц, чтобы увидеть избранные упражнения.</p>';
   if (!shown.length && muscle && !normName(query)) {
     if (muscle === NO_GROUP) return '<p class="mut" data-fav-state="group-empty">Все избранные упражнения разнесены по группам мышц.</p>';
-    return '<p class="mut" data-fav-state="group-empty">В этой группе пока нет избранных упражнений. '
-      + `<a href="#/catalogue?muscle=${esc(muscle)}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${esc(muscleLabel(muscle) || muscle)}</a>`
-      + ' <span class="dba-ac-sr">(откроется в новой вкладке; тренировка здесь не потеряется)</span></p>';
+    return '<p class="mut" data-fav-state="group-empty">В этой группе пока нет избранных упражнений.</p>';
   }
   if (!shown.length) return '<p class="mut" data-fav-state="nomatch">Ничего не найдено в избранном.</p>';
   return shown.map((f) => {
@@ -199,6 +197,19 @@ export function favPickerResultsHtml({ items, shown, inWorkout, query = '', musc
       + `<span class="dba-ac-meta">${[esc(usesText(f.uses ?? 0)), esc(groupLabels(f).join(', '))].filter(Boolean).join(' · ')}</span></span>`
       + `<span class="dba-ac-badge" aria-hidden="true">${n ? '✓' : '+'}</span></button>`;
   }).join('');
+}
+
+/**
+ * «Найти в каталоге: <группа>» under the picker rows (DBA-M05, owner decision
+ * 2026-12-17): shown for EVERY selected muscle group — with favourites in it or
+ * not — so the trainer can open the full catalogue of that group in one click.
+ * Nothing for «Выберите группу мышц» or «Без группы» (no catalogue group).
+ * @param {string} [muscle]
+ */
+export function favFindLinkHtml(muscle = '') {
+  if (!isMuscleCode(muscle)) return '';
+  return `<p class="dba-favpick-find"><a href="#/catalogue?muscle=${esc(muscle)}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${esc(muscleLabel(muscle))}</a>`
+    + ' <span class="dba-ac-sr">(откроется в новой вкладке; тренировка здесь не потеряется)</span></p>';
 }
 
 /**
@@ -223,7 +234,8 @@ export function favPickerHtml(p) {
         + (items.length ? '<p class="mut">Нажмите на упражнение — оно встанет в тренировку. Сверху — те, что вы используете чаще всего.</p>' : '')
         + favFiltersHtml({ prefix: 'dba-favpick', query: p.query, muscle: p.muscle,
           items, emptyLabel: 'Выберите группу мышц' })
-        + `<div class="dba-favpick-list" id="dba-favpick-results" data-fav-state="${items.length ? 'ready' : 'empty'}">${favPickerResultsHtml({ items, shown, inWorkout, query: p.query, muscle: p.muscle })}</div>`;
+        + `<div class="dba-favpick-list" id="dba-favpick-results" data-fav-state="${items.length ? 'ready' : 'empty'}">${favPickerResultsHtml({ items, shown, inWorkout, query: p.query, muscle: p.muscle })}</div>`
+        + `<div id="dba-favpick-find">${favFindLinkHtml(p.muscle)}</div>`;
     }
   }
 }

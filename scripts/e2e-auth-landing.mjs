@@ -295,6 +295,42 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   check('M no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// N. DBA-M05 (owner decision 2026-12-17): «Найти в каталоге: <группа>» is ALWAYS under the
+// favourites of the selected group in «Создать тренировку» — with favourites («Квадрицепс · 4»)
+// and without («Пресс · 0») — and follows the dropdown.
+for (const width of [1280, 390]) {
+  const fav = (id, name) => ({ id, name, name_en: '', muscle_group: 'Квадрицепс', muscle_groups: ['quads'], use_count: 0 });
+  const user = { id: 'tn1', email: 'tn1@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + '#/workouts/new', { hashValid: true, user, storedSession: true,
+    profile: { id: 'tn1', account_role: 'trainer', full_name: 'Тренер N' },
+    rpc: { list_favorite_exercises: { data: [fav('q1', 'Приседания'), fav('q2', 'Жим ногами'), fav('q3', 'Выпады'), fav('q4', 'Разгибания ног')], error: null } } });
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForSelector('[data-fav-picker][data-state="ready"]', { timeout: 10000 });
+  const opt = async (v) => (await page.$$eval('#dba-favpick-muscle option', (o, val) => o.find((x) => x.value === val)?.textContent, v));
+  check(`N ${width}px: dropdown counts «Квадрицепс · 4», «Пресс · 0»`, await opt('quads') === 'Квадрицепс · 4' && await opt('abs') === 'Пресс · 0', `${await opt('quads')} / ${await opt('abs')}`);
+  check(`N ${width}px: no group selected — no link yet`, !(await page.locator('[data-fav-find]').count()));
+  const below = async (sel) => {
+    const link = await page.locator('[data-fav-find]').boundingBox();
+    const ref = await page.locator(sel).last().boundingBox();
+    return !!link && !!ref && link.y >= ref.y + ref.height - 1;
+  };
+  await page.selectOption('#dba-favpick-muscle', 'quads');
+  const link = page.locator('[data-fav-picker] [data-fav-find]');
+  check(`N ${width}px «Квадрицепс · 4»: 4 cards and the link under them`, await page.locator('#dba-favpick-results .dba-favpick-item').count() === 4
+    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Квадрицепс'
+    && await link.getAttribute('href') === '#/catalogue?muscle=quads' && await below('#dba-favpick-results'), await link.textContent());
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-quads-${width}.png`), fullPage: true });
+  await page.selectOption('#dba-favpick-muscle', 'abs');
+  check(`N ${width}px «Пресс · 0»: empty state and the link under it, text follows the dropdown`, await page.locator('[data-fav-state="group-empty"]').isVisible()
+    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Пресс'
+    && await link.getAttribute('href') === '#/catalogue?muscle=abs' && await below('[data-fav-state="group-empty"]') && await page.locator('[data-fav-find]').count() === 1);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-abs-${width}.png`), fullPage: true });
+  check(`N ${width}px: the link opens a new tab (the workout stays)`, await link.getAttribute('target') === '_blank');
+  await page.selectOption('#dba-favpick-muscle', '');
+  check(`N ${width}px back to «Выберите группу мышц»: the link goes away`, !(await page.locator('[data-fav-find]').count()));
+  check(`N ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 // F. unknown path still 404
 {
   const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });

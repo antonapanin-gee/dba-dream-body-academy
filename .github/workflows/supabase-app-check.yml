@@ -8,6 +8,9 @@
 #                    deployed_url (scripts/e2e-client-card.mjs): invitation -> registration ->
 #                    questionnaire -> the client's OWN empty card (no seed «Алексей»), «Тренер: <имя>»
 #                    -> trainer card -> «Написать тренеру»; screenshots as an artifact; users deleted
+#   catalogue-link-e2e DBA-M05 2026-12-17: «Найти в каталоге: <группа>» under the favourites in
+#                    «Создать тренировку» for a group with favourites AND an empty one, 1280/390 px,
+#                    against deployed_url (scripts/e2e-catalogue-link.mjs); screenshots as an artifact
 #   invite-e2e       invitation smoke test against the LIVE functions (scripts/e2e-invite.mjs):
 #                    temporary trainer invites a temporary client, client accepts the link,
 #                    trainer sees an active client; both test users are deleted at the end
@@ -43,7 +46,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, set-auth-urls, set-smtp, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, set-auth-urls, set-smtp, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -302,6 +305,50 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: client-card-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+
+  catalogue-link-e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'catalogue-link-e2e'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: «Найти в каталоге» always visible, on the deployed site
+        env:
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          SHOT_DIR: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOT_DIR"
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node scripts/e2e-catalogue-link.mjs
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalogue-link-screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
       - name: Cleanup safety net (delete any leftover e2e test users)

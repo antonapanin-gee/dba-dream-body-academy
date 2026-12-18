@@ -4,7 +4,7 @@
 // most used first, with quick search by name and a muscle-group filter. Choosing
 // one calls window.pickFavouriteExercise(exercise) from the prototype, which puts
 // it into the first empty block (or a new one) and refuses duplicates.
-import { favPickerHtml, favPickerResultsHtml, filterFavourites, rankFavourites, localUseCounts } from './supabase/favourites-view.js';
+import { favPickerHtml, favPickerResultsHtml, favFindLinkHtml, filterFavourites, rankFavourites, localUseCounts } from './supabase/favourites-view.js';
 
 let dbaPromise = null;
 const loadDba = () => (dbaPromise ??= import('./supabase/browser.js').then((m) => m.dba));
@@ -24,11 +24,13 @@ function paint() {
   h.innerHTML = favPickerHtml({ state: st.state, items: ranked(), query: st.query, muscle: st.muscle, error: st.error, inWorkout });
 }
 
-/** Only the rows (keeps focus in the search box while typing). */
+/** Only the rows and the «Найти в каталоге» link (keeps focus in the search box while typing). */
 function paintResults() {
   const box = document.getElementById('dba-favpick-results');
   if (box) box.innerHTML = favPickerResultsHtml({ items: st.items, shown: filterFavourites(ranked(), st), inWorkout,
     query: st.query, muscle: st.muscle });
+  const find = document.getElementById('dba-favpick-find');
+  if (find) find.innerHTML = favFindLinkHtml(st.muscle);
 }
 
 async function load() {
