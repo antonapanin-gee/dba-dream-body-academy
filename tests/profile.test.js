@@ -83,6 +83,11 @@ test('emailState shows a pending change only when it differs', () => {
   assert.deepEqual(emailState(null), { email: '', pending: '' });
 });
 
+test('profileErrorMessage: built-in mailer refusing a non-team address', () => {
+  assert.match(profileErrorMessage({ code: 'email_address_not_authorized', message: 'Email address "x@y.io" cannot be used as it is not authorized' }), /почта DBA ещё не настроена/);
+  assert.match(profileErrorMessage({ code: 'email_address_invalid', message: 'Email address "x@example.com" is invalid' }), /в адресе ошибка/);
+});
+
 test('profileErrorMessage falls back to the password messages', () => {
   assert.match(profileErrorMessage({ code: 'same_password', message: 'x' }), /отличаться/);
   assert.equal(profileErrorMessage(new Error('boom')), 'boom');

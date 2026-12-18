@@ -18,7 +18,8 @@
 #                    (scripts/e2e-profile.mjs): name, password (current one checked), e-mail change
 #                    confirmed on the new address, no «Каталоги» block; 1280/390 px; user deleted
 #   set-email-change DBA-M01 правка 1: e-mail change letter goes to the NEW address only
-#                    (mailer_secure_email_change_enabled=false) with a Russian subject/body;
+#                    (mailer_secure_email_change_enabled=false) and a Russian subject/body (the letter
+#                    needs custom SMTP on the free tier — otherwise a warning, default letter);
 #                    prints the previous values first, then reads back (nothing else touched)
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
 #   set-smtp         configure custom SMTP on the live project from repository secrets
@@ -467,19 +468,28 @@ jobs:
             email_change_template_set: ((.mailer_templates_email_change_content // "") != "") }'
       - name: E-mail change confirmed on the new address only, Russian letter (no other Auth setting is touched)
         run: |
+          # Two PATCHes (the flag, then the letter) so a refusal of one names itself; the API's
+          # error text is printed (it never contains a secret).
+          patch() {
+            code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                         -H "Content-Type: application/json" -d "$2" "$MGMT/projects/$PROJECT_REF/config/auth")"
+            if [ "$code" -ge 300 ]; then echo "::error::$1: HTTP $code $(head -c 600 /tmp/resp.json)"; return 1; fi
+            echo "$1: accepted"
+          }
+          patch "secure e-mail change off" '{"mailer_secure_email_change_enabled": false}'
           body="$(jq -n --rawfile tpl supabase/templates/email-change.html \
-                  '{mailer_secure_email_change_enabled: false,
-                    mailer_subjects_email_change: "DBA: подтвердите новый e-mail",
-                    mailer_templates_email_change_content: $tpl}')"
-          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" >/dev/null
-          echo "PATCH accepted"
+                  '{mailer_subjects_email_change: "DBA: подтвердите новый e-mail", mailer_templates_email_change_content: $tpl}')"
+          # Supabase refuses template changes on the free tier with its built-in mailer
+          # (entitlement_required) — the letter then stays the default English one. That is a
+          # warning, not a failure: the new-address-only rule above is what the flow needs.
+          patch "Russian e-mail change letter" "$body" || echo "::warning::The Russian letter needs custom SMTP (task set-smtp) — the default English letter is used meanwhile."
       - name: Read back
         run: |
-          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq -e '{
-            mailer_secure_email_change_enabled, mailer_subjects_email_change,
-            template_has_link: ((.mailer_templates_email_change_content // "") | contains("{{ .ConfirmationURL }}")) }
-            | ., (.mailer_secure_email_change_enabled == false and .template_has_link)' >/dev/null && echo "secure change off, Russian template set"
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" > /tmp/auth.json
+          jq '{ mailer_secure_email_change_enabled, mailer_subjects_email_change,
+                russian_template: ((.mailer_templates_email_change_content // "") | contains("Подтвердите новый e-mail")),
+                custom_smtp_configured: ((.smtp_host // "") != "") }' /tmp/auth.json
+          jq -e '.mailer_secure_email_change_enabled == false' /tmp/auth.json >/dev/null && echo "OK: the e-mail change link goes to the new address only"
 
   set-smtp:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-smtp'
