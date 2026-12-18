@@ -105,7 +105,7 @@ try {
   await page.goto(`${base}?invite=${token}`);
   // Wait until the page knows there is no session: the first render of the form is
   // replaced once Supabase has initialised, which would clear fields filled earlier.
-  await page.waitForSelector('#dba-auth[data-state="signed-out"]', { timeout: 30000 });
+  await page.waitForSelector('#dba-auth[data-state="signed-out"]', { state: 'attached', timeout: 30000 }); // inside the closed drawer
   await page.locator('#invite-accept').waitFor({ timeout: 20000 });
   if (await page.locator('#invite-email').count()) await page.fill('#invite-email', clientEmail);
   await page.fill('#invite-password', clientPassword);
