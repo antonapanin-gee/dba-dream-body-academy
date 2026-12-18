@@ -111,6 +111,50 @@ jobs:
             external_anonymous_users_enabled, security_captcha_enabled,
             custom_smtp_configured: ((.smtp_host // "") != ""),
             rate_limit_email_sent, jwt_exp, refresh_token_rotation_enabled }'
+      - name: E-mail delivery — Auth SMTP and letters (rollback snapshot; no secret, addresses masked)
+        run: |
+          # The repository is public, so are these logs: addresses are printed as «a***@domain».
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '
+            def mask: if (. // "") == "" then null elif test("@") then (.[0:1] + "***@" + (split("@")[1])) else (.[0:1] + "***") end;
+            def ru($k): ((.[$k] // "") | test("[А-Яа-яЁё]"));
+            { custom_smtp_configured: ((.smtp_host // "") != ""),
+              smtp_host, smtp_port, smtp_user: (.smtp_user | mask), smtp_admin_email: (.smtp_admin_email | mask),
+              smtp_sender_name, smtp_password_set: ((.smtp_pass // "") != ""),
+              smtp_max_frequency, rate_limit_email_sent, mailer_secure_email_change_enabled,
+              letters: {
+                email_change: { subject: .mailer_subjects_email_change, russian_body: ru("mailer_templates_email_change_content") },
+                invite:       { subject: .mailer_subjects_invite,       russian_body: ru("mailer_templates_invite_content") },
+                magic_link:   { subject: .mailer_subjects_magic_link,   russian_body: ru("mailer_templates_magic_link_content") } } }'
+      - name: Unread digest — Edge Function secret and Vault NAMES only (DBA-M12)
+        run: |
+          names="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" | jq -r '[.[].name]')"
+          for n in RESEND_API_KEY RESEND_FROM NOTIFY_CRON_SECRET; do
+            echo "function secret $n: $(jq -r --arg n "$n" 'if index($n) then "set" else "NOT set" end' <<<"$names")"
+          done
+          q="select name from vault.secrets where name in ('notify_unread_url', 'notify_cron_secret') order by name"
+          vault="$(curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+                        -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query")"
+          for n in notify_unread_url notify_cron_secret; do
+            echo "vault entry $n: $(jq -r --arg n "$n" 'if any(.[]; .name == $n) then "set" else "NOT set" end' <<<"$vault")"
+          done
+          echo "notify-unread: $(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions" \
+                                 | jq -r '[.[] | select(.slug == "notify-unread") | "deployed v\(.version), \(.status)"][0] // "not deployed"')"
+      - name: Repository secrets for e-mail — set or not (values are never printed)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_SENDER_EMAIL: ${{ secrets.SMTP_SENDER_EMAIL }}
+          SMTP_SENDER_NAME: ${{ secrets.SMTP_SENDER_NAME }}
+        run: |
+          for n in RESEND_API_KEY SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER_EMAIL SMTP_SENDER_NAME; do
+            echo "repository secret $n: $([ -n "${!n}" ] && echo set || echo 'NOT set')"
+          done
+          # The host is compared, never printed (a printed secret value is masked anyway).
+          case "$SMTP_HOST" in "") ;; smtp.gmail.com) echo "SMTP_HOST: the Gmail server";; smtp.resend.com) echo "SMTP_HOST: the Resend server";;
+            *) echo "SMTP_HOST: another server";; esac
       - name: Deployed site reachability
         run: |
           for u in https://dba.geepix.art/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
