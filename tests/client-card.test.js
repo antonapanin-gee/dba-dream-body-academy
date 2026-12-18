@@ -1,0 +1,184 @@
+// DBA-M04 client card bug fix (owner-approved 2026-12-17).
+// Bug: after the questionnaire a newly invited client landed on #/client and saw
+// the prototype's seed client «Алексей» (package 8, «День 1 · Ноги и спина»,
+// KBJU 2200, static weekly history) — client() rendered localStorage demo data
+// for clientId 'u1' for ANY signed-in client. These tests pin the fix: the card
+// is about the signed-in user only and is empty until the trainer assigns.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createFakeSupabase } from './fake-supabase.js';
+import { clientHeaderHtml, clientEmptyHtml, trainerCardHtml, safePhotoUrl } from '../js/supabase/client-card-view.js';
+import { getMyTrainer, getMyProgress, getTrainerCard, saveMyTrainerCard, cleanTrainerDetails } from '../js/supabase/my-trainer.js';
+import { normalizeProgress } from '../js/supabase/trainee-progress.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+/** @param {string} name */
+function extract(name) {
+  const start = html.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `index.html defines ${name}()`);
+  let depth = 0;
+  // Body brace = the first '){' (parameters may destructure an object).
+  for (let i = html.indexOf('){', start) + 1; i < html.length; i += 1) {
+    if (html[i] === '{') depth += 1;
+    else if (html[i] === '}' && (depth -= 1) === 0) return html.slice(start, i + 1);
+  }
+  throw new Error(`unterminated ${name}()`);
+}
+
+const ME = '11111111-1111-1111-1111-111111111111';
+const TRAINER = { id: '22222222-2222-2222-2222-222222222222', name: 'Мария Тренер' };
+
+// ------------------------------------------------------------------ views
+test('header: just the client name (no «Клиент ·»), trainer link and «Написать тренеру»', () => {
+  const h = clientHeaderHtml({ name: 'Ольга Новикова', trainer: TRAINER });
+  assert.match(h, /<h1[^>]*>Ольга Новикова<\/h1>/);
+  assert.doesNotMatch(h, /Клиент ·/);
+  assert.match(h, /Тренер: <a href="#\/trainers\/22222222-2222-2222-2222-222222222222">Мария Тренер<\/a>/);
+  assert.match(h, /data-trainer-id="22222222-2222-2222-2222-222222222222" onclick="openChatWith\(this\.dataset\.trainerId\)">Написать тренеру</);
+});
+
+test('header without an active trainer: no link, no message button', () => {
+  const h = clientHeaderHtml({ name: 'Ольга', trainer: null });
+  assert.match(h, /Тренер пока не назначен/);
+  assert.doesNotMatch(h, /Написать тренеру|#\/trainers\//);
+});
+
+test('header escapes names and ids', () => {
+  const h = clientHeaderHtml({ name: '<b>x</b>', trainer: { id: '"><script>', name: '<img>' } });
+  assert.doesNotMatch(h, /<b>x<\/b>|<script>|<img>/);
+  assert.match(h, /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test('empty state: nothing assigned yet', () => {
+  assert.match(clientEmptyHtml(), /Тренер пока ничего не назначил/);
+  assert.match(clientEmptyHtml({ hasTrainer: false }), /когда у вас будет тренер/);
+});
+
+test('trainer card: filled fields, hidden empty ones, message button only when allowed', () => {
+  const card = { id: TRAINER.id, name: 'Мария', avatarUrl: 'https://example.com/m.jpg', bio: 'Силовая', phone: '+7 900',
+    details: { info: 'Персональный тренер', social: '@maria', work: '', credentials: 'КМС', contact: '' } };
+  const h = trainerCardHtml(card, { canMessage: true });
+  assert.match(h, /<h1>Мария<\/h1>/);
+  assert.match(h, /src="https:\/\/example.com\/m.jpg"/);
+  assert.match(h, /<dt>Специализация<\/dt><dd>Персональный тренер<\/dd>/);
+  assert.match(h, /<dt>Телефон<\/dt><dd>\+7 900<\/dd>/);
+  assert.doesNotMatch(h, /Где работает|Контакт/);
+  assert.match(h, /Написать тренеру/);
+  assert.doesNotMatch(trainerCardHtml(card), /Написать тренеру/);
+  assert.match(trainerCardHtml({ id: 'x', name: '', details: {} }), /Тренер пока не заполнил профиль/);
+  assert.match(trainerCardHtml(null), /Тренер не найден/);
+  assert.equal(safePhotoUrl('javascript:alert(1)'), '');
+  assert.equal(safePhotoUrl('data:image/png;base64,AA'), '');
+});
+
+// ------------------------------------------------------------------ services
+test('getMyTrainer: only the signed-in client\'s ACTIVE link', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: {
+    'from:trainer_clients': { data: [{ id: 'l1', started_at: '2026-12-17', trainer: { id: TRAINER.id, full_name: ' Мария Тренер ', avatar_url: null } }], error: null },
+  } });
+  const t = await getMyTrainer(sb);
+  assert.deepEqual(t, { linkId: 'l1', id: TRAINER.id, name: 'Мария Тренер', avatarUrl: '', startedAt: '2026-12-17' });
+  const chain = sb.calls[0].chain;
+  assert.ok(chain.some(([m, c, v]) => m === 'eq' && c === 'client_id' && v === ME), 'filtered by client_id = me');
+  assert.ok(chain.some(([m, c, v]) => m === 'eq' && c === 'status' && v === 'active'), 'filtered by status = active');
+});
+
+test('getMyTrainer: null without a link', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'from:trainer_clients': { data: [], error: null } } });
+  assert.equal(await getMyTrainer(sb), null);
+});
+
+test('getMyProgress: asks the RPC for the signed-in user and refuses someone else\'s payload', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'rpc:get_trainee_progress': { data: { client_id: ME }, error: null } } });
+  const p = await getMyProgress(sb);
+  assert.deepEqual(sb.calls[0], { type: 'rpc', fn: 'get_trainee_progress', args: { p_client_id: ME } });
+  assert.deepEqual(p.upcoming, []);
+  const other = createFakeSupabase({ userId: ME, results: { 'rpc:get_trainee_progress': { data: { client_id: 'u1' }, error: null } } });
+  await assert.rejects(getMyProgress(other), /another user/);
+});
+
+test('getTrainerCard: trainer accounts only, details cleaned', async () => {
+  const sb = createFakeSupabase({ results: { 'from:profiles': { data: { id: 't', full_name: 'T', trainer_details: { info: ' A ', bad: 'x', social: 5 } }, error: null } } });
+  const card = await getTrainerCard(sb, 't');
+  assert.deepEqual(card?.details, { info: 'A' });
+  assert.ok(sb.calls[0].chain.some(([m, c, v]) => m === 'eq' && c === 'account_role' && v === 'trainer'));
+  assert.deepEqual(sb.calls[0].chain.find(([m]) => m === 'select'), ['select', '*'], 'works before the trainer_details migration');
+  assert.deepEqual(cleanTrainerDetails([1]), {});
+});
+
+test('saveMyTrainerCard: writes own row; a non-http photo is not written', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'from:profiles': { data: {}, error: null } } });
+  await saveMyTrainerCard(sb, { name: 'Мария', bio: 'b', phone: '1', photo: 'data:image/png;base64,AA', details: { info: 'i' } });
+  const chain = sb.calls[0].chain;
+  const patch = chain.find(([m]) => m === 'update')[1];
+  assert.equal(patch.full_name, 'Мария');
+  assert.ok(!('avatar_url' in patch), 'data: URL is not written');
+  assert.deepEqual(patch.trainer_details, { info: 'i' });
+  assert.ok(chain.some(([m, c, v]) => m === 'eq' && c === 'id' && v === ME));
+});
+
+test('saveMyTrainerCard: before the migration the rest is still saved', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'from:profiles': [
+    { data: null, error: { message: 'Could not find the \'trainer_details\' column of \'profiles\'' } },
+    { data: { id: ME }, error: null }] } });
+  assert.deepEqual(await saveMyTrainerCard(sb, { name: 'М', bio: 'b', details: { info: 'i' } }), { id: ME });
+  const second = sb.calls[1].chain.find(([m]) => m === 'update')[1];
+  assert.ok(!('trainer_details' in second) && second.bio === 'b');
+});
+
+// ------------------------------------------------------------------ the page
+test('regression: client() no longer renders the prototype seed client', () => {
+  const src = extract('client');
+  for (const banned of ['Алексей', "'u1'", 'S.packages', 'S.workouts', 'S.history', 'S.kbju', 'Клиент ·']) {
+    assert.ok(!src.includes(banned), `client() must not use ${banned}`);
+  }
+  for (const gone of ['finish', 'saveFact', 'addNote']) assert.ok(!html.includes(`function ${gone}(`), `${gone}() demo removed`);
+});
+
+/** Run client() from index.html with stubbed browser state. S is NOT defined: any seed access throws. */
+function runClientCard({ trainer, progress }) {
+  const names = ['ensureMyCard', 'client', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
+  const source = names.map(extract).join('\n');
+  const window = {
+    dbaClientCardView: { clientHeaderHtml, clientEmptyHtml },
+    dbaGetMyTrainer: async () => trainer,
+    dbaGetMyProgress: async () => normalizeProgress(progress),
+  };
+  const run = new Function('window', `
+    const NO_MY_CARD={userId:'',status:'idle',trainer:null,progress:null,error:'',exerciseId:''};
+    let myCard={...NO_MY_CARD};
+    const user={id:'${ME}',role:'client',name:'olga@example.com',fullName:'Ольга Новикова'};
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const inviteDate=v=>String(v);
+    const intakeReminder=()=>'';
+    let rendered=0;
+    const render=()=>{rendered++};
+    const routeFromHash=()=>({type:'client'});
+    ${source}
+    return {client, state:()=>myCard};`);
+  return run(window);
+}
+
+test('a new client after the questionnaire sees THEIR OWN empty card', async () => {
+  const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME } });
+  assert.match(page.client(), /Загрузка вашей карточки/);
+  await new Promise((r) => setTimeout(r, 0));
+  const out = page.client();
+  assert.match(out, /<h1[^>]*>Ольга Новикова<\/h1>/);
+  assert.match(out, /Тренер: <a href="#\/trainers\//);
+  assert.match(out, /Написать тренеру/);
+  assert.match(out, /Тренер пока ничего не назначил/);
+  for (const stranger of ['Алексей', 'Пакет 8', 'Ноги и спина', '2200', 'Неделя 1', 'Выполнено тренировок всего']) {
+    assert.ok(!out.includes(stranger), `no seed data: ${stranger}`);
+  }
+});
+
+test('once the trainer assigns a workout, the client card lists it', async () => {
+  const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME, upcoming: [{ id: 's1', title: 'Спина и плечи', scheduled_on: '2026-12-20', status: 'planned' }] } });
+  page.client();
+  await new Promise((r) => setTimeout(r, 0));
+  const out = page.client();
+  assert.match(out, /Спина и плечи/);
+  assert.doesNotMatch(out, /Тренер пока ничего не назначил/);
+});

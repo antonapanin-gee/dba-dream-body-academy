@@ -226,6 +226,74 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   check(`L card (${label}): no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// M. DBA-M04 bug fix (2026-12-17): the owner's scenario. Invitation -> registration ->
+// questionnaire -> «Сохранить» must open the client's OWN empty card, never the prototype
+// seed client «Алексей». The browser already holds a "dirty" prototype localStorage
+// (package 6 of 8, a done «День 1 · Ноги и спина» with fact «1212») like the owner's had.
+{
+  const me = { id: 'cm1', email: 'olga@example.com', invited_at: '2026-12-17T10:00:00Z', email_confirmed_at: '2026-12-17T10:01:00Z', user_metadata: { account_role: 'client' } };
+  const trainer = { id: 'tm1', full_name: 'Мария Тренер', avatar_url: null, bio: 'Силовая подготовка и осанка', phone: '+7 900 000-00-00',
+    trainer_details: { info: 'Персональный тренер', social: '@maria.coach', work: 'Клуб Север', credentials: 'КМС по пауэрлифтингу' } };
+  const state = {
+    hashValid: true, user: me, profile: { id: 'cm1', account_role: 'client', full_name: '' }, profiles: { tm1: trainer },
+    tables: { trainer_clients: [{ id: 'lm1', started_at: '2026-12-17T10:02:00Z', trainer: { id: 'tm1', full_name: 'Мария Тренер', avatar_url: null } }] },
+    rpc: { get_trainee_progress: { data: { client_id: 'cm1', weight: [], upcoming: [], recent: [], weeks: [], streak_weeks: 0 }, error: null },
+      start_direct_conversation: { data: 'conv-m1', error: null } },
+    functions: {
+      'list-pending': { data: { eligible: true, invitations: [{ id: 'im1', trainer_name: 'Мария Тренер', expires_at: '2026-12-24' }], expired: 0 }, error: null },
+      'accept-pending': { data: { status: 'accepted', accepted: [{ trainer_name: 'Мария Тренер' }], expired: 0, failed: 0 }, error: null },
+    },
+  };
+  // 1) the prototype has run in this browser before: dirty seed data in localStorage.
+  const { page, ctx, errors } = await open(BASE + '#/home', { ...state, hashValid: false, user: null });
+  await page.waitForFunction(() => typeof S === 'object');
+  await page.evaluate(() => {
+    /* global S, KEY */
+    S.packages[0].left = 6;
+    Object.assign(S.workouts[0], { status: 'done', date: '2026-12-12' });
+    S.workouts[0].exercises[2].fact = '1212';
+    localStorage.setItem(KEY, JSON.stringify(S));
+  });
+  // 2) the invitation e-mail link -> registration -> questionnaire -> «Сохранить».
+  await page.goto(BASE + linkHash('invite'));
+  await page.evaluate((s) => { Object.assign(window.__stub, s); }, state);
+  await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 8000 });
+  await page.fill('#auth-name', 'Ольга Новикова');
+  await page.fill('#auth-password', 'abcd1234'); await page.fill('#auth-password2', 'abcd1234');
+  await page.click('#auth-submit');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 8000 });
+  await page.fill('#intake-weight_kg', '64');
+  await page.check('input[name="goal_code"][value="definition"]');
+  await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('#app .client-head'), null, { timeout: 8000 });
+  const app = await page.textContent('#app');
+  const h1 = (await page.textContent('#app h1')).trim();
+  check('M after the questionnaire: the header is the client\'s own name (no «Клиент ·»)', h1 === 'Ольга Новикова', h1);
+  check('M own card: no seed client «Алексей» or their data', !['Алексей', 'Пакет 8', 'Ноги и спина', '1212', '2200', 'Неделя 1', 'Выполнено тренировок всего', 'осталось'].some((t) => app.includes(t)), app.slice(0, 300));
+  check('M own card: empty until the trainer assigns', app.includes('Тренер пока ничего не назначил'));
+  check('M own card: progress asked for the signed-in client only', (await calls(page)).filter(([k]) => k === 'rpc.get_trainee_progress').every(([, a]) => a.p_client_id === 'cm1'));
+  const link = page.locator('#app .client-head-trainer a');
+  check('M header: «Тренер: Мария Тренер» links to the trainer card', (await page.textContent('#app .client-head-trainer')).trim() === 'Тренер: Мария Тренер'
+    && await link.getAttribute('href') === '#/trainers/tm1');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'client-card-1280.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'client-card-390.png'), fullPage: true });
+  check('M header at 390 px: «Написать тренеру» visible', await page.getByRole('button', { name: 'Написать тренеру' }).isVisible());
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await link.click();
+  await page.getByRole('heading', { name: 'Мария Тренер' }).waitFor({ timeout: 8000 });
+  const card = await page.textContent('#app');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'trainer-card-1280.png'), fullPage: true });
+  check('M trainer card: the trainer\'s info', ['Силовая подготовка и осанка', 'Персональный тренер', '@maria.coach', 'Клуб Север', 'КМС по пауэрлифтингу', '+7 900 000-00-00'].every((t) => card.includes(t)), card.slice(0, 300));
+  await page.getByRole('button', { name: 'Написать тренеру' }).click();
+  await page.waitForFunction(() => location.hash === '#/chat/conv-m1', null, { timeout: 8000 });
+  check('M «Написать тренеру» opens the dialog with the trainer', (await calls(page)).some(([k, a]) => k === 'rpc.start_direct_conversation' && a.p_other_user_id === 'tm1'));
+  const seen = await h1s(page);
+  check('M never showed «Клиент · Алексей»', !seen.some((t) => t.includes('Алексей')), seen.join(' → '));
+  check('M no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 // F. unknown path still 404
 {
   const { page, ctx } = await open(BASE + '#/does-not-exist', { hashValid: true, user: null, profile: null });

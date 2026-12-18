@@ -127,8 +127,13 @@ select tests.fails($$select public.get_trainee_progress('00000000-0000-0000-0000
   'a former trainer sees no progress after the link ended');
 reset role;
 select tests.login('00000000-0000-0000-0000-000000001722');
-select tests.fails($$select public.get_trainee_progress('00000000-0000-0000-0000-000000001722')$$,
-  'the client cannot call the trainer progress RPC');
+-- Changed by 20261217120000 (owner-approved bug fix 2026-12-17): the client
+-- reads their OWN progress for the client card; another client's is refused.
+-- Full matrix: 130_client_card.sql.
+select tests.ok(public.get_trainee_progress('00000000-0000-0000-0000-000000001722') ->> 'client_id' = '00000000-0000-0000-0000-000000001722',
+  'the client reads their own progress');
+select tests.fails($$select public.get_trainee_progress('00000000-0000-0000-0000-000000001724')$$,
+  'the client cannot read another client''s progress');
 reset role;
 
 -- ------------------------------------------------------------- empty client

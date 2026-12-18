@@ -20,8 +20,14 @@ export function createClient() {
   })();
   // S.tables[table]: rows for selects. client_intakes is a single row per client
   // (null = not filled); an upsert stores the row so it reads back like the database.
-  const result = (table, op, arg) => {
-    if (table === 'profiles') return { data: S.profile, error: null };
+  // profiles: S.profiles[id] answers .eq('id', id) (e.g. a trainer card); otherwise the
+  // signed-in user's S.profile, which an update changes like the database would.
+  const result = (table, op, arg, filters) => {
+    if (table === 'profiles') {
+      if (filters.id && S.profiles && S.profiles[filters.id]) return { data: S.profiles[filters.id], error: null };
+      if (op === 'update' && S.profile) Object.assign(S.profile, arg);
+      return { data: S.profile, error: null };
+    }
     if (table === 'client_intakes') {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };
@@ -30,9 +36,14 @@ export function createClient() {
   };
   const builder = (table) => {
     let op = 'select', arg;
+    const filters = {};
     const b = new Proxy({}, { get(_t, prop) {
-      if (prop === 'then') return (res, rej) => Promise.resolve(result(table, op, arg)).then(res, rej);
-      return (...args) => { if (['update', 'insert', 'upsert', 'delete'].includes(prop)) { op = prop; arg = args[0]; S.calls.push([table + '.' + prop, args[0]]); } return b; };
+      if (prop === 'then') return (res, rej) => Promise.resolve(result(table, op, arg, filters)).then(res, rej);
+      return (...args) => {
+        if (['update', 'insert', 'upsert', 'delete'].includes(prop)) { op = prop; arg = args[0]; S.calls.push([table + '.' + prop, args[0]]); }
+        if (prop === 'eq') filters[args[0]] = args[1];
+        return b;
+      };
     } });
     return b;
   };
@@ -54,7 +65,7 @@ export function createClient() {
       signInWithPassword: async (args) => { S.calls.push(['signIn', args.email]); session = { access_token: 'pw', user: S.user }; setTimeout(() => emit('SIGNED_IN'), 0); return { data: { user: S.user, session }, error: null }; },
     },
     from: builder,
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async (fn, args) => { S.calls.push(['rpc.' + fn, args]); return (S.rpc || {})[fn] || { data: [], error: null }; },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },
     storage: { from: () => ({}) },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
