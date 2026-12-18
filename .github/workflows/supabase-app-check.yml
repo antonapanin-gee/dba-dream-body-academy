@@ -519,7 +519,7 @@ jobs:
           echo "::add-mask::$admin"
           jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
-      - name: «Показать тренеру»: the client shares an own workout, the trainer opens it from the chat and answers, on the deployed site
+      - name: "«Показать тренеру» — the client shares an own workout, the trainer opens it from the chat and answers, on the deployed site"
         env:
           DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
