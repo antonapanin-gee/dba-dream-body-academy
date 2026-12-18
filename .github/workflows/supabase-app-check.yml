@@ -804,13 +804,19 @@ jobs:
                         invite: .mailer_subjects_invite, magic_link: .mailer_subjects_magic_link } }'
       - name: Registration, e-mail change, invitation, unread digest (live)
         run: node scripts/e2e-email.mjs
-      - name: Auth mail log, last hour (addresses masked)
+      - name: Auth log of THIS run's test users (time, action, path, error only; no names, ids or IPs)
         if: always()
         run: |
+          # Public repository: only the e2e test users' events (their addresses contain
+          # "delivered+dba-e2e-"), and only four extracted fields; any address left is masked.
           start=$(date -u -d '-60 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          sql="select toString(timestamp) as ts, substring(event_message, 1, 400) as msg from logs
-               where source = 'auth_logs' and (positionCaseInsensitive(event_message, 'mail') > 0 or positionCaseInsensitive(event_message, 'smtp') > 0)
-               order by timestamp desc limit 30"
+          sql="select toString(timestamp) as ts,
+                      JSONExtractString(event_message, 'auth_event', 'action') as action,
+                      JSONExtractString(event_message, 'path') as path,
+                      JSONExtractString(event_message, 'error') as error
+                 from logs
+                where source = 'auth_logs' and position(event_message, 'delivered+dba-e2e-') > 0
+                order by timestamp limit 40"
           for attempt in 1 2 3 4; do
             body="$(curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$sql" \
                  --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
@@ -818,8 +824,8 @@ jobs:
             grep -q 'Too Many Requests' <<<"$body" || break
             sleep $((attempt * 15))
           done
-          jq -r 'if .error then "query error: \(.error | tostring | .[0:300])" else (.result // [])[] | "\(.ts)  \(.msg)" end' <<<"$body" \
-            | sed -E 's/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/***@\1/g; s/"(token|token_hash|otp)":"[^"]*"/"\1":"<hidden>"/g'
+          jq -r 'if .error then "query error (not shown)" else (.result // [])[] | "\(.ts)  \(.action)  \(.path)  \(.error | .[0:200])" end' <<<"$body" \
+            | sed -E 's/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/***@\1/g'
       - name: Cleanup safety net (delete any leftover e-mail test users)
         if: always()
         run: |
