@@ -535,7 +535,11 @@ function clientSelect(){return `<label>Подопечный</label><select oncha
 const INVITE_COOLDOWN_MS=24*60*60*1000;
 function inviteCooldown(invitation){const sent=Date.parse(invitation.last_invited_at||'');return Number.isFinite(sent)?Math.max(0,sent+INVITE_COOLDOWN_MS-Date.now()):0}
 function cooldownLabel(ms){const minutes=Math.ceil(ms/60000);return minutes<60?`${minutes} мин`:`${Math.floor(minutes/60)} ч${minutes%60?` ${minutes%60} мин`:''}`}
-function inviteDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'':new Intl.DateTimeFormat(navigator.language||'ru-RU',{dateStyle:'medium'}).format(date)}
+// Интерфейс русский: дата всегда в ru-RU. Раньше бралась navigator.language — дата выходила
+// по-английски («Dec 14, 2026»), а при некорректной локали браузера (напр. «C.UTF-8») Intl
+// бросал RangeError и карточка подопечного не отрисовывалась (застревала на «Загрузка…»).
+function inviteDate(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return'';
+ try{return new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium'}).format(date)}catch{return date.toISOString().slice(0,10)}}
 function updateInviteCooldownLabels(){
  trainerData.invitations.forEach(invitation=>{
   const wait=inviteCooldown(invitation),button=$(`repeat-invite-${invitation.id}`),label=$(`invite-cooldown-${invitation.id}`);

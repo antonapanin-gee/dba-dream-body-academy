@@ -66,6 +66,13 @@ async function browserSignIn(page, email) {
 
 const browser = await chromium.launch();
 let page = null;
+const diag = [];
+const watch = (p) => {
+  p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) diag.push(`console.${m.type()}: ${m.text().slice(0, 200)}`); });
+  p.on('pageerror', (e) => diag.push(`pageerror: ${String(e?.stack || e).slice(0, 400)}`));
+  p.on('requestfailed', (r) => { if (!/\/rest\/v1\/exercises/.test(r.url())) diag.push(`requestfailed: ${r.url().replace(/\?.*/, '')} ${r.failure()?.errorText}`); });
+  p.on('response', (r) => { if (r.status() >= 400) diag.push(`http ${r.status()}: ${r.url().replace(/\?.*/, '')}`); });
+};
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'E2E Тренер Правки');
   const clientId = await createUser(clientEmail, 'client', CLIENT_NAME);
@@ -104,6 +111,7 @@ try {
   // ---- the trainer in a real browser
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   page = await ctx.newPage();
+  watch(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await browserSignIn(page, trainerEmail);
@@ -164,6 +172,7 @@ try {
   // ---- the client in a real browser
   const cctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   page = await cctx.newPage();
+  watch(page);
   const cerrors = [];
   page.on('pageerror', (e) => cerrors.push(String(e)));
   await browserSignIn(page, clientEmail);
@@ -181,8 +190,13 @@ try {
   check('scenario ran to the end', false, String(err?.message || err).split('\n')[0]);
   if (page) {
     const state = await page.evaluate(() => ({ hash: location.hash, h1: document.querySelector('#app h1')?.textContent,
+      /* global user, trainerData */
+      user: typeof user === 'undefined' ? 'undef' : user && { role: user.role },
+      trainerData: typeof trainerData === 'undefined' ? 'undef' : { status: trainerData.status, clients: trainerData.clients.length, error: trainerData.error },
+      auth: document.getElementById('dba-auth')?.dataset.state,
       app: document.getElementById('app')?.textContent?.replace(/\s+/g, ' ').slice(0, 300) })).catch((e) => ({ evaluateFailed: String(e) }));
     console.log('page state:', JSON.stringify(state));
+    console.log('diagnostics:', diag.slice(-15).join(' | ') || 'none');
     if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-failure.png'), fullPage: true }).catch(() => {});
   }
 } finally {

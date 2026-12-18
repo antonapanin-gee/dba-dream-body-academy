@@ -254,3 +254,12 @@ test('task 3: trainer card workouts are row-links to the session (upcoming and f
   assert.match(out, /&lt;i&gt;Ноги&lt;\/i&gt;/);
   assert.doesNotMatch(out, /<div class="row"[^>]*><span>TEST ARms day/, 'no plain-text rows any more');
 });
+
+test('inviteDate: always Russian, never depends on the browser locale (a bad locale broke the trainee card)', () => {
+  const inviteDate = new Function('navigator', `${extract('inviteDate')}\nreturn inviteDate;`)({ language: 'C.UTF-8' });
+  const out = inviteDate('2026-12-14T10:00:00Z');
+  assert.match(out, /дек/);
+  assert.doesNotMatch(out, /Dec/);
+  assert.equal(inviteDate('not a date'), '');
+  assert.ok(!extract('inviteDate').includes('navigator.language'));
+});
