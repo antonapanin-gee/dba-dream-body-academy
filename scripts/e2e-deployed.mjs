@@ -42,8 +42,10 @@ async function dbTruth() {
     (select count(*) from public.foods where owner_id is null)::int as foods,
     exists (select 1 from pg_proc where proname = 'add_exercise_to_draft_workout') as draft,
     exists (select 1 from pg_proc where proname = 'create_own_exercise') as own,
-    exists (select 1 from pg_proc where proname = 'list_favorite_exercises') as fav`);
-  return rows?.[0] ?? { exercises: null, movekit: 0, foods: null, draft: false, own: false, fav: false };
+    exists (select 1 from pg_proc where proname = 'list_favorite_exercises') as fav,
+    exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'exercises' and column_name = 'big_group') as big`);
+  return rows?.[0] ?? { exercises: null, movekit: 0, foods: null, draft: false, own: false, fav: false, big: false };
 }
 const truth = await dbTruth();
 console.log(`database: ${truth.exercises} global exercises (${truth.movekit} from MoveKit), ${truth.foods} global foods; draft workout ${truth.draft ? 'deployed' : 'not deployed'}; own exercises ${truth.own ? 'deployed' : 'not deployed'}; favourites ${truth.fav ? 'deployed' : 'not deployed'}`);
@@ -241,10 +243,11 @@ try {
       await page.fill('#dba-fav-search', 'своё упр');
       check('quick search in favourites', JSON.stringify(await favNames()) === JSON.stringify([ownName]), (await favNames()).join(' | '));
       await page.fill('#dba-fav-search', '');
-      // DBA-M05: the select always lists the 15 groups as «Name · N» (value = code),
+      // DBA-M05: the select always lists the 8 big groups as «Name · N» (value = code; правка 4),
       // plus «Без группы · N» while some favourites have no group.
       const groupOpts = (await page.$$eval('#dba-fav-muscle option', (o) => o.map((x) => [x.value, x.textContent || '']))).slice(1);
-      check('muscle-group select lists the 15 groups', groupOpts.filter(([v]) => v && v !== '_none').length === 15, groupOpts.map((g) => g[1]).join(' | '));
+      check('muscle-group select lists the 8 big groups', groupOpts.filter(([v]) => v && v !== '_none').map(([v]) => v).join(',')
+        === 'legs,glutes,chest,back,arms,shoulders,core,cardio', groupOpts.map((g) => g[1]).join(' | '));
       const withItems = groupOpts.find(([v, t]) => v !== '_none' && Number(t.split(' · ')[1]) > 0);
       if (withItems) {
         await page.selectOption('#dba-fav-muscle', withItems[0]);
@@ -480,7 +483,8 @@ try {
   // Before the catalogue/draft migrations are deployed, the search retry and the
   // draft lookup log a 400 in the browser; after them, no errors at all.
   // Before the favourites migration, its RPC lookup logs a 404 the same way.
-  const errors = (truth.movekit > 0 && truth.draft ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e)))
+  // Before migration 20261219120000 (правка 4) the exercises.big_group probe logs a 400.
+  const errors = (truth.movekit > 0 && truth.draft && truth.big ? consoleErrors : consoleErrors.filter((e) => !/status of 400/.test(e)))
     .filter((e) => truth.fav || !/status of 404/.test(e));
   check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {

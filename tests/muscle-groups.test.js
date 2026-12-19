@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   MUSCLE_GROUPS, NO_GROUP, MAX_OWN_GROUPS, codesFromText, groupsOf, groupLabels, groupCounts, inGroup, isMuscleCode,
-  muscleLabel, nextGroupOrder, normalizeGroups,
+  muscleLabel, nextGroupOrder, normalizeGroups, BIG_GROUPS, bigGroupOf, bigGroupCounts, bigGroupLabel, inBigGroup, toBigFilter,
 } from '../js/supabase/muscle-groups.js';
 import { withMuscleFilter, listExercises, countExercises } from '../js/supabase/workouts.js';
 import { buildRows } from '../scripts/movekit/build-migration.mjs';
@@ -79,11 +79,11 @@ test('chip order and validation', () => {
   assert.deepEqual(normalizeGroups(['neck', 'traps', 'chest', 'back', 'abs'], 5).length, 5);
 });
 
-test('catalogue filter: contains the code, «Без группы» = empty array, nothing for unknown', async () => {
+test('catalogue filter (правка 4): big_group equals the big group, «Без группы» = null, old codes mapped, nothing for unknown', async () => {
   const log = [];
   const q = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : (...a) => { log.push([k, ...a]); return q; }) });
-  withMuscleFilter(q, 'neck'); withMuscleFilter(q, NO_GROUP); withMuscleFilter(q, ''); withMuscleFilter(q, 'drop table');
-  assert.deepEqual(log, [['contains', 'muscle_groups', ['neck']], ['eq', 'muscle_groups', '{}']]);
+  withMuscleFilter(q, 'legs'); withMuscleFilter(q, 'neck'); withMuscleFilter(q, NO_GROUP); withMuscleFilter(q, ''); withMuscleFilter(q, 'drop table');
+  assert.deepEqual(log, [['eq', 'big_group', 'legs'], ['eq', 'big_group', 'back'], ['is', 'big_group', null]]);
 
   const calls = [];
   const query = () => {
@@ -95,8 +95,44 @@ test('catalogue filter: contains the code, «Без группы» = empty array
     return b;
   };
   const sb = { from: () => query() };
-  await listExercises(sb, '', { muscle: 'calves' });
-  assert.equal(await countExercises(sb, '', { muscle: 'calves' }), 7);
-  assert.equal(calls.filter((c) => c[0] === 'contains').length, 2);
-  assert.deepEqual(calls.find((c) => c[0] === 'contains'), ['contains', 'muscle_groups', ['calves']]);
+  await listExercises(sb, '', { muscle: 'cardio' });
+  assert.equal(await countExercises(sb, '', { muscle: 'cardio' }), 7);
+  assert.equal(calls.filter((c) => c[0] === 'eq' && c[1] === 'big_group').length, 2);
+  assert.deepEqual(calls.find((c) => c[0] === 'eq' && c[1] === 'big_group'), ['eq', 'big_group', 'cardio']);
+});
+
+// ------------------------------------------------------------------ правка 4: big groups
+test('big groups: the owner\'s 8, every detailed muscle in exactly one, same as the generated column', () => {
+  assert.deepEqual(BIG_GROUPS.map((g) => g.name), ['Ноги', 'Ягодицы', 'Грудь', 'Спина', 'Руки', 'Плечи', 'Кор', 'Кардио']);
+  const all = BIG_GROUPS.flatMap((g) => g.muscles);
+  assert.deepEqual([...all].sort(), MUSCLE_GROUPS.map((g) => g.code).sort(), 'each of the 15 muscles once');
+  assert.deepEqual(BIG_GROUPS.find((g) => g.code === 'legs')?.muscles, ['quads', 'hamstrings', 'adductors', 'calves']);
+  assert.deepEqual(BIG_GROUPS.find((g) => g.code === 'back')?.muscles, ['back', 'lower_back', 'traps', 'neck']);
+  assert.deepEqual(BIG_GROUPS.find((g) => g.code === 'arms')?.muscles, ['biceps', 'triceps', 'forearms']);
+  const sql = readFileSync(new URL('../supabase/migrations/20261219120000_big_muscle_groups.sql', import.meta.url), 'utf8');
+  for (const g of BIG_GROUPS.filter((x) => x.muscles.length)) {
+    const list = g.muscles.length === 1 ? `= '${g.muscles[0]}' then '${g.code}'` : `in (${g.muscles.map((m) => `'${m}'`).join(', ')}) then '${g.code}'`;
+    assert.ok(sql.includes(`muscle_groups[1] ${list}`), g.code);
+  }
+});
+
+test('bigGroupOf: main muscle, cardio by type or name, the server value wins', () => {
+  assert.equal(bigGroupOf({ name: 'Жим лёжа', muscle_groups: ['chest', 'triceps'] }), 'chest');
+  assert.equal(bigGroupOf({ name: 'Французский жим', muscle_groups: ['triceps'] }), 'arms');
+  assert.equal(bigGroupOf({ name: 'Шраги', muscle_groups: ['traps'] }), 'back');
+  assert.equal(bigGroupOf({ name: 'Ягодичный мост', muscle_groups: ['glutes', 'hamstrings'] }), 'glutes');
+  assert.equal(bigGroupOf({ name: 'Скручивания', muscle_groups: ['abs'] }), 'core');
+  assert.equal(bigGroupOf({ name: 'Темповый бег', muscle_groups: ['quads'], description: 'Основные мышцы: … Тип движения: кардио. Уровень: средний.' }), 'cardio');
+  assert.equal(bigGroupOf({ name: 'Гребной тренажёр', muscle_groups: ['quads'] }), 'cardio');
+  assert.equal(bigGroupOf({ name: 'Выпады в ходьбе', muscle_groups: ['quads'] }), 'legs', '«в ходьбе» is not cardio');
+  assert.equal(bigGroupOf({ name: 'Тяга', muscle_group: 'Спина' }), 'back', 'legacy text');
+  assert.equal(bigGroupOf({ name: 'Моё', muscle_groups: [] }), null);
+  assert.equal(bigGroupOf({ name: 'Бег', muscle_groups: ['quads'], big_group: null }), null, 'server says none');
+  assert.equal(toBigFilter('calves'), 'legs');
+  assert.equal(toBigFilter(NO_GROUP), NO_GROUP);
+  assert.equal(toBigFilter('x'), '');
+  assert.equal(bigGroupLabel('core'), 'Кор');
+  assert.equal(inBigGroup({ name: 'Жим', muscle_groups: ['chest'] }, 'chest'), true);
+  assert.equal(inBigGroup({ name: 'Моё', muscle_groups: [] }, NO_GROUP), true);
+  assert.deepEqual(bigGroupCounts([{ name: 'a', muscle_groups: ['quads'] }, { name: 'b', muscle_groups: ['calves'] }, { name: 'c' }]).byCode.legs, 2);
 });

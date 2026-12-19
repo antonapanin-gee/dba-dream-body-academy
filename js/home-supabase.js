@@ -7,7 +7,7 @@ import { featureOn } from './supabase/features.js';
 import { catalogueLabel } from './supabase/nav-items.js';
 import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
 import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
-import { MAX_OWN_GROUPS, NO_GROUP, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder } from './supabase/muscle-groups.js';
+import { MAX_OWN_GROUPS, NO_GROUP, bigGroupLabel, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder, toBigFilter } from './supabase/muscle-groups.js';
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 import * as intakeView from './supabase/intake-view.js';
 import * as chatView from './supabase/chat-view.js';
@@ -91,7 +91,7 @@ async function render() {
   const showFoods = featureOn('foodCatalogue');
   try {
     const [total, foods, groups] = await Promise.all([dba.workouts.countExercises(), showFoods ? dba.nutrition.searchFoods() : Promise.resolve([]),
-      dba.workouts.hasMuscleGroups().catch(() => false), loadFavourites()]);
+      dba.workouts.hasMuscleGroups().catch(() => false), loadFavourites(), dba.workouts.hasBigGroups().then((ok) => { bigReady = ok; }, () => { bigReady = false; })]);
     groupsReady = groups;
     catalogueMuscle = validMuscle(requestedMuscle);
     if (seq !== renderSeq) return;
@@ -101,7 +101,7 @@ async function render() {
       <div id="dba-fav" class="card dba-draft dba-fav-panel" hidden></div>
       <div id="dba-own" class="card dba-own" hidden></div>
       <div class="row dba-ex-filters"><input id="dba-exercise-search" type="search" placeholder="Поиск упражнения (по-русски или по-английски)" autocomplete="off">
-        ${groupsReady ? `<select id="dba-exercise-muscle" aria-label="Группа мышц">${catalogueMuscleOptions()}</select>` : ''}</div>
+        ${groupsReady && bigReady ? `<select id="dba-exercise-muscle" aria-label="Группа мышц">${catalogueMuscleOptions()}</select>` : ''}</div>
       <p class="mut" id="dba-exercise-shown"></p>
       <div class="dba-cards" id="dba-exercise-cards"></div>
       <button type="button" id="dba-exercise-more" hidden>Показать ещё</button>
@@ -139,11 +139,14 @@ let exState = { query: '', loaded: 0, total: 0, seq: 0 };
 let myId = '';
 /** The muscle-group migration is on the server (see workouts.hasMuscleGroups). */
 let groupsReady = false;
+/** exercises.big_group is on the server (правка 4): the catalogue filter needs it. */
+let bigReady = false;
 /** Catalogue muscle-group filter: a group code, NO_GROUP or '' (all); also set by #/catalogue?muscle=<code>. */
 let catalogueMuscle = '';
 /** Filter asked for by the URL / a link, applied once the catalogue knows the server has muscle groups. */
 let requestedMuscle = '';
-const validMuscle = (/** @type {string} */ m) => (groupsReady && (m === NO_GROUP || isMuscleCode(m)) ? m : '');
+// правка 4: the filter holds a BIG group; an old detailed code in a link is mapped to its big group.
+const validMuscle = (/** @type {string} */ m) => (groupsReady && bigReady ? toBigFilter(m) : '');
 const catalogueMuscleOptions = () => muscleOptionsHtml({ muscle: catalogueMuscle, emptyLabel: 'Все группы мышц', noGroup: isTrainer });
 const canEditGroups = (/** @type {any} */ ex) => groupsReady && isTrainer && !!ex.owner_id && ex.owner_id === myId;
 const cardHtml = (/** @type {any} */ ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id), editGroups: canEditGroups(ex) });
@@ -176,7 +179,7 @@ async function loadExercises(query, reset, seq) {
   list.insertAdjacentHTML('beforeend', rows.map(cardHtml).join(''));
   exState.loaded += rows.length;
   exState.total = total;
-  const where = muscle === NO_GROUP ? ' без группы мышц' : muscle ? ` в группе «${muscleLabel(muscle)}»` : '';
+  const where = muscle === NO_GROUP ? ' без группы мышц' : muscle ? ` в группе «${bigGroupLabel(muscle)}»` : '';
   $('dba-exercise-shown').textContent = q || muscle
     ? `Найдено${where}: ${total}. Показано ${exState.loaded}.`
     : `Показано ${exState.loaded} из ${total}.`;

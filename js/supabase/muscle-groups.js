@@ -25,6 +25,87 @@ export const MUSCLE_GROUPS = Object.freeze([
   { code: 'calves', name: 'Икры' },
 ].map((g) => Object.freeze(g)));
 
+/**
+ * DBA-M05 правка 4 (2026-12-19): the catalogue filters by 8 BIG groups only;
+ * the 15 detailed groups above stay in the data and on the cards. An exercise
+ * belongs to one big group — by its main muscle (first code), cardio by the
+ * exercise type. Mirrors exercises.big_group (migration 20261219120000).
+ * @type {ReadonlyArray<{ code: string, name: string, muscles: ReadonlyArray<string> }>}
+ */
+export const BIG_GROUPS = Object.freeze([
+  { code: 'legs', name: 'Ноги', muscles: ['quads', 'hamstrings', 'adductors', 'calves'] },
+  { code: 'glutes', name: 'Ягодицы', muscles: ['glutes'] },
+  { code: 'chest', name: 'Грудь', muscles: ['chest'] },
+  { code: 'back', name: 'Спина', muscles: ['back', 'lower_back', 'traps', 'neck'] },
+  { code: 'arms', name: 'Руки', muscles: ['biceps', 'triceps', 'forearms'] },
+  { code: 'shoulders', name: 'Плечи', muscles: ['shoulders'] },
+  { code: 'core', name: 'Кор', muscles: ['abs'] },
+  { code: 'cardio', name: 'Кардио', muscles: [] },
+].map((g) => Object.freeze({ ...g, muscles: Object.freeze(g.muscles) })));
+
+const BIG_BY_CODE = new Map(BIG_GROUPS.map((g) => [g.code, g]));
+/** @type {Map<string, string>} */
+const BIG_OF_MUSCLE = new Map(BIG_GROUPS.flatMap((g) => g.muscles.map((m) => [m, g.code])));
+// Same tests as the generated column: the type in the imported description, or a cardio name.
+const CARDIO_TYPE = /Тип( движения)?: [^.]*кардио/i;
+const CARDIO_NAME = /^(бег|длительный бег|ходьба|езда на велосипеде|велотренаж|велосипед|эллипс|гребля|гребной тренаж|прыжки на скакалке|скакалка|степпер|кардио)/i;
+
+/** @param {unknown} code */
+export function isBigGroup(code) {
+  return typeof code === 'string' && BIG_BY_CODE.has(code);
+}
+
+/** «Ноги» for 'legs'; '' for an unknown code. @param {string} code */
+export function bigGroupLabel(code) {
+  return BIG_BY_CODE.get(code)?.name ?? '';
+}
+
+/**
+ * A filter value from a link or an old URL: a big group, NO_GROUP, or a
+ * detailed muscle code (#/catalogue?muscle=quads) mapped to its big group.
+ * @param {unknown} value
+ */
+export function toBigFilter(value) {
+  if (value === NO_GROUP || isBigGroup(value)) return /** @type {string} */ (value);
+  if (isMuscleCode(value)) return BIG_OF_MUSCLE.get(/** @type {string} */ (value)) ?? '';
+  return '';
+}
+
+/**
+ * The big group of an exercise: the server's `big_group` when the row has it,
+ * else computed the same way (cardio by type, then the main muscle); null = none.
+ * @param {{ big_group?: string | null, name?: string | null, description?: string | null,
+ *           muscle_groups?: string[] | null, muscle_group?: string | null } | null | undefined} ex
+ * @returns {string | null}
+ */
+export function bigGroupOf(ex) {
+  if (ex && 'big_group' in ex) return isBigGroup(ex.big_group) ? /** @type {string} */ (ex.big_group) : null;
+  if (CARDIO_TYPE.test(String(ex?.description ?? '')) || CARDIO_NAME.test(String(ex?.name ?? '').trim())) return 'cardio';
+  return BIG_OF_MUSCLE.get(groupsOf(ex)[0] ?? '') ?? null;
+}
+
+/** Does the exercise belong to the big-group filter (a big code, NO_GROUP, or '' = any)? @param {any} ex @param {string} value */
+export function inBigGroup(ex, value) {
+  if (!value) return true;
+  const big = bigGroupOf(ex);
+  return value === NO_GROUP ? big === null : big === toBigFilter(value);
+}
+
+/**
+ * How many of the items are in each big group (one group per item), and how many have none.
+ * @param {any[] | null | undefined} items
+ * @returns {{ byCode: Record<string, number>, none: number }}
+ */
+export function bigGroupCounts(items) {
+  /** @type {Record<string, number>} */ const byCode = Object.fromEntries(BIG_GROUPS.map((g) => [g.code, 0]));
+  let none = 0;
+  for (const ex of items || []) {
+    const big = bigGroupOf(ex);
+    if (big) byCode[big] += 1; else none += 1;
+  }
+  return { byCode, none };
+}
+
 /** Filter value for exercises without a muscle group. */
 export const NO_GROUP = '_none';
 

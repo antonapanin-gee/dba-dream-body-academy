@@ -361,28 +361,63 @@ for (const width of [1280, 390]) {
   await page.setViewportSize({ width, height: 900 });
   await page.waitForSelector('[data-fav-picker][data-state="ready"]', { timeout: 10000 });
   const opt = async (v) => (await page.$$eval('#dba-favpick-muscle option', (o, val) => o.find((x) => x.value === val)?.textContent, v));
-  check(`N ${width}px: dropdown counts «Квадрицепс · 4», «Пресс · 0»`, await opt('quads') === 'Квадрицепс · 4' && await opt('abs') === 'Пресс · 0', `${await opt('quads')} / ${await opt('abs')}`);
+  // правка 4: the dropdown offers the 8 big groups only («Ноги · 4», «Кор · 0»).
+  const values = await page.$$eval('#dba-favpick-muscle option', (o) => o.map((x) => x.value));
+  check(`N ${width}px: dropdown — 8 big groups, no detailed muscles`, JSON.stringify(values.slice(1, 9)) === JSON.stringify(['legs', 'glutes', 'chest', 'back', 'arms', 'shoulders', 'core', 'cardio'])
+    && !values.includes('quads') && !values.includes('abs'), values.join(','));
+  check(`N ${width}px: dropdown counts «Ноги · 4», «Кор · 0»`, await opt('legs') === 'Ноги · 4' && await opt('core') === 'Кор · 0', `${await opt('legs')} / ${await opt('core')}`);
   check(`N ${width}px: no group selected — no link yet`, !(await page.locator('[data-fav-find]').count()));
   const below = async (sel) => {
     const link = await page.locator('[data-fav-find]').boundingBox();
     const ref = await page.locator(sel).last().boundingBox();
     return !!link && !!ref && link.y >= ref.y + ref.height - 1;
   };
-  await page.selectOption('#dba-favpick-muscle', 'quads');
+  await page.selectOption('#dba-favpick-muscle', 'legs');
   const link = page.locator('[data-fav-picker] [data-fav-find]');
-  check(`N ${width}px «Квадрицепс · 4»: 4 cards and the link under them`, await page.locator('#dba-favpick-results .dba-favpick-item').count() === 4
-    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Квадрицепс'
-    && await link.getAttribute('href') === '#/catalogue?muscle=quads' && await below('#dba-favpick-results'), await link.textContent());
-  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-quads-${width}.png`), fullPage: true });
-  await page.selectOption('#dba-favpick-muscle', 'abs');
-  check(`N ${width}px «Пресс · 0»: empty state and the link under it, text follows the dropdown`, await page.locator('[data-fav-state="group-empty"]').isVisible()
-    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Пресс'
-    && await link.getAttribute('href') === '#/catalogue?muscle=abs' && await below('[data-fav-state="group-empty"]') && await page.locator('[data-fav-find]').count() === 1);
-  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-abs-${width}.png`), fullPage: true });
+  check(`N ${width}px «Ноги · 4»: 4 cards and the link under them`, await page.locator('#dba-favpick-results .dba-favpick-item').count() === 4
+    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Ноги'
+    && await link.getAttribute('href') === '#/catalogue?muscle=legs' && await below('#dba-favpick-results'), await link.textContent());
+  check(`N ${width}px: cards keep the detailed muscle tag «Квадрицепс»`, (await page.textContent('#dba-favpick-results')).includes('Квадрицепс'));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-legs-${width}.png`), fullPage: true });
+  await page.selectOption('#dba-favpick-muscle', 'core');
+  check(`N ${width}px «Кор · 0»: empty state and the link under it, text follows the dropdown`, await page.locator('[data-fav-state="group-empty"]').isVisible()
+    && await link.isVisible() && (await link.textContent()) === 'Найти в каталоге: Кор'
+    && await link.getAttribute('href') === '#/catalogue?muscle=core' && await below('[data-fav-state="group-empty"]') && await page.locator('[data-fav-find]').count() === 1);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `find-link-core-${width}.png`), fullPage: true });
   check(`N ${width}px: the link opens a new tab (the workout stays)`, await link.getAttribute('target') === '_blank');
   await page.selectOption('#dba-favpick-muscle', '');
   check(`N ${width}px back to «Выберите группу мышц»: the link goes away`, !(await page.locator('[data-fav-find]').count()));
   check(`N ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// Y. DBA-M05 правка 4 (2026-12-19): the catalogue filter offers only the big groups
+// (Ноги, Ягодицы, Грудь, Спина, Руки, Плечи, Кор, Кардио); the cards keep the detailed
+// muscles; an old link #/catalogue?muscle=quads selects «Ноги».
+for (const width of [1280, 390]) {
+  const ex = (id, name, groups, big) => ({ id, name, name_en: '', owner_id: null, muscle_group: groups.join(', '), muscle_groups: [], big_group: big, is_archived: false });
+  const exercises = [ex('y1', 'Бег на дорожке', ['Квадрицепс'], 'cardio'), ex('y2', 'Приседания', ['Квадрицепс', 'Ягодицы'], 'legs'),
+    ex('y3', 'Сгибания ног', ['Задняя поверхность бедра'], 'legs'), ex('y4', 'Жим лёжа', ['Грудь', 'Трицепс'], 'chest')];
+  const user = { id: 'ty1', email: 'ty1@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + '#/catalogue?muscle=quads', { hashValid: true, user, storedSession: true,
+    profile: { id: 'ty1', account_role: 'trainer', full_name: 'Тренер Y' }, tables: { exercises, muscle_groups: [{ code: 'neck' }] } });
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForSelector('#dba-exercise-muscle', { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('dba-exercise-cards')?.dataset.state === 'ready', null, { timeout: 10000 });
+  const values = await page.$$eval('#dba-exercise-muscle option', (o) => o.map((x) => `${x.value}=${x.textContent}`));
+  check(`Y ${width}px: catalogue filter — only the 8 big groups (+ «Без группы»)`, JSON.stringify(values) === JSON.stringify(['=Все группы мышц', 'legs=Ноги', 'glutes=Ягодицы',
+    'chest=Грудь', 'back=Спина', 'arms=Руки', 'shoulders=Плечи', 'core=Кор', 'cardio=Кардио', '_none=Без группы']), values.join(', '));
+  check(`Y ${width}px: an old link ?muscle=quads selects «Ноги» and filters big_group = legs`, await page.inputValue('#dba-exercise-muscle') === 'legs'
+    && (await calls(page)).some(([k, v]) => k === 'exercises.big_group' && v === 'legs')
+    && await page.locator('#dba-exercise-cards > *').count() === 2);
+  const cardsText = await page.textContent('#dba-exercise-cards');
+  check(`Y ${width}px: cards keep the detailed muscles`, ['Квадрицепс', 'Ягодицы', 'Задняя поверхность бедра'].every((t) => cardsText.includes(t)));
+  await page.selectOption('#dba-exercise-muscle', 'cardio');
+  await page.waitForFunction(() => document.getElementById('dba-exercise-cards')?.dataset.state === 'ready'
+    && document.getElementById('dba-exercise-cards').textContent.includes('Бег на дорожке'), null, { timeout: 10000 });
+  check(`Y ${width}px: «Кардио» — by type, not by muscle`, await page.locator('#dba-exercise-cards > *').count() === 1
+    && (await page.textContent('#dba-exercise-shown')).includes('в группе «Кардио»'), await page.textContent('#dba-exercise-shown'));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `catalogue-big-groups-${width}.png`), fullPage: false });
+  check(`Y ${width}px: no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
 // O. DBA-M06 task 3 (owner-approved 2026-12-17): the trainer opens the card -> the

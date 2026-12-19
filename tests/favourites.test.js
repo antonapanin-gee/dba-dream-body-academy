@@ -15,8 +15,8 @@ const FAVS = [
   { id: 'c', name: 'Мой <жим>', owner_id: 'u1', default_sets: 4, default_reps: 12, muscle_group: null, muscle_groups: [], use_count: 0 },
   { id: 'd', name: 'Тяга штанги', name_en: 'Barbell Row', muscle_group: 'Спина', use_count: 1 },
 ];
-const GROUPS = ['Шея', 'Трапеции', 'Плечи', 'Грудь', 'Спина', 'Поясница', 'Бицепс', 'Трицепс', 'Предплечья', 'Пресс',
-  'Ягодицы', 'Квадрицепс', 'Задняя поверхность бедра', 'Приводящие', 'Икры'];
+// правка 4: the filters offer the 8 big groups only.
+const GROUPS = ['Ноги', 'Ягодицы', 'Грудь', 'Спина', 'Руки', 'Плечи', 'Кор', 'Кардио'];
 /** Labels of the options of the first <select> in html. @param {string} html */
 const options = (html) => [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
 
@@ -42,38 +42,42 @@ test('rankFavourites: most used first (server + constructor), ties by name', () 
   assert.deepEqual(rankFavourites(FAVS, local).map((f) => [f.id, f.uses]), [['d', 5], ['b', 4], ['a', 1], ['c', 0]]);
 });
 
-test('filters: quick search by name and muscle group code', () => {
+test('filters: quick search by name and big muscle group (by the main muscle)', () => {
   assert.deepEqual(filterFavourites(FAVS, { query: 'жим леж' }).map((f) => f.id), ['a']);
   assert.deepEqual(filterFavourites(FAVS, { query: 'squat' }).map((f) => f.id), ['b']);
   assert.deepEqual(filterFavourites(FAVS, { query: 'жим' }).map((f) => f.id), ['a', 'c']);
-  assert.deepEqual(filterFavourites(FAVS, { muscle: 'triceps' }).map((f) => f.id), ['a']);
-  assert.deepEqual(filterFavourites(FAVS, { muscle: 'chest' }).map((f) => f.id), ['a'], 'a two-group exercise is in each group');
+  assert.deepEqual(filterFavourites(FAVS, { muscle: 'chest' }).map((f) => f.id), ['a'], 'main muscle «Грудь»');
+  assert.deepEqual(filterFavourites(FAVS, { muscle: 'arms' }), [], 'the second muscle (трицепс) does not count');
+  assert.deepEqual(filterFavourites(FAVS, { muscle: 'legs' }).map((f) => f.id), ['b'], 'квадрицепс → Ноги');
+  assert.deepEqual(filterFavourites(FAVS, { muscle: 'glutes' }), [], 'ягодицы second → not in «Ягодицы»');
   assert.deepEqual(filterFavourites(FAVS, { muscle: 'back' }).map((f) => f.id), ['d'], 'legacy text row mapped on the client');
   assert.deepEqual(filterFavourites(FAVS, { muscle: '_none' }).map((f) => f.id), ['c'], '«Без группы»');
-  assert.deepEqual(filterFavourites(FAVS, { muscle: 'neck' }), []);
+  assert.deepEqual(filterFavourites(FAVS, { muscle: 'quads' }).map((f) => f.id), ['b'], 'an old detailed code means its big group');
   assert.deepEqual(filterFavourites(FAVS, { query: 'жим', muscle: 'back' }), []);
+  assert.deepEqual(filterFavourites([{ id: 'r', name: 'Бег на дорожке', muscle_groups: ['quads'] }], { muscle: 'cardio' }).map((f) => f.id), ['r'], 'cardio by type');
+  assert.deepEqual(filterFavourites([{ id: 's', name: 'X', muscle_groups: ['abs'], big_group: 'cardio' }], { muscle: 'cardio' }).map((f) => f.id), ['s'], 'the server\'s big_group wins');
   assert.equal(filterFavourites(FAVS, {}).length, 4);
 });
 
-test('muscle select: always all 15 groups in body order, with counts; «Без группы» only when needed', () => {
+test('muscle select: only the 8 big groups, with counts; «Без группы» only when needed', () => {
   const opts = options(muscleOptionsHtml({ emptyLabel: 'Выберите группу мышц', items: FAVS }));
   assert.deepEqual(opts[0], ['', 'Выберите группу мышц']);
-  assert.deepEqual(opts.slice(1, 16).map(([, l]) => l.replace(/ · \d+$/, '')), GROUPS);
-  assert.equal(opts.length, 17);
+  assert.deepEqual(opts.slice(1, 9).map(([, l]) => l.replace(/ · \d+$/, '')), GROUPS);
+  assert.equal(opts.length, 10);
   assert.deepEqual(Object.fromEntries(opts.slice(1).map(([v, l]) => [v, l])), {
-    neck: 'Шея · 0', traps: 'Трапеции · 0', shoulders: 'Плечи · 0', chest: 'Грудь · 1', back: 'Спина · 1', lower_back: 'Поясница · 0',
-    biceps: 'Бицепс · 0', triceps: 'Трицепс · 1', forearms: 'Предплечья · 0', abs: 'Пресс · 0', glutes: 'Ягодицы · 1',
-    quads: 'Квадрицепс · 1', hamstrings: 'Задняя поверхность бедра · 0', adductors: 'Приводящие · 0', calves: 'Икры · 0',
-    _none: 'Без группы · 1',
+    legs: 'Ноги · 1', glutes: 'Ягодицы · 0', chest: 'Грудь · 1', back: 'Спина · 1', arms: 'Руки · 0', shoulders: 'Плечи · 0',
+    core: 'Кор · 0', cardio: 'Кардио · 0', _none: 'Без группы · 1',
   });
   const grouped = options(muscleOptionsHtml({ emptyLabel: 'x', items: FAVS.filter((f) => f.id !== 'c') }));
-  assert.equal(grouped.length, 16, 'no «Без группы» when every favourite has a group');
-  assert.equal(options(muscleOptionsHtml({ emptyLabel: 'x', items: [] })).length, 16, '15 groups even with no favourites');
-  const plain = options(muscleOptionsHtml({ emptyLabel: 'Все группы мышц', muscle: 'calves', noGroup: true }));
-  assert.deepEqual(plain.slice(1, 16).map(([, l]) => l), GROUPS, 'no counts without items (catalogue)');
-  assert.deepEqual(plain[16], ['_none', 'Без группы']);
-  assert.match(muscleOptionsHtml({ emptyLabel: 'x', muscle: 'calves' }), /<option value="calves" selected>Икры</);
+  assert.equal(grouped.length, 9, 'no «Без группы» when every favourite has a group');
+  assert.equal(options(muscleOptionsHtml({ emptyLabel: 'x', items: [] })).length, 9, '8 groups even with no favourites');
+  const plain = options(muscleOptionsHtml({ emptyLabel: 'Все группы мышц', muscle: 'legs', noGroup: true }));
+  assert.deepEqual(plain.slice(1, 9).map(([, l]) => l), GROUPS, 'no counts without items (catalogue)');
+  assert.deepEqual(plain[9], ['_none', 'Без группы']);
+  assert.match(muscleOptionsHtml({ emptyLabel: 'x', muscle: 'legs' }), /<option value="legs" selected>Ноги</);
+  assert.match(muscleOptionsHtml({ emptyLabel: 'x', muscle: 'calves' }), /<option value="legs" selected>Ноги</, 'an old link ?muscle=calves selects «Ноги»');
   assert.match(muscleOptionsHtml({ emptyLabel: 'x', muscle: '_none' }), /<option value="_none" selected>Без группы</);
+  assert.doesNotMatch(muscleOptionsHtml({ emptyLabel: 'x' }), /Квадрицепс|Трицепс|Поясница/, 'no detailed muscles in the filter');
 });
 
 test('hint about own favourites without a muscle group', () => {
@@ -89,7 +93,7 @@ test('panel: title, count, filters, sorted rows with use counts, ticks and build
   assert.match(html, /Избранные упражнения <span class="tag" id="dba-fav-count">4</);
   assert.doesNotMatch(html, /Черновик|черновик/);
   assert.match(html, /id="dba-fav-search"[^>]*placeholder="Быстрый поиск по названию"/);
-  assert.match(html, /<option value="">Все группы мышц<\/option><option value="neck">Шея · 0<\/option>/);
+  assert.match(html, /<option value="">Все группы мышц<\/option><option value="legs">Ноги · 1<\/option>/);
   assert.match(html, /<option value="_none">Без группы · 1<\/option>/);
   assert.match(html, /data-fav-nogroup="1"/);
   assert.match(html, /<span>Грудь, Трицепс<\/span>/, 'row shows the group names');
@@ -123,7 +127,7 @@ test('constructor picker: states, sorted buttons, already-added mark', () => {
   assert.match(defaultHtml, /<option value="">Выберите группу мышц<\/option>/);
   assert.match(defaultHtml, /Выберите группу мышц, чтобы увидеть избранные упражнения/);
   assert.doesNotMatch(defaultHtml, /data-favpick=/);
-  assert.equal(options(defaultHtml).length, 17, 'picker select: all 15 groups + «Без группы»');
+  assert.equal(options(defaultHtml).length, 10, 'picker select: 8 big groups + «Без группы»');
   const html = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'chest',
     inWorkout: (f) => (f.id === 'a' ? 2 : 0) });
   assert.match(html, /Избранные упражнения <span class="tag">4</);
@@ -135,19 +139,19 @@ test('constructor picker: states, sorted buttons, already-added mark', () => {
   const searched = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), query: 'жим' });
   assert.deepEqual([...searched.matchAll(/data-favpick="(\w)"/g)].map((m) => m[1]), ['a', 'c']);
   assert.match(searched, /Грудь, Трицепс/);
-  const empty = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'neck' });
+  const empty = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'shoulders' });
   assert.match(empty, /data-fav-state="group-empty">В этой группе пока нет избранных упражнений\./);
-  assert.match(empty, /<a href="#\/catalogue\?muscle=neck" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Шея<\/a>/);
+  assert.match(empty, /<a href="#\/catalogue\?muscle=shoulders" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Плечи<\/a>/);
   // Owner decision 2026-12-17: the link is under the rows for EVERY selected group, favourites or not.
-  const withFavs = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'quads' });
+  const withFavs = favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: 'legs' });
   assert.match(withFavs, /data-favpick="b"/, 'the group has favourites');
-  assert.match(withFavs, /<div id="dba-favpick-find"><p class="dba-favpick-find"><a href="#\/catalogue\?muscle=quads" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Квадрицепс<\/a>/);
+  assert.match(withFavs, /<div id="dba-favpick-find"><p class="dba-favpick-find"><a href="#\/catalogue\?muscle=legs" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: Ноги<\/a>/);
   assert.ok(withFavs.indexOf('data-favpick="b"') < withFavs.indexOf('data-fav-find'), 'the link is under the cards');
   assert.ok(empty.indexOf('group-empty') < empty.indexOf('data-fav-find'), 'the link is under the empty state');
   assert.equal((empty.match(/data-fav-find/g) || []).length, 1, 'one link, not two');
   assert.doesNotMatch(defaultHtml, /data-fav-find/, 'no group selected: no link');
   assert.doesNotMatch(favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: '_none' }), /data-fav-find/, '«Без группы»: no catalogue group');
-  assert.match(favPickerHtml({ state: 'ready', items: [], muscle: 'abs' }), /Найти в каталоге: Пресс/, 'no favourites at all: still offered');
+  assert.match(favPickerHtml({ state: 'ready', items: [], muscle: 'core' }), /Найти в каталоге: Кор/, 'no favourites at all: still offered');
   assert.match(favPickerHtml({ state: 'ready', items: rankFavourites(FAVS), muscle: '_none' }), /data-favpick="c"/);
   assert.match(favPickerResultsHtml({ items: FAVS, shown: [], inWorkout: () => 0, muscle: '_none' }), /Все избранные упражнения разнесены по группам/);
   assert.match(favPickerHtml({ state: 'ready', items: [] }), /data-fav-state="empty"/);
@@ -170,8 +174,8 @@ test('favourites API calls the RPCs', async () => {
 });
 
 test('favFindLinkHtml: «Найти в каталоге: <группа>» for every catalogue group, nothing otherwise', () => {
-  for (const [code, name] of [['abs', 'Пресс'], ['quads', 'Квадрицепс'], ['hamstrings', 'Задняя поверхность бедра']]) {
-    assert.match(favFindLinkHtml(code), new RegExp(`href="#/catalogue\\?muscle=${code}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${name}</a>`));
+  for (const [code, big, name] of [['core', 'core', 'Кор'], ['cardio', 'cardio', 'Кардио'], ['legs', 'legs', 'Ноги'], ['hamstrings', 'legs', 'Ноги']]) {
+    assert.match(favFindLinkHtml(code), new RegExp(`href="#/catalogue\\?muscle=${big}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${name}</a>`));
   }
   for (const none of ['', '_none', 'bogus', '"><x>']) assert.equal(favFindLinkHtml(none), '', JSON.stringify(none));
 });

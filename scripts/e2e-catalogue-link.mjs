@@ -1,8 +1,8 @@
 // DBA-M05 (owner decision 2026-12-17): «Найти в каталоге: <группа>» is ALWAYS shown
 // under the favourites of the selected group in «Создать тренировку» — in a group
-// with favourites («Квадрицепс · 4», cards shown) and in an empty one («Пресс · 0») —
-// and its text follows the dropdown. Real browser against the DEPLOYED site with a
-// temporary, pre-confirmed trainer (4 catalogue «Квадрицепс» exercises in favourites),
+// with favourites («Ноги · 4», cards shown) and in an empty one («Кор · 0») —
+// and its text follows the dropdown. Since правка 4 (2026-12-19) the groups are the 8 big ones. Real browser against the DEPLOYED site with a
+// temporary, pre-confirmed trainer (4 catalogue «Ноги» exercises in favourites),
 // desktop 1280 px and phone 390 px; the trainer is deleted at the end.
 //
 // Env: DEPLOYED_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_ADMIN_KEY (masked, CI only);
@@ -46,9 +46,9 @@ try {
     config: { url, anonKey },
   });
   await signIn(sb, { email, password });
-  const quads = await listExercises(sb, '', { muscle: 'quads', limit: 4 });
+  const quads = await listExercises(sb, '', { muscle: 'legs', limit: 4 });
   for (const ex of quads) await setFavoriteExercise(sb, ex.id, true);
-  check('4 «Квадрицепс» exercises in favourites, «Пресс» has none', quads.length === 4, quads.map((e) => e.name).join('; '));
+  check('4 «Ноги» exercises in favourites, «Кор» has none', quads.length === 4, quads.map((e) => e.name).join('; '));
 
   for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const ctx = await browser.newContext({ viewport, ...(label === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
@@ -66,32 +66,32 @@ try {
     await page.reload();
     await page.waitForSelector('[data-fav-picker][data-state="ready"]', { timeout: 30000 });
     const opt = async (v) => page.$$eval('#dba-favpick-muscle option', (o, val) => o.find((x) => x.value === val)?.textContent, v);
-    check(`${label}: dropdown «Квадрицепс · 4» and «Пресс · 0»`, await opt('quads') === 'Квадрицепс · 4' && await opt('abs') === 'Пресс · 0', `${await opt('quads')} / ${await opt('abs')}`);
+    check(`${label}: dropdown «Ноги · 4» and «Кор · 0»`, await opt('legs') === 'Ноги · 4' && await opt('core') === 'Кор · 0', `${await opt('legs')} / ${await opt('core')}`);
     const link = page.locator('[data-fav-picker] [data-fav-find]');
     const below = async (sel) => {
       const l = await link.boundingBox();
       const r = await page.locator(sel).last().boundingBox();
       return !!l && !!r && l.y >= r.y + r.height - 1;
     };
-    await page.selectOption('#dba-favpick-muscle', 'quads');
+    await page.selectOption('#dba-favpick-muscle', 'legs');
     await page.waitForSelector('#dba-favpick-results .dba-favpick-item', { timeout: 15000 });
-    check(`${label} «Квадрицепс · 4» (with favourites): cards and «Найти в каталоге: Квадрицепс» under them`,
+    check(`${label} «Ноги · 4» (with favourites): cards and «Найти в каталоге: Ноги» under them`,
       await page.locator('#dba-favpick-results .dba-favpick-item').count() === 4 && await link.isVisible()
-      && (await link.textContent()) === 'Найти в каталоге: Квадрицепс' && await link.getAttribute('href') === '#/catalogue?muscle=quads'
+      && (await link.textContent()) === 'Найти в каталоге: Ноги' && await link.getAttribute('href') === '#/catalogue?muscle=legs'
       && await below('#dba-favpick-results'), await link.textContent().catch(() => 'no link'));
-    if (shotDir) await page.locator('[data-fav-picker]').screenshot({ path: path.join(shotDir, `live-find-link-quads-${viewport.width}.png`) });
-    await page.selectOption('#dba-favpick-muscle', 'abs');
-    check(`${label} «Пресс · 0» (no favourites): empty state and «Найти в каталоге: Пресс» under it`,
+    if (shotDir) await page.locator('[data-fav-picker]').screenshot({ path: path.join(shotDir, `live-find-link-legs-${viewport.width}.png`) });
+    await page.selectOption('#dba-favpick-muscle', 'core');
+    check(`${label} «Кор · 0» (no favourites): empty state and «Найти в каталоге: Кор» under it`,
       await page.locator('[data-fav-state="group-empty"]').isVisible() && await link.isVisible()
-      && (await link.textContent()) === 'Найти в каталоге: Пресс' && await link.getAttribute('href') === '#/catalogue?muscle=abs'
+      && (await link.textContent()) === 'Найти в каталоге: Кор' && await link.getAttribute('href') === '#/catalogue?muscle=core'
       && await below('[data-fav-state="group-empty"]'), await link.textContent().catch(() => 'no link'));
-    if (shotDir) await page.locator('[data-fav-picker]').screenshot({ path: path.join(shotDir, `live-find-link-abs-${viewport.width}.png`) });
+    if (shotDir) await page.locator('[data-fav-picker]').screenshot({ path: path.join(shotDir, `live-find-link-core-${viewport.width}.png`) });
     // One click to the full catalogue of the group (new tab; the workout here stays).
     const [tab] = await Promise.all([ctx.waitForEvent('page'), link.click()]);
     await tab.waitForLoadState('domcontentloaded');
     await tab.waitForSelector('#dba-catalogue[data-state="ready"]', { timeout: 30000 });
-    check(`${label}: the link opens the catalogue of «Пресс» in a new tab`, tab.url().endsWith('#/catalogue?muscle=abs')
-      && await tab.$eval('#dba-exercise-muscle', (s) => /** @type {HTMLSelectElement} */ (s).value) === 'abs', tab.url());
+    check(`${label}: the link opens the catalogue of «Кор» in a new tab`, tab.url().endsWith('#/catalogue?muscle=core')
+      && await tab.$eval('#dba-exercise-muscle', (s) => /** @type {HTMLSelectElement} */ (s).value) === 'core', tab.url());
     await tab.close();
     check(`${label}: the constructor is still open`, page.url().endsWith('#/workouts/new'));
     check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));

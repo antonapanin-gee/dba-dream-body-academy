@@ -5,9 +5,9 @@
 // top of the workout constructor (js/favourites-picker.js).
 import { esc, targetText, favStarButton } from './catalogue-cards.js';
 import { exercisesWord } from './draft-view.js';
-import { MUSCLE_GROUPS, NO_GROUP, groupCounts, groupLabels, groupsOf, inGroup, isMuscleCode, muscleLabel } from './muscle-groups.js';
+import { BIG_GROUPS, NO_GROUP, bigGroupCounts, bigGroupLabel, groupLabels, groupsOf, inBigGroup, toBigFilter } from './muscle-groups.js';
 
-/** @typedef {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, muscle_groups?: string[] | null, equipment?: string | null,
+/** @typedef {{ id: string, name: string, name_en?: string | null, muscle_group?: string | null, muscle_groups?: string[] | null, big_group?: string | null, equipment?: string | null,
  *   owner_id?: string | null, default_sets?: number | null, default_reps?: number | null, default_notes?: string | null,
  *   use_count?: number | null, uses?: number }} Favourite */
 
@@ -68,22 +68,24 @@ export function rankFavourites(items, local = { byId: {}, byName: {} }) {
 export function filterFavourites(items, { query = '', muscle = '' } = {}) {
   const q = normName(query);
   return (items || []).filter((f) => (!q || normName(f.name).includes(q) || normName(f.name_en).includes(q))
-    && inGroup(f, muscle));
+    && inBigGroup(f, muscle));
 }
 
 /**
- * Options of a muscle-group select: always all 15 groups in body order, each
- * with how many of `items` it holds when `items` is given («Грудь · 3»), and
- * «Без группы» when some items have no group (or it is the current choice).
+ * Options of a muscle-group select (правка 4): the 8 BIG groups (Ноги,
+ * Ягодицы, Грудь, Спина, Руки, Плечи, Кор, Кардио), each with how many of
+ * `items` it holds when `items` is given («Грудь · 3»), and «Без группы» when
+ * some items have no group (or it is the current choice).
  * @param {{ muscle?: string, emptyLabel: string, items?: Favourite[] | null, noGroup?: boolean }} p
  */
-export function muscleOptionsHtml({ muscle = '', emptyLabel, items = null, noGroup = false }) {
-  const counts = items ? groupCounts(items) : null;
+export function muscleOptionsHtml({ muscle: raw = '', emptyLabel, items = null, noGroup = false }) {
+  const muscle = toBigFilter(raw);
+  const counts = items ? bigGroupCounts(items) : null;
   const opt = (/** @type {string} */ value, /** @type {string} */ label) =>
     `<option value="${esc(value)}"${value && value === muscle ? ' selected' : ''}>${esc(label)}</option>`;
   const none = counts ? counts.none : 0;
   return opt('', emptyLabel)
-    + MUSCLE_GROUPS.map((g) => opt(g.code, counts ? `${g.name} · ${counts.byCode[g.code]}` : g.name)).join('')
+    + BIG_GROUPS.map((g) => opt(g.code, counts ? `${g.name} · ${counts.byCode[g.code]}` : g.name)).join('')
     + (none || noGroup || muscle === NO_GROUP ? opt(NO_GROUP, counts ? `Без группы · ${none}` : 'Без группы') : '');
 }
 
@@ -207,8 +209,9 @@ export function favPickerResultsHtml({ items, shown, inWorkout, query = '', musc
  * @param {string} [muscle]
  */
 export function favFindLinkHtml(muscle = '') {
-  if (!isMuscleCode(muscle)) return '';
-  return `<p class="dba-favpick-find"><a href="#/catalogue?muscle=${esc(muscle)}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${esc(muscleLabel(muscle))}</a>`
+  const big = toBigFilter(muscle);
+  if (!big || big === NO_GROUP) return '';
+  return `<p class="dba-favpick-find"><a href="#/catalogue?muscle=${esc(big)}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${esc(bigGroupLabel(big))}</a>`
     + ' <span class="dba-ac-sr">(откроется в новой вкладке; тренировка здесь не потеряется)</span></p>';
 }
 
