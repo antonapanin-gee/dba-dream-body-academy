@@ -34,7 +34,8 @@
 #                    password-reset letter
 #   email-auth-e2e   the quick variant of email-e2e: registration + password reset only
 #   progress-e2e     раунд 2, DBA-M08: client card «Прогресс» on deployed_url (scripts/e2e-progress.mjs):
-#                    «Рабочие веса» as a list (plan→fact, last 3, chart on tap); 1280/390 px; users deleted
+#                    «Рабочие веса» as a list (plan→fact, last 3, chart on tap); weeks/tonnage centred on
+#                    the current week (5 back, 5 ahead); 1280/390 px; users deleted
 #   db-snapshot      full logical backup of the live database (app schemas + auth/storage data),
 #                    encrypted with SUPABASE_DB_PASSWORD, kept 90 days as an artifact (RELEASES.md)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
@@ -581,7 +582,7 @@ jobs:
           echo "::add-mask::$admin"
           jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
-      - name: Client card «Прогресс» on the deployed site (раунд 2 — working weights list)
+      - name: Client card «Прогресс» on the deployed site (раунд 2 — working weights list, centred weeks)
         env:
           DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
           SHOT_DIR: ${{ runner.temp }}/shots

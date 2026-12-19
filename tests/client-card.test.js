@@ -139,7 +139,7 @@ test('regression: client() no longer renders the prototype seed client', () => {
 
 /** Run client() from index.html with stubbed browser state. S is NOT defined: any seed access throws. */
 function runClientCard({ trainer, progress }) {
-  const names = ['ensureMyCard', 'client', 'clientSessionsCardHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars'];
+  const names = ['ensureMyCard', 'client', 'clientSessionsCardHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart'];
   const source = names.map(extract).join('\n');
   const window = {
     dbaClientCardView: { clientHeaderHtml, clientEmptyHtml },
@@ -202,7 +202,7 @@ test('once the trainer assigns a workout, the client card lists it', async () =>
  * @param {{ intake?: any, intakeStatus?: string }} [opts]
  */
 function runTraineeCard({ intake = null, intakeStatus = 'ready' } = {}) {
-  const names = ['sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart', 'svgBars',
+  const names = ['sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart',
     'traineeIntakeStatus', 'toggleTraineeIntake', 'traineeIntakeBlock'];
   const source = names.map(extract).join('\n');
   const window = { dbaIntakeView: { intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };

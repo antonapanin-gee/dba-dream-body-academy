@@ -911,6 +911,44 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// X. DBA-M08 раунд 2, правка 2: текущая неделя в центре полосы недель и графика тоннажа
+// (5 назад + текущая + 5 вперёд, в будущих — план); на 390 px полоса сама доскролливается к ней.
+{
+  const monday = (offset) => { const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + offset * 7); return d.toISOString().slice(0, 10); };
+  const weeks = Array.from({ length: 11 }, (_, i) => ({ week_start: monday(i - 5), is_current: i === 5, is_future: i > 5,
+    scheduled: i === 5 ? 2 : i === 7 ? 3 : i < 5 ? 1 : 0, completed: i === 5 ? 1 : i < 5 ? 1 : 0, completed_self: 0, tonnage_kg: i <= 5 ? 400 + i * 100 : 0 }));
+  const progress = { data: { client_id: 'cx1', upcoming: [], weight: [], streak_weeks: 3,
+    recent: [{ id: 'sx1', title: 'Спина', scheduled_on: monday(0), status: 'completed', source: 'trainer' }],
+    weeks, working_weights: { default_exercise_id: null, exercises: [] } }, error: null };
+  const tables = { trainer_clients: [{ id: 'lx1', started_at: '2026-11-01T10:00:00Z', trainer: { id: 'tx1', full_name: 'Тренер X', avatar_url: null } }] };
+  for (const width of [1280, 390]) {
+    const client = { id: 'cx1', email: 'cx1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cx1', account_role: 'client', full_name: 'Ира' }, tables, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    const X = `X ${width}px:`;
+    await page.waitForSelector('[data-wk-scroll]', { timeout: 8000 });
+    const kinds = await page.locator('.wk-cell').evaluateAll((els) => els.map((e) => e.className.replace('wk-cell wk-', '')));
+    check(`${X} 11 weeks, the current one in the middle, 5 future`, kinds.length === 11 && kinds.indexOf('current') === 5 && kinds.filter((k) => k === 'future').length === 5, kinds.join(','));
+    const strip = await page.textContent('.wk-grid');
+    check(`${X} current «эта неделя 1/2», future weeks show the plan`, strip.includes('эта неделя1/2') && strip.includes('план 3'), strip.replace(/\s+/g, ' ').slice(0, 160));
+    const aligned = await page.evaluate(() => {
+      const [cells, bars] = [...document.querySelectorAll('.wk-grid')].map((g) => [...g.children].map((c) => Math.round(c.getBoundingClientRect().left)));
+      return cells.length === 11 && bars.length === 11 && cells.every((x, i) => Math.abs(x - bars[i]) <= 1);
+    });
+    check(`${X} every tonnage bar sits under its week`, aligned);
+    const centred = await page.evaluate(() => [...document.querySelectorAll('[data-wk-scroll]')].map((el) => {
+      const cur = el.querySelector('[data-wk-current]').getBoundingClientRect(); const box = el.getBoundingClientRect();
+      return Math.abs((cur.left + cur.width / 2) - (box.left + box.width / 2));
+    }));
+    check(`${X} the current week is centred in both rows (scrolled on a phone)`, centred.every((d) => d <= 40), centred.map(Math.round).join(','));
+    check(`${X} the current week is highlighted`, await page.locator('.wk-cell.wk-current[aria-current="date"]').count() === 1 && await page.locator('.wk-bar.wk-current').count() === 1);
+    check(`${X} no horizontal scroll of the page`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `weeks-centred-${width}.png`), fullPage: true });
+    check(`${X} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

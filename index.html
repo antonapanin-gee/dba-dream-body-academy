@@ -201,6 +201,19 @@ body.menu-open{overflow:hidden}
 .session-row{display:flex;align-items:center;gap:var(--space-3);min-height:48px;padding:var(--space-2) var(--space-3);margin:var(--space-1) 0;border:1px solid #e2e6dc;border-radius:10px;color:inherit;text-decoration:none;transition:background-color .15s,border-color .15s}
 .session-row:hover{background:#f7faef;border-color:#cfdab6}
 .session-row-title{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.wk-scroll{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:2px}
+.wk-grid{display:grid;gap:4px;min-width:min-content}
+.wk-cell{border:1px solid #e2e6dc;border-radius:8px;padding:6px 2px;text-align:center}
+.wk-cell.wk-current{border-color:#9fc92e;background:#f4fae4;box-shadow:0 0 0 1px #9fc92e inset}
+.wk-cell.wk-future{border-style:dashed;color:#59614f}
+.wk-date{font-size:11px;color:#6b7262}
+.wk-current .wk-date{color:#3d7a12;font-weight:700}
+.wk-bars{height:110px;align-items:end}
+.wk-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-radius:6px}
+.wk-bar.wk-current{background:#f4fae4}
+.wk-bar-fill{width:70%;background:#9fc92e;border-radius:3px 3px 0 0}
+.wk-bar.wk-future .wk-bar-fill{background:#d7e6b0}
+.wk-bar-val{font-size:10px;color:#6b7262;min-height:13px}
 .ww-list{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-2)}
 .ww-item{border:1px solid #e2e6dc;border-radius:10px;overflow:hidden}
 .ww-item.is-open{border-color:#9fc92e}
@@ -1437,10 +1450,6 @@ function svgLineChart(values){
  const coords=values.map((v,i)=>`${(i*stepX).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
  const dots=values.map((v,i)=>`<circle cx="${(i*stepX).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="#5b7d0e"/>`).join('');
  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block" role="img" aria-label="График"><polyline points="${coords}" fill="none" stroke="#9fc92e" stroke-width="2.5"/>${dots}</svg>`}
-function svgBars(values){
- const w=320,h=90,max=Math.max(...values,1),bw=w/Math.max(values.length,1);
- const bars=values.map((v,i)=>`<rect x="${(i*bw+2).toFixed(1)}" y="${(h-4-(v/max)*(h-10)).toFixed(1)}" width="${Math.max(1,bw-4).toFixed(1)}" height="${Math.max(1,(v/max)*(h-10)).toFixed(1)}" rx="2" fill="#9fc92e"/>`).join('');
- return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block" role="img" aria-label="График по неделям">${bars}</svg>`}
 function traineeProgressBlock(id){
  ensureTraineeProgress(id);
  if(traineeProgress.id!==id||['idle','loading'].includes(traineeProgress.status))
@@ -1477,8 +1486,8 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
  }else{
   if(window.dbaOwnWorkoutsView)html+=`<p data-week-source>${esc(window.dbaOwnWorkoutsView.weekSourceText(p.weeks))}</p>`;
   html+=`<p>Серия недель с тренировками: <b>${p.streak_weeks}</b>${p.last_activity_at?` · Последняя активность: ${esc(inviteDate(p.last_activity_at))}`:''}</p>`;
-  html+=`<h3>Недели: выполнено / запланировано</h3><div style="display:flex;gap:4px;flex-wrap:wrap">${p.weeks.map(w=>`<div title="Неделя с ${esc(dayLabel(w.week_start))}" style="flex:1 1 58px;border:1px solid ${w.is_current?'#9fc92e':'#e2e6dc'};${w.is_current?'background:#f4fae4;':''}border-radius:8px;padding:6px 2px;text-align:center"><div class="mut" style="font-size:11px">${esc(dayLabel(w.week_start))}</div><b>${esc(w.completed)}/${esc(w.scheduled)}</b></div>`).join('')}</div>`;
-  html+=`<h3>Тоннаж по неделям, кг</h3>${svgBars(p.weeks.map(w=>Number(w.tonnage_kg)||0))}`;
+  // раунд 2, правка 2: текущая неделя в центре (5 назад + текущая + 5 вперёд), тоннаж под своими неделями.
+  if(window.dbaProgressWeeksView)html+=window.dbaProgressWeeksView.weeksStripHtml(p.weeks,{dayLabel});
  }
  if(p.weight.length>=2){
   html+=`<h3>Вес тела, кг</h3>${svgLineChart(p.weight.map(pt=>Number(pt.weight_kg)))}<p class="mut">${esc(p.weight[0].weight_kg)} кг → ${esc(p.weight[p.weight.length-1].weight_kg)} кг · ${p.weight.length} замеров</p>`;
@@ -2047,6 +2056,10 @@ function routeContent(route){
   default:return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="#/home">Вернуться на главную</a></div>`;
  }
 }
+// раунд 2, правка 2: на узком экране полосы недель прокручиваются — при открытии текущая неделя по центру.
+function centerWeekStrips(){
+ document.querySelectorAll('#app [data-wk-scroll]').forEach(el=>{const cur=el.querySelector('[data-wk-current]');
+  if(cur&&el.scrollWidth>el.clientWidth)el.scrollLeft=Math.max(0,cur.offsetLeft-(el.clientWidth-cur.offsetWidth)/2)})}
 function render(){
  const route=routeFromHash();
  prepareRoute(route);
@@ -2054,6 +2067,7 @@ function render(){
  const catalogVisible=route.type==='catalogue'||route.type==='favorites';
  $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
  $('app').innerHTML=routeContent(route);
+ centerWeekStrips();
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
 }
 window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribute('aria-expanded')==='true');

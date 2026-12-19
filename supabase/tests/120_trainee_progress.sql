@@ -101,7 +101,17 @@ select tests.ok((:'prog'::jsonb -> 'recent' -> 0 ->> 'perceived_effort')::int = 
 select tests.ok(exists (select 1 from jsonb_array_elements(:'prog'::jsonb -> 'recent') r
                          where r ->> 'status' = 'skipped'), 'the skipped session is marked in recent');
 
-select tests.ok(jsonb_array_length(:'prog'::jsonb -> 'weeks') = 12, 'the strip has 12 weeks');
+select tests.ok(jsonb_array_length(:'prog'::jsonb -> 'weeks') = 11, 'the strip has 11 weeks (раунд 2, правка 2)');
+select tests.ok((:'prog'::jsonb -> 'weeks' -> 5 ->> 'is_current')::boolean
+  and (:'prog'::jsonb -> 'weeks' -> 5 ->> 'week_start')::date = date_trunc('week', current_date)::date,
+  'the current week is in the middle (index 5 of 11)');
+select tests.ok((select count(*) from jsonb_array_elements(:'prog'::jsonb -> 'weeks') w where (w ->> 'is_future')::boolean) = 5
+  and (:'prog'::jsonb -> 'weeks' -> 0 ->> 'week_start')::date = date_trunc('week', current_date)::date - 35,
+  '5 weeks back, 5 weeks ahead');
+select tests.ok((select sum((w ->> 'scheduled')::int) from jsonb_array_elements(:'prog'::jsonb -> 'weeks') w) = 5
+  and (select sum((w ->> 'scheduled')::int) from jsonb_array_elements(:'prog'::jsonb -> 'weeks') w
+        where (w ->> 'week_start')::date >= date_trunc('week', current_date)::date) >= 1,
+  'the planned workout (+2 days) is counted in its week, past ones in theirs');
 select tests.ok((select sum((w ->> 'tonnage_kg')::numeric) from jsonb_array_elements(:'prog'::jsonb -> 'weeks') w) = 2590,
   'weekly tonnage sums to 480 + 1160 + 950 (the unfinished set is excluded)');
 select tests.ok((select sum((w ->> 'completed')::int) from jsonb_array_elements(:'prog'::jsonb -> 'weeks') w) = 3,
@@ -158,7 +168,7 @@ select public.get_trainee_progress('00000000-0000-0000-0000-000000001724') as em
 select tests.ok(jsonb_array_length(:'empty_prog'::jsonb -> 'weight') = 0, 'empty client: no weight points');
 select tests.ok(jsonb_array_length(:'empty_prog'::jsonb -> 'upcoming') = 0, 'empty client: nothing upcoming');
 select tests.ok(jsonb_array_length(:'empty_prog'::jsonb -> 'recent') = 0, 'empty client: nothing recent');
-select tests.ok(jsonb_array_length(:'empty_prog'::jsonb -> 'weeks') = 12, 'empty client: the strip still has 12 weeks');
+select tests.ok(jsonb_array_length(:'empty_prog'::jsonb -> 'weeks') = 11, 'empty client: the strip still has 11 weeks');
 select tests.ok((select sum((w ->> 'tonnage_kg')::numeric) from jsonb_array_elements(:'empty_prog'::jsonb -> 'weeks') w) = 0,
   'empty client: zero tonnage');
 select tests.ok((:'empty_prog'::jsonb ->> 'streak_weeks')::int = 0, 'empty client: streak 0');
