@@ -1,4 +1,7 @@
 // DBA-M08 раунд 2 on the DEPLOYED site — the client card «Прогресс»:
+//   правка 2: the week strip and the tonnage chart have the CURRENT week in the middle (5 back,
+//   5 ahead; future weeks show the plan), bars under their weeks; on a phone the strip opens
+//   scrolled to the current week.
 //   правка 1: «Рабочие веса» is a list of the exercises the client actually performed (no
 //   dropdown), freshest first, with the last execution (sets × weight), the trainer's plan and
 //   the plan→fact delta, the last 3 executions; a tap opens the weight chart.
@@ -74,6 +77,26 @@ async function completeWith(api, clientId, sessionId, weightByExercise) {
   await completeSession(api, sessionId, { perceivedEffort: 7 });
 }
 
+
+/** Week strip + tonnage in the page: 11 columns, current in the middle, bars aligned, centred. */
+async function checkWeeks(page, who) {
+  await page.waitForSelector('[data-wk-scroll]', { timeout: 30000 });
+  const kinds = await page.locator('.wk-cell').evaluateAll((els) => els.map((e) => e.className.replace('wk-cell wk-', '')));
+  check(`${who}: weeks — 11, the current one in the middle`, kinds.length === 11 && kinds.indexOf('current') === 5, kinds.join(','));
+  check(`${who}: a future week shows «план»`, (await page.locator('.wk-cell.wk-future').allTextContents()).some((t) => t.includes('план')));
+  const geo = await page.evaluate(() => {
+    const grids = [...document.querySelectorAll('.wk-grid')];
+    const lefts = grids.map((g) => [...g.children].map((c) => Math.round(c.getBoundingClientRect().left)));
+    const centred = [...document.querySelectorAll('[data-wk-scroll]')].map((el) => {
+      const cur = el.querySelector('[data-wk-current]').getBoundingClientRect(); const box = el.getBoundingClientRect();
+      return Math.round(Math.abs((cur.left + cur.width / 2) - (box.left + box.width / 2)));
+    });
+    return { aligned: lefts.length === 2 && lefts[0].every((x, i) => Math.abs(x - lefts[1][i]) <= 1), centred };
+  });
+  check(`${who}: tonnage bars under their weeks`, geo.aligned);
+  check(`${who}: the current week centred in both rows`, geo.centred.every((d) => d <= 40), geo.centred.join(','));
+}
+
 const browser = await chromium.launch();
 const diag = [];
 const watch = (p, errors) => {
@@ -107,6 +130,8 @@ try {
   await completeWith(clientApi, clientId, s1, { [exA.id]: 50, [exB.id]: 20 });
   await completeWith(clientApi, clientId, s2, { [exA.id]: 55 });
   check('two workouts completed by the client', true);
+  const s3 = await assignTemplate(trainerApi, { templateId: template.id, clientId, scheduledOn: day(15) });
+  check('a future workout assigned (+15 days)', !!s3);
 
   const progress = await getTraineeProgress(trainerApi, clientId);
   const ww = progress.working_weights.exercises;
@@ -116,6 +141,9 @@ try {
   check('RPC: A last = 3 × 55 kg on day −1, plan 3 × 50', a.last?.sets === 3 && Number(a.last?.weight_kg) === 55 && a.last_on === day(-1)
     && a.plan?.sets === 3 && Number(a.plan?.weight_kg) === 50, JSON.stringify({ last: a.last, plan: a.plan }));
   check('RPC: A history 55, 50 and 2 chart points', (a.history || []).map((h) => Number(h.weight_kg)).join(',') === '55,50' && (a.points || []).length === 2);
+  const wk = progress.weeks;
+  check('RPC: 11 weeks, the current one at index 5, 5 future', wk.length === 11 && wk[5]?.is_current === true && wk.filter((w) => w.is_future).length === 5);
+  check('RPC: the future workout is planned in a future week', wk.some((w) => w.is_future && Number(w.scheduled) >= 1));
   await signOut(clientApi);
   await signOut(trainerApi);
 
@@ -127,6 +155,7 @@ try {
   await browserSignIn(page, trainerEmail);
   await page.goto(`${base}#/trainees/${clientId}`);
   await page.waitForSelector('.ww-list', { timeout: 30000 });
+  await checkWeeks(page, 'trainer 1280');
   const order = await page.locator('.ww-item').evaluateAll((els) => els.map((e) => e.getAttribute('data-ww')));
   check('trainer 1280: «Рабочие веса» is a list, freshest first, no dropdown', order.join(',') === `${exA.id},${exB.id}`
     && await page.locator('.card:has(.ww-list) select').count() === 0, order.join(','));
@@ -149,6 +178,7 @@ try {
   await browserSignIn(page, clientEmail);
   await page.goto(`${base}#/client`);
   await page.waitForSelector('.ww-list', { timeout: 30000 });
+  await checkWeeks(page, 'client 390');
   check('client 390: the same list on the own card', await page.locator('.ww-item').count() === 2);
   await page.tap(`[data-ww="${exB.id}"] .ww-head`);
   await page.waitForSelector(`[data-ww-chart="${exB.id}"]`, { timeout: 15000 });
