@@ -21,6 +21,7 @@ supabase/
     20261219110000_intake_seven_blocks.sql              M02 правка 3: client_intakes.answers (7 blocks, jsonb) + goal «health»; legacy free text → answers.legacy
     20261219120000_big_muscle_groups.sql                M05 правка 4: exercises.big_group (8 big filter groups, cardio by type) + list_favorite_exercises.big_group
     20261219130000_overdue_sessions.sql                 M06 правка 5: get_trainee_progress.upcoming keeps overdue planned workouts (30 days) for «просрочена»
+    20261219140000_avatars.sql                          M01/M02 правка 6: Storage bucket «avatars» (public, 1 MB, jpeg/png/webp; own folder only), avatar_url check, get_chat_inbox.other_avatar_url
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link

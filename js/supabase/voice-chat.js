@@ -147,6 +147,7 @@ export async function getChatInbox(sb) {
     clubId: r.club_id,
     otherUserId: r.other_user_id,
     otherName: r.other_name,
+    otherAvatarUrl: r.other_avatar_url || '',
     lastMessageAt: r.last_message_at,
     lastMessageKind: r.last_message_kind,
     lastMessagePreview: r.last_message_preview,

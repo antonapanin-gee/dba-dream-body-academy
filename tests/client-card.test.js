@@ -35,9 +35,15 @@ const TRAINER = { id: '22222222-2222-2222-2222-222222222222', name: 'Мария 
 // ------------------------------------------------------------------ views
 test('header: just the client name (no «Клиент ·»), trainer link and «Написать тренеру»', () => {
   const h = clientHeaderHtml({ name: 'Ольга Новикова', trainer: TRAINER });
-  assert.match(h, /<h1[^>]*>Ольга Новикова<\/h1>/);
+  assert.match(h, /<h1[^>]*>(<span class="dba-avatar[^>]*>[^<]*<\/span>)?<span>Ольга Новикова<\/span><\/h1>/);
   assert.doesNotMatch(h, /Клиент ·/);
-  assert.match(h, /Тренер: <a href="#\/trainers\/22222222-2222-2222-2222-222222222222">Мария Тренер<\/a>/);
+  assert.match(h, /Тренер: (<span class="dba-avatar[^>]*>[^<]*<\/span>)?<a href="#\/trainers\/22222222-2222-2222-2222-222222222222">Мария Тренер<\/a>/);
+  // правка 6: initials without photos, the photo when there is one (decorative, alt="").
+  assert.match(h, /data-avatar="initials"[^>]*>ОН<\/span><span>Ольга Новикова/);
+  assert.match(h, /data-avatar="initials"[^>]*>МТ<\/span><a href/);
+  const withPhoto = clientHeaderHtml({ name: 'Ольга', avatarUrl: 'https://x.supabase.co/storage/v1/object/public/avatars/u/1.webp', trainer: { ...TRAINER, avatarUrl: 'javascript:alert(1)' } });
+  assert.match(withPhoto, /data-avatar="photo"[^>]*><img src="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/avatars\/u\/1\.webp" alt=""/);
+  assert.doesNotMatch(withPhoto, /javascript:/, 'a non-http photo is never drawn');
   assert.match(h, /data-trainer-id="22222222-2222-2222-2222-222222222222" onclick="openChatWith\(this\.dataset\.trainerId\)">Написать тренеру</);
 });
 
@@ -121,6 +127,13 @@ test('saveMyTrainerCard: writes own row; a non-http photo is not written', async
   assert.ok(chain.some(([m, c, v]) => m === 'eq' && c === 'id' && v === ME));
 });
 
+test('saveMyTrainerCard: without `photo` the avatar is left alone (правка 6: «Фото профиля»)', async () => {
+  const sb = createFakeSupabase({ userId: ME, results: { 'from:profiles': { data: {}, error: null } } });
+  await saveMyTrainerCard(sb, { name: 'Мария', bio: 'b', details: { info: 'i' } });
+  const patch = sb.calls[0].chain.find(([m]) => m === 'update')[1];
+  assert.ok(!('avatar_url' in patch), 'avatar_url untouched');
+});
+
 test('saveMyTrainerCard: before the migration the rest is still saved', async () => {
   const sb = createFakeSupabase({ userId: ME, results: { 'from:profiles': [
     { data: null, error: { message: 'Could not find the \'trainer_details\' column of \'profiles\'' } },
@@ -170,8 +183,8 @@ test('a new client after the questionnaire sees THEIR OWN empty card', async () 
   assert.match(page.client(), /Загрузка вашей карточки/);
   await new Promise((r) => setTimeout(r, 0));
   const out = page.client();
-  assert.match(out, /<h1[^>]*>Ольга Новикова<\/h1>/);
-  assert.match(out, /Тренер: <a href="#\/trainers\//);
+  assert.match(out, /<h1[^>]*>(<span class="dba-avatar[^>]*>[^<]*<\/span>)?<span>Ольга Новикова<\/span><\/h1>/);
+  assert.match(out, /Тренер: (<span class="dba-avatar[^>]*>[^<]*<\/span>)?<a href="#\/trainers\//);
   assert.match(out, /Написать тренеру/);
   assert.match(out, /Тренер пока ничего не назначил/);
   for (const stranger of ['Алексей', 'Пакет 8', 'Ноги и спина', '2200', 'Неделя 1', 'Выполнено тренировок всего']) {

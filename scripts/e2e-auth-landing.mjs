@@ -323,13 +323,15 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
   await page.waitForFunction(() => document.querySelector('#app .client-head'), null, { timeout: 8000 });
   const app = await page.textContent('#app');
-  const h1 = (await page.textContent('#app h1')).trim();
+  // The avatar's initials are decorative (aria-hidden): read the text without them (правка 6).
+  const visibleText = (sel) => page.$eval(sel, (el) => { const c = el.cloneNode(true); c.querySelectorAll('.dba-avatar').forEach((a) => a.remove()); return c.textContent.trim(); });
+  const h1 = await visibleText('#app h1');
   check('M after the questionnaire: the header is the client\'s own name (no «Клиент ·»)', h1 === 'Ольга Новикова', h1);
   check('M own card: no seed client «Алексей» or their data', !['Алексей', 'Пакет 8', 'Ноги и спина', '1212', '2200', 'Неделя 1', 'Выполнено тренировок всего', 'осталось'].some((t) => app.includes(t)), app.slice(0, 300));
   check('M own card: empty until the trainer assigns', app.includes('Тренер пока ничего не назначил'));
   check('M own card: progress asked for the signed-in client only', (await calls(page)).filter(([k]) => k === 'rpc.get_trainee_progress').every(([, a]) => a.p_client_id === 'cm1'));
   const link = page.locator('#app .client-head-trainer a');
-  check('M header: «Тренер: Мария Тренер» links to the trainer card', (await page.textContent('#app .client-head-trainer')).trim() === 'Тренер: Мария Тренер'
+  check('M header: «Тренер: Мария Тренер» links to the trainer card', (await visibleText('#app .client-head-trainer')).replace(/\s+/g, ' ') === 'Тренер: Мария Тренер'
     && await link.getAttribute('href') === '#/trainers/tm1');
   if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'client-card-1280.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1133,6 +1135,143 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     check(`${X} no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+}
+// AV. Раунд 2, правка 6 (владелец 2026-12-19): «Фото профиля» на account.html — загрузка
+// (галерея; камера на телефоне), кадрирование квадратом, замена, удаление; jpg/png/webp до
+// 5 МБ, автоуменьшение до 512 × 512. Флаг avatarUpload=false прячет загрузку.
+{
+  // A real 1600 × 1000 PNG and a 6 MB «PNG» made in a throw-away page.
+  const maker = await browser.newPage();
+  const png = Buffer.from(await maker.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1000;
+    const g = c.getContext('2d'); g.fillStyle = '#7aa600'; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#172012'; g.beginPath(); g.arc(800, 500, 380, 0, Math.PI * 2); g.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await maker.close();
+  const big = Buffer.alloc(6 * 1024 * 1024, 1);
+  for (const [width, mobile] of [[1280, false], [390, true]]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 860 }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('dialog', (d) => d.accept());
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/storage/v1/object/public/**', (r) => r.fulfill({ contentType: 'image/png', body: png }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, storedSession: true, user: { id: 'ua1', email: 'anna@example.com', user_metadata: {} },
+      profile: { id: 'ua1', account_role: 'client', full_name: 'Анна Петрова', avatar_url: null } });
+    await page.goto(BASE + 'account.html');
+    const A = `AV ${width}px:`;
+    await page.waitForSelector('#avatar-card:not([hidden]) #avatar-preview .dba-avatar', { timeout: 10000 });
+    check(`${A} «Фото профиля» with initials «АП», «Загрузить фото», no «Удалить»`, (await page.textContent('#avatar-preview')) === 'АП'
+      && (await page.textContent('#avatar-pick-text')) === 'Загрузить фото' && await page.locator('#avatar-remove').isHidden());
+    check(`${A} «Сделать фото» (camera) only on a phone`, (await page.locator('#avatar-camera-label').isVisible()) === mobile
+      && (await page.getAttribute('#avatar-camera', 'capture')) === 'user');
+    await page.setInputFiles('#avatar-file', { name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
+    check(`${A} a GIF is refused with a Russian message, nothing uploaded`, (await page.textContent('#avatar-msg')).includes('JPG, PNG или WebP')
+      && !(await calls(page)).some(([k]) => k === 'storage.upload'));
+    await page.setInputFiles('#avatar-file', { name: 'huge.png', mimeType: 'image/png', buffer: big });
+    check(`${A} a 6 MB photo is refused («больше 5 МБ»)`, (await page.textContent('#avatar-msg')).includes('больше 5 МБ'));
+    // Cancel (Esc) uploads nothing.
+    await page.setInputFiles('#avatar-file', { name: 'me.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('.avatar-crop[role="dialog"]', { timeout: 8000 });
+    await page.keyboard.press('Escape');
+    check(`${A} Esc closes the crop without uploading`, await page.locator('.avatar-crop').count() === 0 && !(await calls(page)).some(([k]) => k === 'storage.upload'));
+    // Upload: crop square, drag, zoom, save.
+    await page.setInputFiles('#avatar-file', { name: 'me.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('.avatar-crop[role="dialog"]', { timeout: 8000 });
+    const stage = await page.locator('.avatar-crop-stage').boundingBox();
+    check(`${A} the crop dialog: a square stage that fits the screen, focus inside`, !!stage && Math.abs(stage.width - stage.height) <= 1 && stage.x >= 0 && stage.x + stage.width <= width
+      && await page.evaluate(() => !!document.activeElement?.closest('.avatar-crop')), JSON.stringify(stage));
+    await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+    await page.mouse.down(); await page.mouse.move(stage.x + stage.width / 2 + 60, stage.y + stage.height / 2, { steps: 4 }); await page.mouse.up();
+    await page.locator('[data-crop-zoom]').fill('1.6');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `avatar-crop-${width}.png`) });
+    await page.click('[data-crop-save]');
+    await page.waitForFunction(() => document.getElementById('avatar-msg')?.textContent === 'Фото сохранено', null, { timeout: 10000 });
+    const up = (await calls(page)).filter(([k]) => k === 'storage.upload').map(([, v]) => v);
+    const dims = await page.evaluate(async () => { const [k] = Object.keys(window.__stubBlobs); const b = await createImageBitmap(window.__stubBlobs[k]); return [b.width, b.height]; });
+    check(`${A} uploaded to avatars/<me>/<random>.webp, shrunk to 512 × 512 and small`, up.length === 1 && up[0].bucket === 'avatars'
+      && /^ua1\/[0-9a-f-]{36}\.webp$/.test(up[0].path) && up[0].type === 'image/webp' && up[0].size < 200000 && up[0].upsert === false
+      && dims[0] === 512 && dims[1] === 512, JSON.stringify({ up, dims }));
+    const prof = await page.evaluate(() => window.__stub.profile.avatar_url);
+    check(`${A} profiles.avatar_url points at it; the preview shows the photo; «Заменить фото», «Удалить фото»`, prof.endsWith(up[0].path)
+      && (await page.getAttribute('#avatar-preview img', 'src')) === prof && (await page.textContent('#avatar-pick-text')) === 'Заменить фото'
+      && await page.locator('#avatar-remove').isVisible());
+    if (process.env.SHOT_DIR) await page.locator('#avatar-card').screenshot({ path: path.join(process.env.SHOT_DIR, `avatar-card-${width}.png`) });
+    // Replace: a new object, the old one removed.
+    await page.setInputFiles('#avatar-file', { name: 'me2.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('.avatar-crop[role="dialog"]', { timeout: 8000 });
+    await page.click('[data-crop-save]');
+    await page.waitForFunction((old) => window.__stub.profile.avatar_url && !window.__stub.profile.avatar_url.endsWith(old), up[0].path, { timeout: 10000 });
+    const removed = (await calls(page)).filter(([k]) => k === 'storage.remove').map(([, v]) => v.paths).flat();
+    check(`${A} replace: new photo saved, the old object removed`, removed.includes(up[0].path));
+    // Delete: initials again, the object removed.
+    const last = await page.evaluate(() => window.__stub.profile.avatar_url.split('/avatars/')[1]);
+    await page.click('#avatar-remove');
+    await page.waitForFunction(() => document.getElementById('avatar-msg')?.textContent === 'Фото удалено', null, { timeout: 10000 });
+    const removed2 = (await calls(page)).filter(([k]) => k === 'storage.remove').map(([, v]) => v.paths).flat();
+    check(`${A} delete: avatar_url null, object removed, initials back`, (await page.evaluate(() => window.__stub.profile.avatar_url)) === null
+      && removed2.includes(last) && (await page.textContent('#avatar-preview')) === 'АП' && await page.locator('#avatar-remove').isHidden());
+    check(`${A} no horizontal overflow`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    check(`${A} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The flag hides the upload.
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+  await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, avatarUpload: false });' }));
+  await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, storedSession: true, user: { id: 'ua2', email: 'b@example.com', user_metadata: {} },
+    profile: { id: 'ua2', account_role: 'client', full_name: 'Б' } });
+  await page.goto(BASE + 'account.html');
+  await page.waitForSelector('#status[data-state="signed-in"]', { timeout: 10000 });
+  check('AV flag avatarUpload=false: no «Фото профиля»', await page.locator('#avatar-card').isHidden());
+  await ctx.close();
+}
+// AV2. правка 6: the avatar (photo or initials) next to every name — the trainer's list of
+// clients, the client card heading, the chat list and thread, the client's own header.
+{
+  const PHOTO = `${BASE}storage/v1/object/public/avatars/ca1/p.webp`;
+  const tiny = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  for (const width of [1280, 390]) {
+    const user = { id: 'ta1', email: 'ta1@example.com', user_metadata: {} };
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user, storedSession: true,
+      profile: { id: 'ta1', account_role: 'trainer', full_name: 'Тренер Аватар', avatar_url: null },
+      tables: { trainer_clients: [{ id: 'la1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ca1', full_name: 'Анна Петрова', avatar_url: PHOTO } },
+        { id: 'la2', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ca2', full_name: 'Олег Смирнов', avatar_url: null } }] },
+      rpc: { get_chat_inbox: { data: [{ conversation_id: 'cv1', kind: 'direct', other_user_id: 'ca1', other_name: 'Анна Петрова', other_avatar_url: PHOTO, unread_count: 0 }], error: null } } });
+    await page.route('**/storage/v1/object/public/**', (r) => r.fulfill({ contentType: 'image/png', body: tiny }));
+    await page.setViewportSize({ width, height: 900 });
+    const B = `AV2 ${width}px:`;
+    await page.waitForSelector('.trainee-link .dba-avatar', { timeout: 10000 });
+    const rows = await page.$$eval('.trainee-link', (r) => r.map((x) => ({ name: x.querySelector('b')?.textContent, kind: x.querySelector('.dba-avatar')?.dataset.avatar,
+      src: x.querySelector('.dba-avatar img')?.getAttribute('src') || '', text: x.querySelector('.dba-avatar')?.textContent })));
+    check(`${B} «Мои подопечные»: photo for Анна, initials «ОС» for Олег`, rows.length === 2 && rows[0].kind === 'photo' && rows[0].src === PHOTO
+      && rows[1].kind === 'initials' && rows[1].text === 'ОС', JSON.stringify(rows));
+    await page.click('.trainee-link >> nth=0');
+    await page.getByRole('heading', { name: 'Карточка клиента · Анна Петрова' }).waitFor({ timeout: 8000 });
+    check(`${B} client card heading: the avatar left of the name (accessible name unchanged)`, await page.locator('h1.name-with-avatar .dba-avatar img').getAttribute('src') === PHOTO);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `avatar-trainee-card-${width}.png`) });
+    await page.goto(BASE + '#/chat');
+    await page.waitForSelector('.chat-inbox-item .dba-avatar', { timeout: 8000 });
+    check(`${B} chat list: the client's photo next to the name`, await page.locator('.chat-inbox-item .dba-avatar img').getAttribute('src') === PHOTO);
+    check(`${B} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The client's own header: their photo next to the name, the trainer's initials next to «Тренер:».
+  const client = { id: 'ca1', email: 'ca1@example.com', user_metadata: { account_role: 'client' } };
+  const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true,
+    profile: { id: 'ca1', account_role: 'client', full_name: 'Анна Петрова', avatar_url: PHOTO },
+    tables: { trainer_clients: [{ id: 'la1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'ta1', full_name: 'Тренер Аватар', avatar_url: null } }] },
+    rpc: { get_trainee_progress: { data: { client_id: 'ca1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null } } });
+  await page.route('**/storage/v1/object/public/**', (r) => r.fulfill({ contentType: 'image/png', body: tiny }));
+  await page.waitForSelector('.client-head .dba-avatar', { timeout: 10000 });
+  check('AV2 «Мои тренировки» header: own photo by the name, trainer initials «ТА» by «Тренер:»',
+    await page.locator('.client-head-name .dba-avatar img').getAttribute('src') === PHOTO
+    && (await page.textContent('.client-head-trainer .dba-avatar')) === 'ТА');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'avatar-client-head.png') });
+  check('AV2 client header: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
 }
 await browser.close();
 server.close();

@@ -3,6 +3,7 @@
 // message bubbles, date separators, voice bubbles). No I/O — unit tested.
 // All user text goes through esc(); ids are uuids from the backend.
 import { esc } from './catalogue-cards.js';
+import { avatarHtml } from './avatar.js';
 import { formatDuration } from './voice-utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -67,7 +68,10 @@ export function inboxItemHtml(row) {
   const preview = row.lastMessagePreview
     ? esc(row.lastMessagePreview)
     : '<span class="mut">Сообщений пока нет</span>';
-  return `<a class="card chat-inbox-item" href="#/chat/${esc(row.conversationId)}" style="display:block;text-decoration:none;color:inherit">
+  // правка 6: the other party's avatar (or initials) next to the name.
+  return `<a class="card chat-inbox-item" href="#/chat/${esc(row.conversationId)}" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit">
+    ${avatarHtml({ name: inboxTitle(row), url: row.kind === 'group' ? '' : row.otherAvatarUrl, size: 44 })}
+    <div style="flex:1;min-width:0">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">
       <b>${esc(inboxTitle(row))}</b>
       <span class="mut" style="white-space:nowrap">${esc(when)}</span>
@@ -77,6 +81,7 @@ export function inboxItemHtml(row) {
       ${unread ? `<span class="chat-badge">${unread}</span>` : ''}
     </div>
     ${row.muted ? '<div class="mut" style="margin-top:2px">Без звука</div>' : ''}
+    </div>
   </a>`;
 }
 
