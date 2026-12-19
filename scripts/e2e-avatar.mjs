@@ -16,7 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { createDbaClient } from '../js/supabase/client.js';
-import { signIn, signOut } from '../js/supabase/auth.js';
+import { signIn } from '../js/supabase/auth.js';
 import { requestTrainerClient, respondTrainerClient } from '../js/supabase/accounts.js';
 import { startDirectConversation } from '../js/supabase/voice-chat.js';
 
@@ -158,7 +158,7 @@ try {
   check('Storage: a file over the 1 MB bucket limit is refused', !!huge.error);
   const badUrl = await clientApi.from('profiles').update({ avatar_url: 'javascript:alert(1)' }).eq('id', clientId).select('id');
   check('database: a non-http avatar_url is refused', !!badUrl.error && (await avatarUrlOf(clientId)) === saved);
-  await signOut(clientApi);
+  // No signOut here: its default (global) scope would also end the browser session of this user.
 
   // ---- the trainer, desktop: the photo by the client's name everywhere.
   const tctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -182,7 +182,6 @@ try {
   check('trainer: the chat list shows the client\'s photo', (await tpage.getAttribute('.chat-inbox-item .dba-avatar img', 'src')) === saved);
   check('trainer: no page errors', terrors.length === 0, terrors.join(' | '));
   await tctx.close();
-  await signOut(trainerApi);
 
   // ---- the client deletes the photo.
   await page.goto(`${base}account.html`);
