@@ -12,6 +12,7 @@ import { clientHeaderHtml, clientEmptyHtml, trainerCardHtml, safePhotoUrl } from
 import * as ownWorkoutsView from '../js/supabase/own-workouts-view.js';
 import { getMyTrainer, getMyProgress, getTrainerCard, saveMyTrainerCard, cleanTrainerDetails } from '../js/supabase/my-trainer.js';
 import { normalizeProgress } from '../js/supabase/trainee-progress.js';
+import { intakeOverallStatus } from '../js/supabase/intake-view.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 /** @param {string} name */
@@ -205,7 +206,7 @@ function runTraineeCard({ intake = null, intakeStatus = 'ready' } = {}) {
   const names = ['sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart',
     'traineeIntakeStatus', 'toggleTraineeIntake', 'traineeIntakeBlock'];
   const source = names.map(extract).join('\n');
-  const window = { dbaIntakeView: { intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };
+  const window = { dbaIntakeView: { intakeOverallStatus, intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };
   const document = { querySelector: () => null };
   const run = new Function('window', 'document', `
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -162,4 +162,32 @@ select tests.ok((select count(*) from public.body_measurements where client_id =
   and exists (select 1 from public.body_measurements where client_id = '00000000-0000-0000-0000-000000000901' and weight_kg = 77 and created_by is null),
   'service-role weight change is recorded too');
 
+-- ---------------------------------------------------------------- правка 3: answers by block
+select tests.login('00000000-0000-0000-0000-000000000901');
+update public.client_intakes
+   set answers = '{"medical":{"chronic_any":"no","heart":"no","pressure":"high","medications_any":"yes","medications":"Эналаприл"},
+                   "contacts":{"phone":"+7 900 000-00-00"}}'::jsonb,
+       goal_code = 'health'
+ where client_id = auth.uid();
+select tests.ok((select answers #>> '{medical,pressure}' = 'high' and goal_code = 'health'
+                   from public.client_intakes where client_id = auth.uid()),
+  'client saves answers by block and the goal «Здоровье»');
+select tests.fails($$update public.client_intakes set answers = '[1,2]'::jsonb where client_id = auth.uid()$$, 'answers must be an object');
+select tests.fails($$update public.client_intakes set answers = '{"hack":{}}'::jsonb where client_id = auth.uid()$$, 'unknown block refused');
+select tests.fails($$update public.client_intakes set answers = jsonb_build_object('main', jsonb_build_object('motivation', repeat('x', 40000))) where client_id = auth.uid()$$,
+  'oversized answers refused');
+select tests.ok(tests.count_rows('select 1 from public.body_measurements where client_id = auth.uid()') = 5,
+  'saving answers adds no weight history row');
+reset role;
+
+select tests.login('00000000-0000-0000-0000-000000000002');
+select tests.ok((select answers #>> '{medical,medications}' = 'Эналаприл'
+                   from public.client_intakes where client_id = '00000000-0000-0000-0000-000000000901'),
+  'active trainer reads the medical block');
+reset role;
+select tests.login('00000000-0000-0000-0000-000000000903');
+select tests.ok(tests.count_rows($$select 1 from public.client_intakes where answers ? 'medical'$$) = 0,
+  'unrelated client does not see the medical block');
+reset role;
+
 \echo 'All client questionnaire / weight history assertions passed'

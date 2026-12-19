@@ -22,6 +22,12 @@ const browser = await chromium.launch();
 const TOKEN = 'a'.repeat(64);
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
+// правка 3: the medical block — «Нет» everywhere, pressure normal (pregnancy «Нет» when asked).
+async function answerMedicalNo(page) {
+  for (const box of await page.locator('#intake-form .intake-yn').all()) await box.locator('input[value="no"]').check();
+  await page.check('input[name="pressure"][value="normal"]');
+  if (await page.locator('input[name="pregnancy"]').count()) await page.check('input[name="pregnancy"][value="no"]');
+}
 
 async function open(url, stubState) {
   const ctx = await browser.newContext();
@@ -75,17 +81,44 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   check('A invite: toast', (await page.textContent('#toast')).includes('Регистрация завершена'));
   const seen = await h1s(page);
   check('A invite: never showed 404', !seen.includes('Страница не найдена'), seen.join(' → '));
+  // правка 3: 7 blocks step by step, the medical block is required.
+  check('A step 1 of 7 with the block list', (await page.textContent('.intake-progress-text')).includes('Шаг 1 из 7')
+    && await page.locator('.intake-step').count() === 7 && (await page.textContent('[data-step="medical"]')).includes('обязательно'));
   await page.fill('#intake-weight_kg', '80');
   await page.check('input[name="goal_code"][value="weight_loss"]');
-  await page.check('input[name="workouts_per_week"][value="3"]');
-  await page.fill('#intake-injuries', 'Правое колено');
   await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1&step=medical', null, { timeout: 8000 });
+  const first = (await calls(page)).filter(([k]) => k === 'client_intakes.upsert');
+  check('A block 1 saved: only the answers given, others null', first.length === 1 && first[0][1].weight_kg === 80 && first[0][1].goal_code === 'weight_loss'
+    && first[0][1].height_cm === null && first[0][1].client_id === 'u1', JSON.stringify(first));
+  await page.click('#intake-save');
+  await page.locator('#intake-err-pressure').waitFor({ timeout: 5000 });
+  check('A medical block is required: errors, nothing saved', await page.locator('#intake-form .intake-error[id^="intake-err-"]').count() >= 14
+    && (await calls(page)).filter(([k]) => k === 'client_intakes.upsert').length === 1);
+  await answerMedicalNo(page);
+  check('A details hidden until «Да»', await page.locator('#intake-injuries').isHidden());
+  await page.check('input[name="injuries_any"][value="yes"]');
+  check('A «Да» opens the details', await page.locator('#intake-injuries').isVisible());
+  await page.fill('#intake-injuries', 'Правое колено');
+  if (process.env.SHOT_DIR) {
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'intake-medical-1280.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'intake-medical-390.png'), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1&step=experience', null, { timeout: 8000 });
+  const med = (await calls(page)).filter(([k]) => k === 'client_intakes.upsert').at(-1)[1];
+  check('A medical block saved: injuries column + answers.medical', med.injuries === 'Правое колено' && med.answers.medical.pressure === 'normal'
+    && med.answers.medical.parq_chest === 'no' && med.answers.medical.injuries_any === 'yes', JSON.stringify(med));
+  check('A medical step shows ✓', (await page.textContent('[data-step="medical"]')).includes('✓'));
+  await page.check('input[name="workouts_per_week"][value="3"]');
+  await page.click('#intake-exit');
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
-  const saved = (await calls(page)).find(([k]) => k === 'client_intakes.upsert');
-  check('A questionnaire saved: only the answers given, others null', saved && saved[1].weight_kg === 80 && saved[1].goal_code === 'weight_loss'
-    && saved[1].workouts_per_week === 3 && saved[1].injuries === 'Правое колено' && saved[1].height_cm === null && saved[1].client_id === 'u1', JSON.stringify(saved));
+  const saved = (await calls(page)).filter(([k]) => k === 'client_intakes.upsert').at(-1);
+  check('A «Сохранить и выйти»: block 3 saved, earlier blocks kept', saved && saved[1].workouts_per_week === 3 && saved[1].answers.medical?.pressure === 'normal', JSON.stringify(saved));
   check('A questionnaire saved: toast, no reminder on #/client', (await page.textContent('#toast')).includes('Анкета сохранена')
-    && !(await page.getByRole('heading', { name: 'Заполните анкету' }).count()));
+    && !(await page.getByRole('heading', { name: 'Заполните анкету' }).count()) && !(await page.getByRole('heading', { name: 'Заполните блок «Здоровье»' }).count()));
   check('A invite: no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -191,9 +224,8 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   await page.locator('#menu-toggle').click();
   await page.getByRole('link', { name: 'Моя анкета' }).click();
   await page.getByRole('heading', { name: 'Моя анкета' }).waitFor({ timeout: 8000 });
-  check('K «Моя анкета»: answers pre-filled, no «Заполнить позже»', await page.inputValue('#intake-weight_kg') === '80'
-    && await page.isChecked('input[name="goal_code"][value="definition"]') && await page.isChecked('input[name="workouts_per_week"][value="4"]')
-    && !(await page.locator('#intake-later').count()));
+  check('K «Моя анкета»: answers pre-filled, old goal kept, no «Заполнить позже»', await page.inputValue('#intake-weight_kg') === '80'
+    && await page.isChecked('input[name="goal_code"][value="definition"]') && !(await page.locator('#intake-later').count()));
   await page.fill('#intake-height_cm', '400');
   await page.fill('#intake-weight_kg', '78,5');
   await page.click('#intake-save');
@@ -206,8 +238,21 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   await page.waitForFunction(() => window.__stub.calls.some((c) => c[0] === 'client_intakes.upsert'), null, { timeout: 8000 });
   const saved = (await calls(page)).find(([k]) => k === 'client_intakes.upsert')[1];
   check('K save: new weight 78.5, other answers kept', saved.weight_kg === 78.5 && saved.height_cm === 168 && saved.goal_code === 'definition'
-    && saved.dietary_notes === 'Без лактозы' && saved.birth_date === '1995-04-20', JSON.stringify(saved));
-  check('K save: stays on «Моя анкета»', page.url().endsWith('#/intake'));
+    && saved.birth_date === '1995-04-20' && !('dietary_notes' in saved) && !('workouts_per_week' in saved), JSON.stringify(saved));
+  await page.waitForFunction(() => location.hash === '#/intake?step=medical', null, { timeout: 8000 });
+  check('K save: next block «Здоровье» of «Моя анкета»', (await page.textContent('.intake-progress-text')).includes('Шаг 2 из 7'));
+  // Draft: unsaved answers survive a reload on this device.
+  await page.check('input[name="injuries_any"][value="yes"]');
+  await page.fill('#intake-injuries', 'Плечо');
+  await page.reload();
+  await page.locator('#intake-injuries').waitFor({ timeout: 8000 });
+  check('K draft: unsaved answers survive a reload', await page.inputValue('#intake-injuries') === 'Плечо'
+    && await page.isChecked('input[name="injuries_any"][value="yes"]'));
+  await page.click('#intake-back');
+  await page.waitForFunction(() => location.hash === '#/intake?step=main', null, { timeout: 8000 });
+  await page.click('[data-step="nutrition"]');
+  await page.locator('#intake-dietary_notes').waitFor({ timeout: 8000 });
+  check('K jump to «Питание»: the old answer is there', await page.inputValue('#intake-dietary_notes') === 'Без лактозы');
   check('K no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -227,6 +272,11 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   const text = await page.textContent('#app');
   if (!intake) check('L card, empty: «Анкета не заполнена»', text.includes('Анкета не заполнена') && !text.includes('пока недоступна'));
   else check('L card, filled: answers with Russian labels', ['Набор массы', 'До года', '3 тренировки', '168 см', '78 кг', 'Колено'].every((t) => text.includes(t)), text.slice(0, 400));
+  // правка 3: red flags of the medical block on top of the card.
+  const flags = await page.textContent('.red-flags');
+  if (!intake) check('L card, empty: «медблок анкеты не заполнен» on top', flags.includes('медблок анкеты не заполнен'));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `trainee-flags-${label}.png`), fullPage: true });
+  else check('L card, filled: red flag «Травмы и операции: Колено» on top', flags.includes('Красные флаги') && flags.includes('Травмы и операции') && flags.includes('Колено'), flags);
   check(`L card (${label}): no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -268,8 +318,8 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   await page.click('#auth-submit');
   await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 8000 });
   await page.fill('#intake-weight_kg', '64');
-  await page.check('input[name="goal_code"][value="definition"]');
-  await page.click('#intake-save');
+  await page.check('input[name="goal_code"][value="maintenance"]');
+  await page.click('#intake-exit');
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
   await page.waitForFunction(() => document.querySelector('#app .client-head'), null, { timeout: 8000 });
   const app = await page.textContent('#app');
@@ -364,7 +414,8 @@ for (const width of [1280, 390]) {
     await page.waitForSelector('[data-session-row="so1"]', { timeout: 8000 });
     const fold = page.locator('[data-intake-fold]');
     check(`O ${width}px: questionnaire collapsed — only the «Анкета» row`, await fold.getAttribute('aria-expanded') === 'false'
-      && await page.locator('#trainee-intake-body').isHidden() && !(await page.textContent('#app')).includes('Колено'));
+      && await page.locator('#trainee-intake-body').isHidden() && !(await page.textContent('#app')).includes('До года'));
+    check(`O ${width}px: red flags on top without opening the questionnaire`, (await page.textContent('.red-flags')).includes('Колено'));
     const box = await fold.boundingBox();
     check(`O ${width}px: the «Анкета» row is a full-width button ≥ 44 px`, !!box && box.height >= 44);
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `session-card-${width}.png`), fullPage: true });

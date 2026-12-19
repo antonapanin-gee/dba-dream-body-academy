@@ -18,6 +18,7 @@ supabase/
     20261213110000_client_invitation_resend_and_links.sql M04: encrypted link recovery and resend cooldown
     20261215090000_service_role_table_grants.sql        service_role DML on public tables (Edge Functions)
     20261216120000_client_intake_questionnaire.sql      M02/M08: questionnaire answers (goal, experience, workouts/week), body_measurements + weight-history trigger
+    20261219110000_intake_seven_blocks.sql              M02 правка 3: client_intakes.answers (7 blocks, jsonb) + goal «health»; legacy free text → answers.legacy
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
