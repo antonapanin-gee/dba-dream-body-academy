@@ -201,6 +201,18 @@ body.menu-open{overflow:hidden}
 .session-row{display:flex;align-items:center;gap:var(--space-3);min-height:48px;padding:var(--space-2) var(--space-3);margin:var(--space-1) 0;border:1px solid #e2e6dc;border-radius:10px;color:inherit;text-decoration:none;transition:background-color .15s,border-color .15s}
 .session-row:hover{background:#f7faef;border-color:#cfdab6}
 .session-row-title{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.ww-list{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-2)}
+.ww-item{border:1px solid #e2e6dc;border-radius:10px;overflow:hidden}
+.ww-item.is-open{border-color:#9fc92e}
+.ww-head{display:grid;grid-template-columns:1fr auto;gap:2px var(--space-3);width:100%;min-height:48px;padding:var(--space-2) var(--space-3);margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ww-head:hover{background:#f7f9f3}
+.ww-name{font-weight:600;overflow-wrap:anywhere}
+.ww-last{text-align:right;white-space:nowrap}
+.ww-plan,.ww-hist{grid-column:1/-1;font-size:13px}
+.ww-plan.ww-up{color:#3d7a12}.ww-plan.ww-down{color:#b3541e}
+.ww-chev{display:none}
+.ww-chart{padding:0 var(--space-3) var(--space-2)}
+@media (max-width:480px){.ww-head{grid-template-columns:1fr}.ww-last{text-align:left;white-space:normal}}
 .session-row-meta{white-space:nowrap}
 .session-row-chevron{color:#5b7d0e;font-size:20px;line-height:1}
 @media (max-width:480px){.session-row{flex-wrap:wrap}.session-row-title{flex-basis:calc(100% - 32px)}.session-row-meta{order:3;flex-basis:100%;white-space:normal}}
@@ -1268,7 +1280,7 @@ function ensureMyCard(){
   .catch(err=>{if(myCard.userId===forUser)myCard={...NO_MY_CARD,userId:forUser,status:'error',error:err?.message||String(err)}})
   .finally(()=>{if(user?.id===forUser&&['client','my-session'].includes(routeFromHash().type))render()})}
 function reloadMyCard(){myCard={...NO_MY_CARD};render()}
-function setMyProgressExercise(exerciseId){myCard.exerciseId=exerciseId;render()}
+function setMyProgressExercise(exerciseId){myCard.exerciseId=myCard.exerciseId===exerciseId?'':exerciseId;render()}
 function client(route){
  ensureMyCard();
  const view=window.dbaClientCardView,name=user.fullName||user.name;
@@ -1415,7 +1427,7 @@ function ensureTraineeProgress(id){
   .catch(err=>{if(traineeProgress.id===id)traineeProgress={id,status:'error',data:null,error:err?.message||String(err),exerciseId:keepExercise}})
   .finally(()=>{const r=routeFromHash();if(r.type==='trainee'&&r.id===id)render()})}
 function reloadTraineeProgress(){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
-function setProgressExercise(exerciseId){traineeProgress.exerciseId=exerciseId;render()}
+function setProgressExercise(exerciseId){traineeProgress.exerciseId=traineeProgress.exerciseId===exerciseId?'':exerciseId;render()}
 function dayLabel(value){if(!value)return'без даты';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(d)}
 function sessionStatusLabel(status){return{planned:'запланирована',in_progress:'идёт сейчас',completed:'выполнена',skipped:'пропущена',cancelled:'отменена'}[status]||status}
 function svgLineChart(values){
@@ -1475,16 +1487,10 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
  }else{
   html+=viewer==='client'?'<p class="mut">Вес появится, когда вы укажете его в анкете.</p>':'<p class="mut">Вес появится, когда клиент заполнит анкету или внесёт замер.</p>';
  }
- if(hasCompleted){
-  const exercises=p.working_weights.exercises;
-  if(exercises.length){
-   const selected=exercises.some(e=>e.exercise_id===exerciseId)?exerciseId:(p.working_weights.default_exercise_id||exercises[0].exercise_id);
-   const current=exercises.find(e=>e.exercise_id===selected)||exercises[0];
-   html+=`<h3>Рабочие веса, кг</h3><label>Упражнение</label><select onchange="${onExercise}(this.value)">${exercises.map(e=>`<option value="${esc(e.exercise_id)}"${e.exercise_id===current.exercise_id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>`;
-   html+=svgLineChart(current.points.map(pt=>Number(pt.max_weight_kg)));
-   const lastPoint=current.points[current.points.length-1];
-   if(lastPoint)html+=`<p class="mut">Последняя тренировка: ${esc(lastPoint.max_weight_kg)} кг · ${esc(dayLabel(lastPoint.on))}</p>`;
-  }
+ // раунд 2, правка 1: «Рабочие веса» — список выполненных упражнений (без дропдауна);
+ // нажатие на блок открывает график весов этого упражнения (exerciseId = открытый блок).
+ if(hasCompleted&&window.dbaWorkingWeightsView){
+  html+=window.dbaWorkingWeightsView.workingWeightsHtml(p.working_weights.exercises,{openId:exerciseId,onToggle:onExercise,dayLabel,chartHtml:svgLineChart});
  }
  html+='</div>';
  return html}

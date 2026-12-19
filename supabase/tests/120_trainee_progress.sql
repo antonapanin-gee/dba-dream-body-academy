@@ -80,6 +80,10 @@ insert into public.session_sets (session_exercise_id, set_number, reps, weight_k
   ('f0000000-0000-0000-0000-000000000203', 1, 5, 100, true),
   ('f0000000-0000-0000-0000-000000000203', 2, 5, 90, true);
 
+-- The trainer's plan for the newest session (раунд 2, правка 1): 2 sets × 95 kg × 5.
+update public.session_sets set target_weight_kg = 95, target_reps = 5
+ where session_exercise_id = 'f0000000-0000-0000-0000-000000000203';
+
 -- ------------------------------------------------------------- the RPC
 select tests.login('00000000-0000-0000-0000-000000001721');
 select public.get_trainee_progress('00000000-0000-0000-0000-000000001722') as prog \gset
@@ -115,6 +119,18 @@ select tests.ok((:'prog'::jsonb -> 'working_weights' -> 'exercises' -> 0 -> 'poi
   'points ascend: first is the oldest session max (40)');
 select tests.ok((:'prog'::jsonb -> 'working_weights' -> 'exercises' -> 0 -> 'points' -> 2 ->> 'max_weight_kg')::numeric = 100,
   'points ascend: last is the newest session max (100)');
+-- правка 1 (раунд 2): the list block of the exercise
+select (:'prog'::jsonb -> 'working_weights' -> 'exercises' -> 0) as ww \gset
+select tests.ok((:'ww'::jsonb ->> 'last_on')::date = current_date - 3, 'working weights: last execution date');
+select tests.ok((:'ww'::jsonb -> 'last' ->> 'sets')::int = 2 and (:'ww'::jsonb -> 'last' ->> 'weight_kg')::numeric = 100
+  and (:'ww'::jsonb -> 'last' ->> 'reps')::int = 5, 'working weights: last = 2 sets × 100 kg (reps of the top set)');
+select tests.ok((:'ww'::jsonb -> 'plan' ->> 'sets')::int = 2 and (:'ww'::jsonb -> 'plan' ->> 'weight_kg')::numeric = 95,
+  'working weights: the trainer plan of that workout = 2 × 95 kg');
+select tests.ok(jsonb_array_length(:'ww'::jsonb -> 'history') = 3
+  and (:'ww'::jsonb -> 'history' -> 0 ->> 'weight_kg')::numeric = 100
+  and (:'ww'::jsonb -> 'history' -> 2 ->> 'weight_kg')::numeric = 40
+  and (:'ww'::jsonb -> 'history' -> 1 ->> 'sets')::int = 2, 'working weights: the last 3 executions, newest first (the unfinished set not counted)');
+select tests.ok((:'ww'::jsonb ->> 'sessions')::int = 3 and :'ww'::jsonb ->> 'name' is not null, 'working weights: name and execution count');
 reset role;
 
 -- ------------------------------------------------------------- access rules

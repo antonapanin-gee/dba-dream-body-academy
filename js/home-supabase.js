@@ -16,6 +16,7 @@ import * as sessionView from './supabase/session-view.js';
 import * as sessionRunView from './supabase/session-run-view.js';
 import * as sessionRun from './supabase/session-run.js';
 import * as ownWorkoutsView from './supabase/own-workouts-view.js';
+import * as workingWeightsView from './supabase/working-weights-view.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -585,6 +586,8 @@ win().dbaGetSessionDetail = (sessionId) => dba.sessionEditor.getSessionDetail(se
 win().dbaCanEditSession = (detail, viewer) => dba.sessionEditor.canEditSession(detail, viewer);
 // правка 2: the client's own workouts — tabs, source tags, create / «Повторить».
 win().dbaOwnWorkoutsView = ownWorkoutsView;
+// раунд 2, правка 1: «Рабочие веса» as a list of performed exercises.
+win().dbaWorkingWeightsView = workingWeightsView;
 win().dbaCreateMySession = (args) => dba.sessionEditor.createMySession(args);
 win().dbaRepeatDraft = (detail, day) => dba.sessionEditor.repeatDraft(detail, day);
 // DBA-M09 правка 2(в): «Показать тренеру» — the client's own workout as a card in the trainer chat.

@@ -865,6 +865,52 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
   check(`${U} no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// W. DBA-M08 раунд 2, правка 1: «Рабочие веса» — список выполненных упражнений без дропдауна,
+// свежие сверху, план→факт, 3 последних выполнения; нажатие открывает график; 1280 и 390 px.
+{
+  const ww = [
+    { exercise_id: 'ex-old', name: 'Присед', last_on: '2026-12-10', sessions: 1, last: { on: '2026-12-10', sets: 3, weight_kg: 60 }, plan: null,
+      history: [{ on: '2026-12-10', sets: 3, weight_kg: 60 }], points: [{ on: '2026-12-10', max_weight_kg: 60 }] },
+    { exercise_id: 'ex-new', name: 'Жим лёжа', last_on: '2026-12-18', sessions: 3, last: { on: '2026-12-18', sets: 4, weight_kg: 32.5, reps: 8 },
+      plan: { sets: 4, weight_kg: 30, reps: 8 },
+      history: [{ on: '2026-12-18', sets: 4, weight_kg: 32.5 }, { on: '2026-12-11', sets: 4, weight_kg: 30 }, { on: '2026-12-04', sets: 4, weight_kg: 30 }],
+      points: [{ on: '2026-12-04', max_weight_kg: 30 }, { on: '2026-12-11', max_weight_kg: 30 }, { on: '2026-12-18', max_weight_kg: 32.5 }] },
+  ];
+  const progress = { data: { client_id: 'cw1', upcoming: [], weight: [], streak_weeks: 1,
+    recent: [{ id: 'sw1', title: 'Грудь', scheduled_on: '2026-12-18', status: 'completed', source: 'trainer' }],
+    weeks: [{ week_start: '2026-12-14', is_current: true, scheduled: 1, completed: 1, completed_self: 0, tonnage_kg: 1040 }],
+    working_weights: { default_exercise_id: 'ex-new', exercises: ww } }, error: null };
+  const tables = { trainer_clients: [{ id: 'lw1', started_at: '2026-12-01T10:00:00Z', trainer: { id: 'tw1', full_name: 'Тренер W', avatar_url: null } }] };
+  for (const width of [1280, 390]) {
+    const client = { id: 'cw1', email: 'cw1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cw1', account_role: 'client', full_name: 'Вера' }, tables, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    const W = `W ${width}px:`;
+    await page.waitForSelector('.ww-list', { timeout: 8000 });
+    const card = await page.textContent('#app');
+    check(`${W} «Рабочие веса» without a dropdown`, card.includes('Рабочие веса') && await page.locator('.ww-list').locator('xpath=ancestor::div[contains(@class,"card")]//select').count() === 0);
+    const order = await page.locator('.ww-item').evaluateAll((els) => els.map((e) => e.getAttribute('data-ww')));
+    check(`${W} a block per performed exercise, freshest first`, order.join(',') === 'ex-new,ex-old', order.join(','));
+    const first = await page.textContent('[data-ww="ex-new"]');
+    check(`${W} last execution, plan→fact delta, last 3 executions`, first.includes('4×32,5 кг') && first.includes('план 4×30 · факт 4×32,5 ↑')
+      && (first.match(/·/g) || []).length >= 4, first.replace(/\s+/g, ' '));
+    check(`${W} no plan → «без плана тренера»`, (await page.textContent('[data-ww="ex-old"]')).includes('без плана тренера'));
+    check(`${W} closed blocks have no chart`, await page.locator('[data-ww-chart]').count() === 0);
+    await page.click('[data-ww="ex-new"] .ww-head');
+    await page.waitForSelector('[data-ww-chart="ex-new"] svg', { timeout: 8000 });
+    check(`${W} tap opens the weight chart of that exercise`, await page.getAttribute('[data-ww="ex-new"] .ww-head', 'aria-expanded') === 'true'
+      && (await page.textContent('[data-ww-chart="ex-new"]')).includes('30 кг → 32,5 кг'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `working-weights-${width}.png`), fullPage: true });
+    await page.click('[data-ww="ex-new"] .ww-head');
+    await page.waitForFunction(() => !document.querySelector('[data-ww-chart]'), null, { timeout: 8000 });
+    check(`${W} a second tap closes it`, true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    check(`${W} no horizontal scroll`, !overflow);
+    check(`${W} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
