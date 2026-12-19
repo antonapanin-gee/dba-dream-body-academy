@@ -5,4 +5,8 @@ window.DBA_FEATURES = Object.freeze({
   // «Продукты (КБЖУ)» block on the catalogue page and «КБЖУ» in the menu. Trainer nutrition
   // plans and the client's daily summary are NOT affected. true = show the catalogue again.
   foodCatalogue: false,
+  // Раунд 2, правка 6 (owner-approved 2026-12-19): «Фото профиля» on account.html — upload
+  // (gallery / camera), square crop, replace, delete. false = hide the upload; photos already
+  // saved keep showing next to the names.
+  avatarUpload: true,
 });

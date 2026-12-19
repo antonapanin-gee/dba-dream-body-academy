@@ -29,6 +29,25 @@ body.menu-open{overflow:hidden}
 .form-msg{margin:0 0 var(--space-3);padding:var(--space-2) var(--space-3);border-radius:10px;background:#eef6d8;font-size:14px}.form-msg.err{background:#fde8e4}
 .pending{margin:var(--space-3) 0 0}
 button:disabled{opacity:.6;cursor:default}
+.dba-avatar{display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;font-weight:700;color:#2f3d1d;background:#e3f0c8;line-height:1;user-select:none}
+.dba-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-row{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-3)}
+.avatar-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.avatar-actions label.btn{display:inline-flex;align-items:center;min-height:44px;border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:var(--space-2) var(--space-3);cursor:pointer;font-size:15px;color:#172012}
+.avatar-actions label.btn.pri{background:#b7e33c;border-color:#9fc92e;font-weight:700}
+.avatar-actions label.btn:focus-within{outline:2px solid #5b7d0e;outline-offset:2px}
+.avatar-actions button{min-height:44px}
+.avatar-actions input[type=file]{position:absolute;width:1px;height:1px;opacity:0;margin:0;padding:0;border:0}
+.avatar-crop-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:var(--space-4);background:rgba(23,32,18,.55)}
+.avatar-crop{width:min(360px,100%);background:#fff;border-radius:16px;padding:var(--space-5);box-shadow:0 18px 48px rgba(23,32,18,.3)}
+.avatar-crop h2{margin-top:0}.avatar-crop-hint{margin:0 0 var(--space-3)}
+.avatar-crop-stage{position:relative;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#172012;touch-action:none;cursor:grab}
+.avatar-crop-stage:active{cursor:grabbing}.avatar-crop-stage:focus-visible{outline:3px solid #5b7d0e;outline-offset:2px}
+.avatar-crop-canvas{width:100%;height:100%;display:block}
+.avatar-crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.9);pointer-events:none}
+.avatar-crop-zoom{display:grid;gap:var(--space-1);margin:var(--space-4) 0 var(--space-2)}
+.avatar-crop-zoom input{margin:0;padding:0;accent-color:#7aa600}
+.avatar-crop-actions{display:flex;justify-content:flex-end;gap:var(--space-2)}.avatar-crop-actions button{min-height:44px}
 @media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 </style><script src="js/features.js"></script>
@@ -85,6 +104,21 @@ button:disabled{opacity:.6;cursor:default}
       </table>
       <p id="email-pending" class="mut pending" hidden></p>
     </div>
+    <section class="card" id="avatar-card" hidden aria-labelledby="avatar-title">
+      <h2 id="avatar-title">Фото профиля</h2>
+      <div class="avatar-row">
+        <span id="avatar-preview"></span>
+        <div>
+          <p class="mut" id="avatar-note">Фото видят ваш тренер или клиенты — рядом с вашим именем. JPG, PNG или WebP до 5 МБ; уменьшим сами.</p>
+          <div class="avatar-actions">
+            <label class="btn pri" id="avatar-pick-label"><input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><span id="avatar-pick-text">Загрузить фото</span></label>
+            <label class="btn" id="avatar-camera-label" hidden><input id="avatar-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="user">Сделать фото</label>
+            <button type="button" id="avatar-remove" hidden>Удалить фото</button>
+          </div>
+        </div>
+      </div>
+      <p class="form-msg" id="avatar-msg" role="status" hidden></p>
+    </section>
     <form class="card" id="name-form" novalidate>
       <h2>Имя</h2>
       <label for="name-input">Как вас видят тренеры и клиенты</label>
@@ -119,6 +153,7 @@ button:disabled{opacity:.6;cursor:default}
 <script type="module">
 import { markRegistrationCompleted } from './js/supabase/auth-redirect.js';
 import { navLinksHtml } from './js/supabase/nav-items.js';
+import { featureOn } from './js/supabase/features.js';
 const $ = (id) => document.getElementById(id);
 const roles = { client: 'клиент', trainer: 'тренер', club: 'клуб' };
 const drawer = $('dba-drawer');
@@ -202,6 +237,7 @@ async function render() {
   $('email-pending').hidden = !mail.pending;
   $('email-pending').textContent = mail.pending ? `Ожидает подтверждения: ${mail.pending}. Откройте ссылку из письма на этом адресе.` : '';
   if (document.activeElement !== $('name-input')) $('name-input').value = me?.full_name || '';
+  renderAvatar();
   setStatus(emailChanged ? 'E-mail изменён. Теперь входите с новым адресом.' : 'Вы вошли.', emailChanged ? 'email-changed' : 'signed-in');
 }
 // DBA-M01 (правка 1): the confirmation link of an e-mail change returns here.
@@ -214,12 +250,62 @@ async function busy(btnId, fn) {
   const btn = $(btnId); btn.disabled = true;
   try { await fn(); } finally { btn.disabled = false; }
 }
+// Раунд 2, правка 6: «Фото профиля» — upload (gallery / camera on a phone), square crop,
+// replace, delete. The page uploads only the 512 × 512 square (avatar-crop.js).
+function renderAvatar() {
+  const on = featureOn('avatarUpload');
+  $('avatar-card').hidden = !on;
+  if (!on) return;
+  const url = me?.avatar_url || '';
+  $('avatar-preview').innerHTML = dba.avatar.avatarHtml({ name: me?.full_name || currentEmail, url, size: 96 });
+  $('avatar-remove').hidden = !url;
+  $('avatar-pick-text').textContent = url ? 'Заменить фото' : 'Загрузить фото';
+  $('avatar-camera-label').hidden = !matchMedia('(pointer: coarse)').matches;
+}
+async function onAvatarFile(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const problem = dba.avatar.avatarFileProblem(file);
+  if (problem) { formMsg('avatar-msg', problem, true); return; }
+  formMsg('avatar-msg', '');
+  let blob;
+  try {
+    const { openAvatarCropper } = await import('./js/supabase/avatar-crop.js');
+    blob = await openAvatarCropper(file);
+  } catch (err) { formMsg('avatar-msg', err?.message || 'Не удалось открыть фото — выберите другое', true); return; }
+  if (!blob) return;
+  $('avatar-card').setAttribute('aria-busy', 'true');
+  formMsg('avatar-msg', 'Сохраняем фото…');
+  try {
+    const url = await dba.avatar.uploadAvatar(blob, { oldUrl: me?.avatar_url || '' });
+    me = { ...me, avatar_url: url };
+    renderAvatar();
+    formMsg('avatar-msg', 'Фото сохранено');
+  } catch (err) { formMsg('avatar-msg', err.message, true); }
+  finally { $('avatar-card').removeAttribute('aria-busy'); }
+}
+$('avatar-file').addEventListener('change', (e) => onAvatarFile(e.target));
+$('avatar-camera').addEventListener('change', (e) => onAvatarFile(e.target));
+$('avatar-remove').addEventListener('click', () => {
+  if (!confirm('Удалить фото профиля? Вместо него будут инициалы.')) return;
+  busy('avatar-remove', async () => {
+    try {
+      await dba.avatar.removeAvatar({ url: me?.avatar_url || '' });
+      me = { ...me, avatar_url: null };
+      renderAvatar();
+      formMsg('avatar-msg', 'Фото удалено');
+      $('avatar-file').focus();
+    } catch (err) { formMsg('avatar-msg', err.message, true); }
+  });
+});
 $('name-form').addEventListener('submit', (e) => {
   e.preventDefault();
   busy('name-btn', async () => {
     try {
       const name = await dba.profile.updateMyName($('name-input').value);
       $('me-name').textContent = name; $('name-input').value = name;
+      me = { ...me, full_name: name }; renderAvatar();
       formMsg('name-msg', 'Имя сохранено');
     } catch (err) { formMsg('name-msg', err.message, true); }
   });

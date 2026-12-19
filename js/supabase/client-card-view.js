@@ -5,6 +5,7 @@
 // NOT «Клиент · <имя>» — with «Тренер: <имя>» linking to #/trainers/<id> and
 // the «Написать тренеру» action (opens the direct dialog, DBA-M09/M10).
 import { esc } from './catalogue-cards.js';
+import { avatarHtml } from './avatar.js';
 
 /** Labels of the public trainer-card fields, in display order. */
 export const TRAINER_DETAIL_LABELS = Object.freeze([
@@ -38,15 +39,16 @@ export function writeToTrainerButton(trainerId) {
 
 /**
  * Header of the client's own card.
- * @param {{ name?: string, trainer?: { id: string, name?: string } | null }} p
+ * @param {{ name?: string, avatarUrl?: string | null, trainer?: { id: string, name?: string, avatarUrl?: string } | null }} p
  */
-export function clientHeaderHtml({ name, trainer }) {
-  const title = `<h1 class="client-head-name">${esc(displayName(name, 'Моя карточка'))}</h1>`;
+export function clientHeaderHtml({ name, avatarUrl = '', trainer }) {
+  // правка 6: the client's avatar next to their name, the trainer's next to «Тренер: …».
+  const title = `<h1 class="client-head-name">${avatarHtml({ name: displayName(name, ''), url: avatarUrl, size: 56, cls: 'client-head-avatar' })}<span>${esc(displayName(name, 'Моя карточка'))}</span></h1>`;
   if (!trainer?.id) {
     return `<header class="client-head">${title}<p class="client-head-trainer mut">Тренер пока не назначен</p></header>`;
   }
   return `<header class="client-head">${title}
- <p class="client-head-trainer">Тренер: <a href="#/trainers/${encodeURIComponent(trainer.id)}">${esc(displayName(trainer.name, 'ваш тренер'))}</a></p>
+ <p class="client-head-trainer">Тренер: ${avatarHtml({ name: trainer.name, url: trainer.avatarUrl, size: 28 })}<a href="#/trainers/${encodeURIComponent(trainer.id)}">${esc(displayName(trainer.name, 'ваш тренер'))}</a></p>
  <div class="client-head-actions">${writeToTrainerButton(trainer.id)}</div></header>`;
 }
 
@@ -77,7 +79,7 @@ export function trainerCardHtml(card, { canMessage = false, backHref = '#/client
   const bio = String(card.bio ?? '').trim();
   const empty = !rows.length && !bio && !photo;
   return `<h1>${esc(name)}</h1><div class="card trainer-card">
- ${photo ? `<img class="trainer-card-photo" src="${esc(photo)}" alt="Фото тренера ${esc(name)}">` : ''}
+ ${photo ? `<img class="trainer-card-photo" src="${esc(photo)}" alt="Фото тренера ${esc(name)}">` : avatarHtml({ name, size: 96, cls: 'trainer-card-initials' })}
  ${bio ? `<p>${esc(bio)}</p>` : ''}
  ${rows.length ? `<dl class="trainer-card-list">${rows.join('')}</dl>` : ''}
  ${empty ? '<p class="mut">Тренер пока не заполнил профиль.</p>' : ''}

@@ -17,6 +17,7 @@ import * as sessionRunView from './supabase/session-run-view.js';
 import * as sessionRun from './supabase/session-run.js';
 import * as ownWorkoutsView from './supabase/own-workouts-view.js';
 import * as sessionListView from './supabase/session-list-view.js';
+import * as avatarView from './supabase/avatar.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -78,7 +79,7 @@ async function render() {
   // Same session opens the app (prototype areas by account role).
   win().dbaSetSessionUser?.({
     id: session.user.id, role: profile?.account_role, name, email: session.user.email,
-    fullName: profile?.full_name || '', needs, intakeDismissed: dba.intake.intakePromptDismissed(session.user),
+    fullName: profile?.full_name || '', avatarUrl: profile?.avatar_url || '', needs, intakeDismissed: dba.intake.intakePromptDismissed(session.user),
   });
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
@@ -593,6 +594,8 @@ win().dbaCanEditSession = (detail, viewer) => dba.sessionEditor.canEditSession(d
 win().dbaOwnWorkoutsView = ownWorkoutsView;
 // раунд 2, правка 5: workout rows with the date on the left, «просрочена», sorted.
 win().dbaSessionListView = sessionListView;
+// раунд 2, правка 6: avatars (photo or initials) next to every name.
+win().dbaAvatar = avatarView;
 // раунд 2, правка 1: «Рабочие веса» as a list of performed exercises.
 win().dbaWorkingWeightsView = workingWeightsView;
 // раунд 2, правка 2: the week strip and the tonnage chart centred on the current week.

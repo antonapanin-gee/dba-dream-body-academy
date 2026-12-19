@@ -91,9 +91,9 @@ export async function getMyProgress(sb) {
 }
 
 /**
- * Save the signed-in trainer's public card: name, bio, phone, photo URL and
- * the extra fields. A photo that is not an http(s) URL (e.g. an uploaded
- * data: URL) stays local and is not written.
+ * Save the signed-in trainer's public card: name, bio, phone and the extra
+ * fields; `photo` (an http(s) URL, '' = none) only when given — a photo that is
+ * not an http(s) URL (e.g. a data: URL) is not written.
  * @param {any} sb
  * @param {{ name?: string, bio?: string, phone?: string, photo?: string, details?: Record<string, string> }} card
  */
@@ -107,9 +107,13 @@ export async function saveMyTrainerCard(sb, card) {
   };
   const name = String(card.name ?? '').trim().slice(0, 120);
   if (name) patch.full_name = name;
-  const photo = String(card.photo ?? '').trim();
-  if (!photo) patch.avatar_url = null;
-  else if (/^https?:\/\//i.test(photo) && photo.length <= 1024) patch.avatar_url = photo;
+  // правка 6: the photo is managed in «Фото профиля» (account.html) — without `photo`
+  // the avatar is left as it is.
+  if (card.photo !== undefined) {
+    const photo = String(card.photo ?? '').trim();
+    if (!photo) patch.avatar_url = null;
+    else if (/^https?:\/\//i.test(photo) && photo.length <= 1024) patch.avatar_url = photo;
+  }
   const res = await sb.from('profiles').update(patch).eq('id', me).select('*').single();
   // Before migration 20261217120000 the column does not exist yet: save the rest.
   if (res.error && /trainer_details/.test(String(res.error.message || ''))) {

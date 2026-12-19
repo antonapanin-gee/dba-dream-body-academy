@@ -21,6 +21,7 @@ import * as notifications from './notifications.js';
 import * as profile from './profile.js';
 import * as sessionRun from './session-run.js';
 import * as workoutShare from './workout-share.js';
+import * as avatar from './avatar.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -30,7 +31,8 @@ const supabase = createDbaClient({ createClient });
 const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft',
   'cleanName', 'nameProblem', 'normalizeEmail', 'emailProblem', 'profileErrorMessage', 'emailState',
   'restPreset', 'formatRest', 'restTimerState', 'parseSetFact', 'factForTick', 'exerciseProgress', 'sessionProgress', 'canRunSession',
-  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft', 'shareCardText', 'shareState']);
+  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft', 'shareCardText', 'shareState',
+  'avatarFileProblem', 'cropSquare', 'dragView', 'initials', 'avatarTone', 'safeAvatarUrl', 'avatarHtml', 'avatarPathFromUrl', 'avatarErrorMessage']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -53,4 +55,5 @@ export const dba = {
   profile: bind(profile),
   sessionRun: bind(sessionRun),
   workoutShare: bind(workoutShare),
+  avatar: bind(avatar),
 };

@@ -135,7 +135,25 @@ export function createClient() {
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },
-    storage: { from: () => ({}) },
+    // правка 6: Storage — an upload records the path, type and size (S.storage[bucket][path]);
+    // S.storageError makes the next upload fail; remove deletes the paths.
+    storage: {
+      from: (bucket) => ({
+        upload: async (path, blob, opts) => {
+          S.calls.push(['storage.upload', { bucket, path, type: blob?.type, size: blob?.size, upsert: opts?.upsert }]);
+          if (S.storageError) { const error = S.storageError; S.storageError = null; return { data: null, error }; }
+          S.storage = S.storage || {}; (S.storage[bucket] = S.storage[bucket] || {})[path] = { type: blob?.type, size: blob?.size };
+          (window.__stubBlobs = window.__stubBlobs || {})[`${bucket}/${path}`] = blob;
+          return { data: { path }, error: null };
+        },
+        getPublicUrl: (path) => ({ data: { publicUrl: `${location.origin}/storage/v1/object/public/${bucket}/${path}` } }),
+        remove: async (paths) => {
+          S.calls.push(['storage.remove', { bucket, paths }]);
+          for (const p of paths) if (S.storage?.[bucket]) delete S.storage[bucket][p];
+          return { data: [], error: null };
+        },
+      }),
+    },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
     removeChannel: () => {},
   };

@@ -146,6 +146,13 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .drawer-account a{color:#172012}
 .trainee-link{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);margin:var(--space-3) 0;border:1px solid #e2e6dc;border-radius:12px;background:#fbfcfa;color:#172012;text-decoration:none}
 .trainee-link:hover{border-color:#9fc92e;background:#f4fae4}
+.dba-avatar{display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;font-weight:700;color:#2f3d1d;background:#e3f0c8;line-height:1;user-select:none;vertical-align:middle}
+.dba-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.trainee-link-name{display:flex;align-items:center;gap:var(--space-3)}
+.name-with-avatar{display:flex;align-items:center;gap:var(--space-3)}.name-with-avatar>span:last-child{min-width:0;overflow-wrap:anywhere}
+.client-head-name{display:flex;align-items:center;gap:var(--space-3)}
+.client-head-trainer .dba-avatar{margin:0 6px 0 2px}
+.trainer-card-initials{margin-bottom:var(--space-3);border-radius:16px}
 body.menu-open{overflow:hidden}
 [hidden]{display:none!important}
 /* DBA-M01 «Завершение регистрации» / «Новый пароль» */
@@ -642,10 +649,10 @@ function dbaSetSessionUser(p){
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
  if(user&&user.id===p.id&&user.role===role){
   const needsChanged=JSON.stringify(user.needs)!==JSON.stringify(needs);
-  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',needs,intakeDismissed:!!p.intakeDismissed});
+  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed});
   if(needsChanged&&!authUi.busy&&['auth-complete','invite'].includes(routeFromHash().type))render();else nav();
   return}
- user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',needs,intakeDismissed:!!p.intakeDismissed};
+ user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed};
  myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};intakeUi={...NO_INTAKE_UI};
  const routeType=routeFromHash().type;
  // An invited account that never set its password goes back to the form on any page.
@@ -739,7 +746,7 @@ function trainerClients(pend){scheduleCooldownRefresh();return `
  ${trainerData.status==='ready'&&trainerData.clients.length?trainerData.clients.map(link=>{
   const id=link.client?.id||link.client_id||link.id;
   return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}">
-   <b>${esc(link.client?.full_name||'Клиент')}</b>
+   <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
    ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
   </a>`}).join(''):trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
  <h3>Ожидают ответа</h3>
@@ -774,7 +781,7 @@ function trainerClientDetail(id){
  const client=S.clients.find(item=>item.id===id);
  const active=link.status==='active';
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
- <h1>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</h1>
+ <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
@@ -804,13 +811,14 @@ function trainerProfile(){
   if(myTrainerProfile.status==='error')return `<div class="grid"><div class="card"><h2>Мой профиль</h2><p>Не удалось загрузить профиль: ${esc(myTrainerProfile.error)}</p><button type="button" onclick="myTrainerProfile.status='idle';render()">Повторить</button></div></div>`}
  const pr=trainerProfileData();
  return `<div class="grid"><div class="card"><h2>Мой профиль</h2>
- ${pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}
+ ${user?.role==='trainer'?`<div class="name-with-avatar">${avatarHtml(pr.name,pr.photo,96)}<a href="account.html" data-avatar-edit>${pr.photo?'Изменить фото':'Добавить фото'} — в «Аккаунте»</a></div>`
+  :pr.photo?`<img src="${esc(pr.photo)}" alt="Фото тренера" style="width:140px;height:140px;object-fit:cover;border-radius:16px">`:'<div class="mut">Фото пока не добавлено</div>'}
  <h3>${esc(pr.name)}</h3><div>${esc(pr.info)}</div>
  <div class="mut">Соцсети: ${esc(pr.social)}</div><div class="mut">Телефон: ${esc(pr.phone)} · ${esc(pr.contact)}</div>
  <div class="mut">Где работаю: ${esc(pr.work)}</div><div>Регалии: ${esc(pr.credentials)}</div><p>${esc(pr.about)}</p></div>
  <div class="card"><h2>Редактировать профиль</h2>${user?.role==='trainer'?`<p class="mut">Этот профиль видят ваши клиенты в карточке тренера. <a href="#/trainers/${encodeURIComponent(user.id)}">Как видит клиент</a></p>`:''}
- <label>Фото (ссылка)</label><input id="prPhoto" value="${esc(pr.photo)}" placeholder="https://...">
- <label>Или загрузить фото</label><input id="prPhotoFile" type="file" accept="image/*" onchange="loadPhoto(this)">
+ ${user?.role==='trainer'?'<p class="mut">Фото профиля загружается и кадрируется в «Аккаунте» — оно же видно клиентам.</p>':`<label>Фото (ссылка)</label><input id="prPhoto" value="${esc(pr.photo)}" placeholder="https://...">
+ <label>Или загрузить фото</label><input id="prPhotoFile" type="file" accept="image/*" onchange="loadPhoto(this)">`}
  <label>Имя</label><input id="prName" value="${esc(pr.name)}">
  <label>Информация / специализация</label><input id="prInfo" value="${esc(pr.info)}">
  <label>Соцсети</label><input id="prSocial" value="${esc(pr.social)}">
@@ -822,15 +830,16 @@ function trainerProfile(){
  <button class="pri" onclick="saveProfile()">Сохранить профиль</button></div></div>`}
 function loadPhoto(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{$('prPhoto').value=r.result;toast('Фото загружено, нажмите «Сохранить профиль»')};r.readAsDataURL(f)}
-function saveProfile(){const pr={photo:$('prPhoto').value.trim(),name:$('prName').value.trim()||'Тренер',
+function saveProfile(){const pr={photo:$('prPhoto')?$('prPhoto').value.trim():'',name:$('prName').value.trim()||'Тренер',
  info:$('prInfo').value,social:$('prSocial').value,phone:$('prPhone').value,contact:$('prContact').value,
  work:$('prWork').value,credentials:$('prCred').value,about:$('prAbout').value};
  if(user?.role!=='trainer'){S.trainerProfile=pr;save();render();toast('Профиль сохранён');return}
  if(typeof window.dbaSaveMyTrainerCard!=='function')return toast('Сервис профиля пока недоступен');
  if(myTrainerProfile.saving)return;
  myTrainerProfile.saving=true;
- const localPhoto=pr.photo&&!/^https?:\/\//i.test(pr.photo);
- window.dbaSaveMyTrainerCard({name:pr.name,bio:pr.about,phone:pr.phone,photo:localPhoto?(myTrainerProfile.card?.avatarUrl||''):pr.photo,
+ // правка 6: the photo is the avatar from «Аккаунт» — not sent from here.
+ const localPhoto=false;
+ window.dbaSaveMyTrainerCard({name:pr.name,bio:pr.about,phone:pr.phone,
   details:{info:pr.info,social:pr.social,contact:pr.contact,work:pr.work,credentials:pr.credentials}})
   .then(()=>{myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};render();
    toast(localPhoto?'Профиль сохранён. Фото из файла клиенты не увидят — укажите ссылку на фото':'Профиль сохранён — клиенты видят его в карточке тренера')})
@@ -1351,7 +1360,7 @@ function client(route){
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p class="mut">Загрузка вашей карточки…</p></div>`;
  if(myCard.status==='error')
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p>Не удалось загрузить карточку: ${esc(myCard.error)}</p><button type="button" onclick="reloadMyCard()">Повторить</button></div>`;
- const p=myCard.progress,header=view.clientHeaderHtml({name,trainer:myCard.trainer});
+ const p=myCard.progress,header=view.clientHeaderHtml({name,avatarUrl:user.avatarUrl,trainer:myCard.trainer});
  // правка 2: «Мои тренировки» — вкладки «Тренировки тренера» / «Мои тренировки», ниже общий «Прогресс».
  // Пусто, пока нет ни одной тренировки: вес из анкеты сам по себе прогрессом не считается.
  const nothing=!p.upcoming.length&&!p.recent.length;
@@ -1526,6 +1535,8 @@ function ensureTraineeProgress(id){
   .finally(()=>{const r=routeFromHash();if(r.type==='trainee'&&r.id===id)render()})}
 function reloadTraineeProgress(){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
 function setProgressExercise(exerciseId){traineeProgress.exerciseId=traineeProgress.exerciseId===exerciseId?'':exerciseId;render()}
+// раунд 2, правка 6: the avatar (photo or initials) next to a name; empty until the module loads.
+function avatarHtml(name,url,size=40,cls=''){return window.dbaAvatar?window.dbaAvatar.avatarHtml({name,url,size,cls}):''}
 function dayLabel(value){if(!value)return'без даты';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(d)}
 function sessionStatusLabel(status){return{planned:'запланирована',in_progress:'идёт сейчас',completed:'выполнена',skipped:'пропущена',cancelled:'отменена'}[status]||status}
 function svgLineChart(values){
@@ -1943,6 +1954,7 @@ async function loadChatThread(id){
    kind:conv?.kind||'direct',
    title:conv?.kind==='group'?(conv.title||'Группа'):(other?.profiles?.full_name||'Собеседник'),
    otherUserId:other?.user_id||'',
+   otherAvatarUrl:conv?.kind==='group'?'':(other?.profiles?.avatar_url||''),
    otherReadAt:other?.last_read_at||null};
   render();
   scrollChatToBottom();
@@ -1984,7 +1996,7 @@ function chatThreadView(id){
  if(chatThread.status==='error')return `<h1>Сообщения</h1><div class="card"><p>Не удалось открыть диалог: ${esc(chatThread.error)}</p><p><a class="btnlink" href="#/chat">К списку диалогов</a></p></div>`;
  const rec=chatThread.recording;
  return `<p><a href="#/chat">← Все диалоги</a></p>
- <h1>${esc(chatThread.title||'Диалог')}</h1>
+ <h1 class="name-with-avatar">${avatarHtml(chatThread.title,chatThread.otherAvatarUrl,44)}<span>${esc(chatThread.title||'Диалог')}</span></h1>
  <div class="card">
   <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut">Сообщений пока нет. Напишите первое!</p>'}</div>
   ${rec?`<div class="row" style="align-items:center;margin-top:10px">
