@@ -12,7 +12,7 @@
    - **миграции** — вручную: Actions → «Supabase deploy» → `dry_run = false`.
      **Перед первым релизом с миграциями в раунде** — снимок базы (ниже).
 3. Живая проверка на dba.geepix.art (задачи «Supabase app check»).
-4. Тег версии на коммите деплоя: Actions → «Release tag» (`version`, `sha`, `notes`) —
+4. Тег версии на коммите деплоя: Actions → «Release tag» (`version`, `sha`, `notes`) создаёт GitHub Release и тег —
    тег ставится только на коммит из `main` и никогда не переставляется. Строка в таблице ниже.
 
 Новые функции раунда — за флагами `js/features.js` (прецедент: `foodCatalogue`), где это разумно:

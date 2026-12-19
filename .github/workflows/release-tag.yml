@@ -1,6 +1,7 @@
 # Задача 0 (раунд 2): a version tag vMAJOR.MINOR.PATCH on the main commit that was deployed and
 # verified (RELEASES.md). Run manually: Actions -> «Release tag» -> version + commit.
-# Never moves or overwrites an existing tag; the commit must be on main.
+# Never moves or overwrites an existing tag; the commit must be on main. The tag comes with a
+# GitHub Release of the same name (Releases page).
 name: Release tag
 
 on:
@@ -33,6 +34,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       SHA_IN: ${{ inputs.sha }}
       NOTES: ${{ inputs.notes }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,8 +48,12 @@ jobs:
           if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
             echo "::error::tag $VERSION already exists on $(git rev-parse "$VERSION^{commit}") — tags are never moved"; exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$VERSION" "$sha" -m "$VERSION${NOTES:+ — $NOTES}"
-          git push origin "refs/tags/$VERSION"
-          echo "tagged $VERSION -> $(git rev-parse --short "$sha"): $(git log -1 --format=%s "$sha")"
+          # A tag pushed by GITHUB_TOKEN on a commit that adds workflow files is refused (no
+          # `workflows` permission), so the tag is created through the Releases API instead —
+          # a GitHub Release «vX.Y.Z» on that commit, notes = the input line + RELEASES.md.
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$sha" \
+            --title "$VERSION" --notes "${NOTES:-$VERSION}
+
+          Что вошло и как откатить: RELEASES.md"
+          git fetch -q --tags origin
+          echo "tagged $VERSION -> $(git rev-parse --short "$VERSION^{commit}"): $(git log -1 --format=%s "$sha")"
