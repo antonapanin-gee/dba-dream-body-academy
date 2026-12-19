@@ -33,6 +33,8 @@
 #                    Resend's test inbox delivered+...@resend.dev; test users deleted); also the
 #                    password-reset letter
 #   email-auth-e2e   the quick variant of email-e2e: registration + password reset only
+#   db-snapshot      full logical backup of the live database (app schemas + auth/storage data),
+#                    encrypted with SUPABASE_DB_PASSWORD, kept 90 days as an artifact (RELEASES.md)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
@@ -61,7 +63,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -83,6 +85,10 @@ on:
         description: "set-smtp: Auth e-mails per hour (rate_limit_email_sent)"
         type: string
         default: "30"
+      snapshot_label:
+        description: "db-snapshot: label in the artifact name, e.g. before-v1.1.0"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -895,6 +901,69 @@ jobs:
             | jq '{ custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_port, rate_limit_email_sent }'
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
             | jq -r '[.[].name] as $n | ["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
+
+  db-snapshot:
+    # Задача 0 (раунд 2, 2026-12-19): a full logical backup of the live database BEFORE a release
+    # that applies migrations (migrations are forward-only; this is the way back for DATA).
+    #   * schema + data of the app schemas (public, private) and the data of auth.users /
+    #     auth.identities / storage.buckets / storage.objects (object METADATA — the voice files
+    #     themselves stay in Storage);
+    #   * the dump is ENCRYPTED with the database password (repository secret SUPABASE_DB_PASSWORD)
+    #     before it is uploaded: this repository and its artifacts are public, and whoever can
+    #     decrypt it can already open the database. Kept 90 days as an artifact.
+    # Restore: see RELEASES.md «Откат базы». Also prints the platform backups the plan offers.
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'db-snapshot'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGSSLMODE: require
+      PGHOST: aws-2-us-east-1.pooler.supabase.com
+      PGPORT: "5432"
+      PGDATABASE: postgres
+      SNAP_LABEL: ${{ inputs.snapshot_label }}
+    steps:
+      - name: Check the secrets (presence only)
+        run: |
+          test -n "$PGPASSWORD" || { echo "::error::SUPABASE_DB_PASSWORD secret is missing"; exit 1; }
+          echo "PGUSER=postgres.$PROJECT_REF" >> "$GITHUB_ENV"
+          label="${SNAP_LABEL:-manual}"; [[ "$label" =~ ^[A-Za-z0-9._-]{1,40}$ ]] || { echo "::error::snapshot_label: letters, digits, . _ - only"; exit 1; }
+          echo "SNAP_NAME=dba-db-$(date -u +%Y%m%dT%H%M%SZ)-$label" >> "$GITHUB_ENV"
+      - name: Platform backups (what Supabase itself keeps)
+        run: |
+          curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/database/backups" \
+            | jq '{ region, pitr_enabled, walg_enabled, backups: ((.backups // []) | map({inserted_at, status, is_physical_backup})) }' \
+            || echo "backups endpoint unavailable"
+      - name: pg_dump matching the server version
+        run: |
+          major="$(psql -XAtc 'show server_version_num' | cut -c1-2)"
+          echo "server major version: $major"
+          sudo apt-get -qq install -y postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get -qq install -y "postgresql-client-$major" >/dev/null
+          echo "PGBIN=/usr/lib/postgresql/$major/bin" >> "$GITHUB_ENV"
+      - name: Dump (row counts printed, no data)
+        run: |
+          mkdir -p "$RUNNER_TEMP/snap" && cd "$RUNNER_TEMP/snap"
+          "$PGBIN/pg_dump" --no-owner --no-privileges -n public -n private -f app-schema-and-data.sql
+          "$PGBIN/pg_dump" --no-owner --no-privileges --data-only \
+            -t auth.users -t auth.identities -t storage.buckets -t storage.objects -f auth-storage-data.sql
+          psql -XAt -c "select 'public.' || relname || ': ' || n_live_tup from pg_stat_user_tables where schemaname = 'public' order by relname" | head -60
+          psql -XAt -c "select 'auth.users: ' || count(*) from auth.users"
+          psql -XAt -c "select 'migrations applied: ' || count(*) || ', last ' || max(version) from supabase_migrations.schema_migrations"
+          ls -l
+          tar czf "$SNAP_NAME.tar.gz" app-schema-and-data.sql auth-storage-data.sql
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PGPASSWORD -in "$SNAP_NAME.tar.gz" -out "$SNAP_NAME.tar.gz.enc"
+          sha256sum "$SNAP_NAME.tar.gz.enc" | tee "$SNAP_NAME.sha256"
+          rm -f app-schema-and-data.sql auth-storage-data.sql "$SNAP_NAME.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SNAP_NAME }}
+          path: |
+            ${{ runner.temp }}/snap/*.enc
+            ${{ runner.temp }}/snap/*.sha256
+          retention-days: 90
+          if-no-files-found: error
 
   set-auth-urls:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-auth-urls'
