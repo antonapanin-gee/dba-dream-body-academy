@@ -16,6 +16,7 @@ import * as sessionView from './supabase/session-view.js';
 import * as sessionRunView from './supabase/session-run-view.js';
 import * as sessionRun from './supabase/session-run.js';
 import * as ownWorkoutsView from './supabase/own-workouts-view.js';
+import * as sessionListView from './supabase/session-list-view.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -590,6 +591,8 @@ win().dbaGetSessionDetail = (sessionId) => dba.sessionEditor.getSessionDetail(se
 win().dbaCanEditSession = (detail, viewer) => dba.sessionEditor.canEditSession(detail, viewer);
 // правка 2: the client's own workouts — tabs, source tags, create / «Повторить».
 win().dbaOwnWorkoutsView = ownWorkoutsView;
+// раунд 2, правка 5: workout rows with the date on the left, «просрочена», sorted.
+win().dbaSessionListView = sessionListView;
 // раунд 2, правка 1: «Рабочие веса» as a list of performed exercises.
 win().dbaWorkingWeightsView = workingWeightsView;
 // раунд 2, правка 2: the week strip and the tonnage chart centred on the current week.

@@ -264,8 +264,20 @@ body.menu-open{overflow:hidden}
 .ww-chart{padding:0 var(--space-3) var(--space-2)}
 @media (max-width:480px){.ww-head{grid-template-columns:1fr}.ww-last{text-align:left;white-space:normal}}
 .session-row-meta{white-space:nowrap}
+.session-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.session-row-main .session-row-meta{font-size:13px}
+.session-when{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:0 0 126px;width:126px;min-width:0;line-height:1.2}
+.session-date{font-size:17px;font-weight:700;color:#1d2a10;font-variant-numeric:tabular-nums}
+.session-rel{font-size:13px;font-weight:600;color:#5b7d0e}
+.session-status{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:#eef2e6;color:#4a5a35}
+.session-status[data-status="in_progress"]{background:#e3f0c8;color:#3d5a08}
+.session-status[data-status="completed"]{background:#e3f0c8;color:#3d5a08}
+.session-status[data-status="skipped"],.session-status[data-status="cancelled"]{background:#f1f1ef;color:#6b6b66}
+.session-status[data-status="overdue"]{background:#fde8e6;color:#a3261b}
+.session-row.is-overdue{border-left:4px solid #c9372c;padding-left:calc(var(--space-3) - 3px)}
 .session-row-chevron{color:#5b7d0e;font-size:20px;line-height:1}
-@media (max-width:480px){.session-row{flex-wrap:wrap}.session-row-title{flex-basis:calc(100% - 32px)}.session-row-meta{order:3;flex-basis:100%;white-space:normal}}
+@media (max-width:480px){.session-row{flex-wrap:wrap}.session-row-title{flex-basis:calc(100% - 32px)}.session-row-meta{order:3;flex-basis:100%;white-space:normal}
+ .session-row:has(.session-when){flex-wrap:nowrap;align-items:flex-start}.session-row-main .session-row-title{flex-basis:auto}
+ .session-when{flex-basis:112px;width:112px}.session-row-chevron{align-self:center}}
 .session-back{display:inline-block;margin-top:var(--space-2);border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:var(--space-2) var(--space-3);color:inherit;text-decoration:none}
 .session-back:hover{background:#f7faef}
 .session-title{margin-top:0}
@@ -1349,8 +1361,7 @@ function client(route){
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
  const list=tab==='own'?split.own:split.trainer,href=s=>'#/client/sessions/'+encodeURIComponent(s.id);
- const rows=(list.upcoming.length?`<h3>Предстоящие</h3>${list.upcoming.map(s=>sessionRowHtml(s,href(s),`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`,O.sourceTagHtml(s.source,'client'))).join('')}`:'')
-  +(list.recent.length?`<h3>Выполненные</h3>${list.recent.map(s=>sessionRowHtml(s,href(s),esc(dayLabel(s.scheduled_on)),O.sourceTagHtml(s.source,'client')+(s.status==='skipped'?' <span class="tag">пропущена</span>':''))).join('')}`:'');
+ const rows=sessionListsHtml(list,{href,extra:s=>O.sourceTagHtml(s.source,'client')});
  const empty=tab==='own'?'<p>Вы ещё не создавали своих тренировок. Соберите тренировку из каталога упражнений и занимайтесь по ней — с фактом по подходам и опросником.</p>'
   :hasTrainer?'<p>Тренер пока ничего не назначил: тренировки от тренера появятся здесь.</p>':'<p>Тренировки от тренера появятся здесь, когда у вас будет тренер.</p>';
  const create=tab==='own'?'<a class="btnlink" href="#/client/workouts/new" data-own-create>＋ Создать тренировку</a>':'';
@@ -1537,6 +1548,15 @@ function traineeProgressBlock(id){
 // карточка клиента у тренера (viewer='trainer') и своя карточка клиента (viewer='client').
 // DBA-M06 (задание 3): каждая тренировка — строка-ссылка; открывает саму тренировку
 // (у тренера — с правкой на месте, у клиента — просмотр). sessionHref(s) даёт адрес.
+// раунд 2, правка 5: the rows come from dbaSessionListView (date on the left, large, with
+// «сегодня / завтра / вчера», the status under it, «просрочена»; upcoming nearest first,
+// finished newest first). The plain rows below are the fallback while the module loads.
+function sessionListsHtml(list,{href,extra=()=>'',effort=false}){
+ const V=window.dbaSessionListView;
+ if(V)return V.sessionListsHtml(list,{href,extra,effort});
+ const row=(s,meta)=>sessionRowHtml(s,href(s),meta,extra(s)+(s.status==='skipped'?' <span class="tag">пропущена</span>':''));
+ return (list.upcoming.length?`<h3>Предстоящие</h3>${list.upcoming.map(s=>row(s,`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`)).join('')}`:'')
+  +(list.recent.length?`<h3>Выполненные</h3>${list.recent.map(s=>row(s,`${esc(dayLabel(s.scheduled_on))}${effort&&s.perceived_effort?` · RPE ${esc(s.perceived_effort)}`:''}`)).join('')}`:'')}
 function sessionRowHtml(s,href,meta,extra=''){
  return `<a class="session-row" href="${esc(href)}" data-session-row="${esc(s.id)}" aria-label="Открыть тренировку ${esc(s.title)}"><span class="session-row-title">${esc(s.title)}${extra}</span><span class="session-row-meta mut">${meta}</span><span class="session-row-chevron" aria-hidden="true">›</span></a>`}
 function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',onExercise,sessionHref=()=>'#',sessionsHtml=''}){
@@ -1550,8 +1570,7 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
    :`<div class="card"><h2>Тренировки</h2><p>У клиента пока нет тренировок. Назначьте первую — кнопка «Добавить тренировку» выше.</p>${active?`<p><a class="btnlink" href="${assignHref}">＋ Добавить тренировку</a></p>`:''}</div>`;
  }else{
   html+=`<div class="card"><h2>Тренировки</h2>
-  ${p.upcoming.length?`<h3>Предстоящие</h3>${p.upcoming.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))} · ${esc(sessionStatusLabel(s.status))}`,srcTag(s))).join('')}`:''}
-  ${p.recent.length?`<h3>Выполненные</h3>${p.recent.map(s=>sessionRowHtml(s,sessionHref(s),`${esc(dayLabel(s.scheduled_on))}${s.perceived_effort?` · RPE ${esc(s.perceived_effort)}`:''}`,srcTag(s)+(s.status==='skipped'?' <span class="tag">пропущена</span>':''))).join('')}`:''}
+  ${sessionListsHtml(p,{href:sessionHref,extra:srcTag,effort:true})}
   </div>`;
  }
  html+='<div class="card"><h2>Прогресс</h2>';

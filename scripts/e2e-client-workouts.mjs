@@ -4,6 +4,8 @@
 //   runs it (fact per set + questionnaire) and «Повторить» it on a new date; every workout is
 //   tagged «сам» / «от тренера»; the trainer sees the client's own workout tagged «создал сам»,
 //   read-only — and the database refuses the trainer's edits of it.
+//   Раунд 2, правка 5: the rows show the date left of the title, «завтра», and an overdue
+//   planned workout (two days ago) first, «просрочена».
 // Temporary, pre-confirmed trainer and client (dba-e2e-test+…@example.com) are created with
 // the admin key and deleted at the end; everything else uses the public key, like a browser.
 //
@@ -93,6 +95,8 @@ try {
   check('catalogue exercises available', !!exB, `${exA?.name}; ${exB?.name}`);
   const template = await createWorkoutTemplate(trainerApi, { title: TRAINER_TITLE, exercises: [{ exercise_id: exB.id, target_sets: 2, target_reps: 12, target_weight_kg: 20 }] });
   const trainerSessionId = await assignTemplate(trainerApi, { templateId: template.id, clientId, scheduledOn: day(1) });
+  // раунд 2, правка 5: one more, two days ago and still planned -> «просрочена».
+  const overdueSessionId = await assignTemplate(trainerApi, { templateId: template.id, clientId, scheduledOn: day(-2) });
   check('the trainer assigned a workout', !!trainerSessionId);
 
   // ---- the client, phone-sized: two tabs, create their own workout, run it, «Повторить».
@@ -109,6 +113,17 @@ try {
   await page.waitForSelector(`#client-tabpanel [data-session-row="${trainerSessionId}"]`, { timeout: 30000 });
   check('client: the trainer\'s workout is in «Тренировки тренера», tagged «от тренера»',
     await page.locator(`[data-session-row="${trainerSessionId}"] .src-tag[data-source="trainer"]`).count() === 1);
+  // правка 5: the date on the left of the title (large, bold), «завтра», status under it;
+  // the overdue one first, «просрочена».
+  const when = await page.$$eval('#client-tabpanel [data-session-row]', (rows) => rows.map((r) => ({ id: r.dataset.sessionRow,
+    rel: r.querySelector('.session-rel')?.textContent || '', status: r.querySelector('.session-status')?.textContent || '',
+    overdue: r.classList.contains('is-overdue'),
+    left: (r.querySelector('.session-date')?.getBoundingClientRect().right ?? 1e9) <= (r.querySelector('.session-row-title')?.getBoundingClientRect().left ?? 0) + 1,
+    weight: Number(getComputedStyle(r.querySelector('.session-date') || r).fontWeight) })));
+  check('client (правка 5): the overdue workout first, «просрочена»; then the one «завтра», «запланирована»', when.length === 2
+    && when[0].id === overdueSessionId && when[0].overdue && when[0].status === 'просрочена'
+    && when[1].id === trainerSessionId && when[1].rel === 'завтра' && when[1].status === 'запланирована' && !when[1].overdue, JSON.stringify(when));
+  check('client (правка 5): the date stands left of the title, bold', when.every((w) => w.left && w.weight >= 700));
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-own-tab-trainer-390.png'), fullPage: true });
   await page.locator('[role="tab"][href="#/client?tab=own"]').tap();
   await page.waitForSelector('[data-tab-panel="own"] [data-own-create]', { timeout: 30000 });

@@ -176,4 +176,27 @@ select tests.ok(:'empty_prog'::jsonb -> 'working_weights' ->> 'default_exercise_
 select tests.ok(:'empty_prog'::jsonb ->> 'last_activity_at' is null, 'empty client: no activity');
 reset role;
 
+-- ------------------------------------------------------------- правка 5: overdue workouts
+-- A planned workout whose day has passed stays in `upcoming` for 30 days (the list marks it
+-- «просрочена»), nearest first; an older one and finished ones are not upcoming.
+insert into public.workout_sessions (id, client_id, trainer_id, title, scheduled_on, status) values
+  ('e0000000-0000-0000-0000-000000000206', '00000000-0000-0000-0000-000000001722', '00000000-0000-0000-0000-000000001721',
+   'Просроченная', current_date - 5, 'planned'),
+  ('e0000000-0000-0000-0000-000000000207', '00000000-0000-0000-0000-000000001722', '00000000-0000-0000-0000-000000001721',
+   'Брошенная', current_date - 31, 'planned'),
+  ('e0000000-0000-0000-0000-000000000208', '00000000-0000-0000-0000-000000001722', '00000000-0000-0000-0000-000000001721',
+   'Без даты', null, 'planned'),
+  ('e0000000-0000-0000-0000-000000000209', '00000000-0000-0000-0000-000000001722', '00000000-0000-0000-0000-000000001721',
+   'Начатая вчера', current_date - 1, 'in_progress');
+select tests.login('00000000-0000-0000-0000-000000001722');
+select public.get_trainee_progress('00000000-0000-0000-0000-000000001722') as due_prog \gset
+select tests.ok((select string_agg(u ->> 'title', ' | ' order by ord)
+                   from jsonb_array_elements(:'due_prog'::jsonb -> 'upcoming') with ordinality as x(u, ord))
+  = 'Просроченная | Начатая вчера | Силовая Г | Без даты',
+  'upcoming: the overdue one (−5 days) first, then by date, undated last; −31 days is not listed');
+select tests.ok(:'due_prog'::jsonb -> 'upcoming' -> 0 ->> 'scheduled_on' = (current_date - 5)::text
+  and :'due_prog'::jsonb -> 'upcoming' -> 0 ->> 'status' = 'planned', 'the overdue one keeps its day and status');
+select tests.ok(jsonb_array_length(:'due_prog'::jsonb -> 'recent') = 4, 'recent unchanged: overdue planned ones are not finished');
+reset role;
+
 select 'All trainee progress assertions passed' as result;
