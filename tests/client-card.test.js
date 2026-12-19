@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createFakeSupabase } from './fake-supabase.js';
 import { clientHeaderHtml, clientEmptyHtml, trainerCardHtml, safePhotoUrl } from '../js/supabase/client-card-view.js';
 import * as ownWorkoutsView from '../js/supabase/own-workouts-view.js';
+import * as sessionListView from '../js/supabase/session-list-view.js';
 import { getMyTrainer, getMyProgress, getTrainerCard, saveMyTrainerCard, cleanTrainerDetails } from '../js/supabase/my-trainer.js';
 import { normalizeProgress } from '../js/supabase/trainee-progress.js';
 import { intakeOverallStatus } from '../js/supabase/intake-view.js';
@@ -140,11 +141,12 @@ test('regression: client() no longer renders the prototype seed client', () => {
 
 /** Run client() from index.html with stubbed browser state. S is NOT defined: any seed access throws. */
 function runClientCard({ trainer, progress }) {
-  const names = ['ensureMyCard', 'client', 'clientSessionsCardHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart'];
+  const names = ['ensureMyCard', 'client', 'clientSessionsCardHtml', 'sessionListsHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart'];
   const source = names.map(extract).join('\n');
   const window = {
     dbaClientCardView: { clientHeaderHtml, clientEmptyHtml },
     dbaOwnWorkoutsView: ownWorkoutsView,
+    dbaSessionListView: sessionListView,
     dbaGetMyTrainer: async () => trainer,
     dbaGetMyProgress: async () => normalizeProgress(progress),
   };
@@ -194,7 +196,7 @@ test('once the trainer assigns a workout, the client card lists it', async () =>
   assert.match(out, /Спина и плечи/);
   assert.doesNotMatch(out, /Тренер пока ничего не назначил/);
   // DBA-M06 task 3: the workout is a row-link that opens it (read-only for the client).
-  assert.match(out, /<a class="session-row" href="#\/client\/sessions\/s1"[^>]*aria-label="Открыть тренировку Спина и плечи"/);
+  assert.match(out, /<a class="session-row" href="#\/client\/sessions\/s1"[^>]*aria-label="Открыть тренировку Спина и плечи, [^"]*20 дек[^"]*"/);
 });
 
 // ------------------------------------------------------------------ task 3: trainer card
@@ -203,10 +205,10 @@ test('once the trainer assigns a workout, the client card lists it', async () =>
  * @param {{ intake?: any, intakeStatus?: string }} [opts]
  */
 function runTraineeCard({ intake = null, intakeStatus = 'ready' } = {}) {
-  const names = ['sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart',
+  const names = ['sessionListsHtml', 'sessionRowHtml', 'progressCardsHtml', 'dayLabel', 'sessionStatusLabel', 'svgLineChart',
     'traineeIntakeStatus', 'toggleTraineeIntake', 'traineeIntakeBlock'];
   const source = names.map(extract).join('\n');
-  const window = { dbaIntakeView: { intakeOverallStatus, intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };
+  const window = { dbaSessionListView: sessionListView, dbaIntakeView: { intakeOverallStatus, intakeSummaryHtml: (i) => `<div class="card intake-summary">ANKETA ${i ? i.goal_code : 'пусто'}</div>` } };
   const document = { querySelector: () => null };
   const run = new Function('window', 'document', `
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -248,11 +250,16 @@ test('task 3: collapsed row shows the questionnaire status', () => {
 test('task 3: trainer card workouts are row-links to the session (upcoming and finished)', () => {
   const { progressCardsHtml } = runTraineeCard();
   const p = normalizeProgress({
-    upcoming: [{ id: 's1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }],
-    recent: [{ id: 's0', title: '<i>Ноги</i>', scheduled_on: '2026-12-10', status: 'skipped' }],
+    upcoming: [{ id: 's1', title: 'TEST ARms day', scheduled_on: '2099-12-20', status: 'planned' },
+      { id: 's9', title: 'Забытая', scheduled_on: '2020-01-10', status: 'planned' }],
+    recent: [{ id: 's0', title: '<i>Ноги</i>', scheduled_on: '2026-12-10', status: 'skipped', perceived_effort: 7 }],
   });
   const out = progressCardsHtml(p, { viewer: 'trainer', active: true, sessionHref: (s) => `#/trainees/c1/sessions/${s.id}` });
-  assert.match(out, /<a class="session-row" href="#\/trainees\/c1\/sessions\/s1"[^>]*>.*TEST ARms day.*запланирована/s);
+  // правка 5: the date column (date, status) stands left of the title; overdue first and marked.
+  assert.match(out, /<a class="session-row" href="#\/trainees\/c1\/sessions\/s1"[^>]*><span class="session-when"[^>]*><span class="session-date">20 дек 2099<\/span><span class="session-status" data-status="planned">запланирована<\/span><\/span>.*TEST ARms day/s);
+  assert.ok(out.indexOf('data-session-row="s9"') < out.indexOf('data-session-row="s1"'), 'the overdue one is the nearest');
+  assert.match(out, /class="session-row is-overdue" href="#\/trainees\/c1\/sessions\/s9"[^>]*>.*просрочена/);
+  assert.match(out, /data-status="skipped">пропущена<\/span>.*RPE 7/s);
   assert.match(out, /href="#\/trainees\/c1\/sessions\/s0"/);
   assert.match(out, /&lt;i&gt;Ноги&lt;\/i&gt;/);
   assert.doesNotMatch(out, /<div class="row"[^>]*><span>TEST ARms day/, 'no plain-text rows any more');

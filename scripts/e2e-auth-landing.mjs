@@ -275,8 +275,8 @@ for (const [label, intake] of [['empty', null], ['filled', { client_id: 'c9', bi
   // правка 3: red flags of the medical block on top of the card.
   const flags = await page.textContent('.red-flags');
   if (!intake) check('L card, empty: «медблок анкеты не заполнен» on top', flags.includes('медблок анкеты не заполнен'));
-  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `trainee-flags-${label}.png`), fullPage: true });
   else check('L card, filled: red flag «Травмы и операции: Колено» on top', flags.includes('Красные флаги') && flags.includes('Травмы и операции') && flags.includes('Колено'), flags);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `trainee-flags-${label}.png`), fullPage: true });
   check(`L card (${label}): no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -418,6 +418,32 @@ for (const width of [1280, 390]) {
     && (await page.textContent('#dba-exercise-shown')).includes('в группе «Кардио»'), await page.textContent('#dba-exercise-shown'));
   if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `catalogue-big-groups-${width}.png`), fullPage: false });
   check(`Y ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+// Y2. правка 4: the favourites panel of the catalogue (#/favorites) filters by the big group
+// that list_favorite_exercises returns (big_group) — one group per exercise.
+for (const width of [1280, 390]) {
+  const fav = (id, name, groups, big) => ({ id, name, name_en: '', muscle_group: '', muscle_groups: groups, big_group: big, owner_id: null, use_count: 0 });
+  const favs = [fav('f1', 'Австралийские подтягивания', ['back', 'biceps'], 'back'), fav('f2', 'JM-жим', ['triceps'], 'arms'),
+    { ...fav('f3', 'Моё без группы', [], null), owner_id: 'ty2' }];
+  const user = { id: 'ty2', email: 'ty2@example.com', user_metadata: {} };
+  const { page, ctx, errors } = await open(BASE + '#/catalogue', { hashValid: true, user, storedSession: true,
+    profile: { id: 'ty2', account_role: 'trainer', full_name: 'Тренер Y2' }, tables: { exercises: [], muscle_groups: [{ code: 'neck' }] },
+    rpc: { list_favorite_exercises: { data: favs, error: null } } });
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForSelector('#dba-fav-toggle', { timeout: 10000 });
+  await page.click('#dba-fav-toggle');
+  await page.waitForSelector('#dba-fav-muscle', { timeout: 10000 });
+  const names = () => page.locator('#dba-fav-list .dba-draft-name').allTextContents();
+  const opts = await page.$$eval('#dba-fav-muscle option', (o) => o.map((x) => x.textContent));
+  check(`Y2 ${width}px: favourites select — big groups with counts`, opts.includes('Спина · 1') && opts.includes('Руки · 1') && opts.includes('Без группы · 1'), opts.join(' | '));
+  await page.selectOption('#dba-fav-muscle', 'back');
+  await page.waitForFunction(() => document.querySelectorAll('#dba-fav-list .dba-draft-name').length === 1, null, { timeout: 5000 }).catch(() => {});
+  check(`Y2 ${width}px: «Спина» narrows the favourites to the back exercise`, JSON.stringify(await names()) === JSON.stringify(['Австралийские подтягивания']), (await names()).join(' | '));
+  await page.selectOption('#dba-fav-muscle', '_none');
+  await page.waitForFunction(() => document.querySelectorAll('#dba-fav-list .dba-draft-name').length === 1, null, { timeout: 5000 }).catch(() => {});
+  check(`Y2 ${width}px: «Без группы» — only the own exercise without a group`, JSON.stringify(await names()) === JSON.stringify(['Моё без группы']), (await names()).join(' | '));
+  check(`Y2 ${width}px: no page errors`, errors.length === 0, errors.join('; '));
   await ctx.close();
 }
 // O. DBA-M06 task 3 (owner-approved 2026-12-17): the trainer opens the card -> the
@@ -603,6 +629,79 @@ for (const width of [1280, 390]) {
       && done.includes('Тяжелее') && (await page.textContent('#toast')).includes('тренер получил уведомление'));
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-done-${width}.png`), fullPage: true });
     check(`R ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
+// Z. Раунд 2, правка 5 (DBA-M06, владелец 2026-12-19): дата тренировки в «Мои тренировки» —
+// слева от названия, крупнее и жирнее, «сегодня / завтра / вчера», статус под датой;
+// просроченная запланированная — «просрочена»; предстоящие от ближайшей, выполненные от свежей.
+// На обеих вкладках, 1280 и 390 px.
+{
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const at = (n, h) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const up = [
+    { id: 'zl', title: 'Через неделю', scheduled_on: day(7), status: 'planned', source: 'trainer' },
+    { id: 'zt', title: 'Завтра ноги', scheduled_on: day(1), status: 'planned', source: 'trainer' },
+    { id: 'zo', title: 'Пропущенный день', scheduled_on: day(-3), status: 'planned', source: 'trainer' },
+    { id: 'zn', title: 'Сегодня спина', scheduled_on: day(0), status: 'in_progress', source: 'trainer' },
+    { id: 'zm', title: 'Моя на завтра', scheduled_on: day(1), status: 'planned', source: 'client' },
+  ];
+  const recent = [
+    { id: 'zs', title: 'Давно пропущена', scheduled_on: day(-9), status: 'skipped', completed_at: null, source: 'trainer' },
+    { id: 'zy', title: 'Вчерашняя грудь', scheduled_on: day(-2), status: 'completed', completed_at: at(-1, 18), source: 'trainer' },
+    { id: 'zc', title: 'Моя вчера', scheduled_on: day(-1), status: 'completed', completed_at: at(-1, 9), source: 'client' },
+  ];
+  const progress = { data: { client_id: 'cz1', upcoming: up, recent, weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const tables = { trainer_clients: [{ id: 'lz1', started_at: '2026-12-01T10:00:00Z', trainer: { id: 'tz1', full_name: 'Тренер Z', avatar_url: null } }] };
+  for (const width of [1280, 390]) {
+    const client = { id: 'cz1', email: 'cz1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cz1', account_role: 'client', full_name: 'Зоя' }, tables, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    const Z = `Z ${width}px:`;
+    await page.waitForSelector('#client-tabpanel [data-session-row]', { timeout: 8000 });
+    const rows = () => page.$$eval('#client-tabpanel', (panels) => {
+      const out = [];
+      let section = '';
+      for (const el of panels[0].querySelectorAll('h3, [data-session-row]')) {
+        if (el.tagName === 'H3') { section = el.textContent; continue; }
+        out.push({ section, id: el.dataset.sessionRow, date: el.querySelector('.session-date')?.textContent || '',
+          rel: el.querySelector('.session-rel')?.textContent || '', status: el.querySelector('.session-status')?.textContent || '',
+          overdue: el.classList.contains('is-overdue') });
+      }
+      return out;
+    });
+    let r = await rows();
+    check(`${Z} trainer tab — «Предстоящие» nearest first (overdue on top), «Выполненные» newest first`,
+      r.map((x) => `${x.section[0]}:${x.id}`).join(',') === 'П:zo,П:zn,П:zt,П:zl,В:zy,В:zs', JSON.stringify(r.map((x) => x.id)));
+    const by = Object.fromEntries(r.map((x) => [x.id, x]));
+    check(`${Z} relative days: сегодня / завтра / вчера, none for others`, by.zn.rel === 'сегодня' && by.zt.rel === 'завтра' && by.zy.rel === 'вчера'
+      && by.zl.rel === '' && by.zo.rel === '' && by.zs.rel === '', JSON.stringify(r.map((x) => x.rel)));
+    check(`${Z} the status stands next to the date; the overdue planned one is «просрочена» (only it)`, by.zo.status === 'просрочена' && by.zo.overdue
+      && by.zn.status === 'идёт сейчас' && by.zt.status === 'запланирована' && by.zy.status === 'выполнена' && by.zs.status === 'пропущена'
+      && r.filter((x) => x.overdue).length === 1, JSON.stringify(r.map((x) => x.status)));
+    check(`${Z} a finished workout shows the day it was done (yesterday), not its planned day`, by.zy.date !== '' && by.zy.rel === 'вчера');
+    // Layout: the date is on the left of the title, on the same line, larger and bolder than the title.
+    const geo = await page.$eval('[data-session-row="zt"]', (row) => {
+      const d = row.querySelector('.session-date'), t = row.querySelector('.session-row-title');
+      const a = d.getBoundingClientRect(), b = t.getBoundingClientRect(), cs = getComputedStyle(d), ct = getComputedStyle(t);
+      return { left: a.right <= b.left + 1, sameLine: a.top < b.bottom && b.top < a.bottom, size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight),
+        tSize: parseFloat(ct.fontSize), tWeight: Number(ct.fontWeight), color: cs.color };
+    });
+    check(`${Z} the date is left of the title on the same line, larger and bolder (not pale)`, geo.left && geo.sameLine && geo.size > geo.tSize
+      && geo.weight >= 700 && geo.weight > geo.tWeight - 1 && geo.color !== 'rgb(119, 119, 119)', JSON.stringify(geo));
+    const overdueBorder = await page.$eval('[data-session-row="zo"]', (row) => getComputedStyle(row).borderLeftColor);
+    check(`${Z} the overdue row is highlighted (red edge)`, /^rgb\(2\d\d, \d{1,2}, \d{1,2}\)$/.test(overdueBorder), overdueBorder);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    check(`${Z} no horizontal overflow`, !overflow);
+    if (process.env.SHOT_DIR) await page.locator('.client-workouts').screenshot({ path: path.join(process.env.SHOT_DIR, `dates-trainer-tab-${width}.png`) });
+    await page.click('[role="tab"][href="#/client?tab=own"]');
+    await page.waitForFunction(() => document.querySelector('#client-tabpanel')?.dataset.tabPanel === 'own', null, { timeout: 8000 });
+    r = await rows();
+    check(`${Z} own tab — the same layout: «завтра» upcoming, «вчера» finished`, r.map((x) => `${x.section[0]}:${x.id}:${x.rel}:${x.status}`).join(',')
+      === 'П:zm:завтра:запланирована,В:zc:вчера:выполнена', JSON.stringify(r));
+    if (process.env.SHOT_DIR) await page.locator('.client-workouts').screenshot({ path: path.join(process.env.SHOT_DIR, `dates-own-tab-${width}.png`) });
+    check(`${Z} no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }
 }
