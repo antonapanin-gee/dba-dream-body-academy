@@ -80,8 +80,10 @@ test('DBA-M05: #/catalogue?muscle=<code> opens the catalogue filtered by a muscl
 });
 
 test('DBA-M02 «Моя анкета»: #/intake and the pop-up after an accepted invitation', () => {
-  assert.deepEqual(router(`${BASE}#/intake`).routeFromHash(), { type: 'intake', key: 'intake', welcome: false });
-  assert.deepEqual(router(`${BASE}#/intake?welcome=1`).routeFromHash(), { type: 'intake', key: 'intake', welcome: true });
+  assert.deepEqual(router(`${BASE}#/intake`).routeFromHash(), { type: 'intake', key: 'intake', welcome: false, step: '' });
+  assert.deepEqual(router(`${BASE}#/intake?welcome=1`).routeFromHash(), { type: 'intake', key: 'intake', welcome: true, step: '' });
+  // правка 3: анкета по шагам.
+  assert.deepEqual(router(`${BASE}#/intake?welcome=1&step=medical`).routeFromHash(), { type: 'intake', key: 'intake', welcome: true, step: 'medical' });
   assert.equal(router(`${BASE}#/intake?welcome=0`).routeFromHash().welcome, false);
   assert.equal(router(`${BASE}#/intake/extra`).routeFromHash().type, 'not-found');
   assert.equal(router(`${BASE}#/intakes`).routeFromHash().type, 'not-found');

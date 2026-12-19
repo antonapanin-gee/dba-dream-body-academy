@@ -7,7 +7,8 @@
 #   client-card-e2e  DBA-M04 bug fix 2026-12-17, the owner's scenario in a real browser against
 #                    deployed_url (scripts/e2e-client-card.mjs): invitation -> registration ->
 #                    questionnaire -> the client's OWN empty card (no seed «Алексей»), «Тренер: <имя>»
-#                    -> trainer card -> «Написать тренеру»; screenshots as an artifact; users deleted
+#                    -> trainer card -> «Написать тренеру»; правка 3: the 7-block questionnaire and the
+#                    trainer's red flags; screenshots as an artifact; users deleted
 #   catalogue-link-e2e DBA-M05 2026-12-17: «Найти в каталоге: <группа>» under the favourites in
 #                    «Создать тренировку» for a group with favourites AND an empty one, 1280/390 px,
 #                    against deployed_url (scripts/e2e-catalogue-link.mjs); screenshots as an artifact

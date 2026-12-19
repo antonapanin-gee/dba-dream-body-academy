@@ -93,7 +93,7 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-chips{border:0;margin:var(--space-2) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .dba-chips legend{font-size:13px;color:#68705f;padding:0;margin-bottom:var(--space-2)}
 .dba-chips .dba-chip{position:relative;display:inline-flex;align-items:center;min-height:40px;margin:0;padding:0 var(--space-3);border:1px solid #ccd4bf;border-radius:99px;background:#fff;color:#172012;font-size:14px;line-height:1.2;cursor:pointer;user-select:none}
-.dba-chip input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.dba-chip input{position:absolute;left:50%;top:50%;opacity:0;width:1px;height:1px;margin:0}
 .dba-chip:hover{border-color:#9fc92e}.dba-chip:focus-within{outline:2px solid #7aa600;outline-offset:2px}
 .dba-chip.on{background:#eef6d8;border-color:#9fc92e;font-weight:600}
 .dba-chip.main{background:#172012;border-color:#172012;color:#b7e33c}
@@ -177,7 +177,44 @@ body.menu-open{overflow:hidden}
 .intake-status{background:#fff4d6;color:#7a5d00;font-weight:600;margin:0}
 .intake-reminder{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;border-left:5px solid #b7e33c}
 .intake-reminder h2{margin:0 0 var(--space-1)}.intake-reminder p{margin:0}
-@media(max-width:600px){.intake-grid{grid-template-columns:1fr 1fr}.intake-grid .intake-field:first-child{grid-column:1/-1}
+/* правка 3: анкета по шагам, «красные флаги» */
+.intake-progress{margin:0 0 var(--space-5)}
+.intake-progress-text{margin:0 0 var(--space-2);color:#4c5544;font-size:13px;font-variant-numeric:tabular-nums}
+.intake-bar{height:6px;border-radius:99px;background:#eef1e8;overflow:hidden;margin-bottom:var(--space-3)}.intake-bar span{display:block;height:100%;background:#9fc92e;border-radius:inherit;transition:width .25s}
+.intake-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1)}
+.intake-step{width:100%;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:var(--space-1);border:1px solid #e2e6dc;border-radius:10px;background:#fff;font-size:12px;line-height:1.2;color:#4c5544}
+.intake-step-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#eef1e8;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+.intake-step--full .intake-step-n{background:#9fc92e;color:#172012}.intake-step--partial .intake-step-n{background:#fff4d6;color:#7a5d00}
+.intake-step[aria-current=step]{border-color:#172012;box-shadow:inset 0 0 0 1px #172012;color:#172012;font-weight:700}
+.intake-step{position:relative}.intake-step--must{border-color:#d9a99c}.intake-step-must{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#c8553d}
+.intake-step:focus-visible{outline:2px solid #5b7d0e;outline-offset:2px}
+.intake-must{background:#fde8e2;color:#9b2c16;font-size:12px;vertical-align:middle}
+.intake-req{color:#9b2c16}
+.intake-step-lead{margin:calc(-1 * var(--space-2)) 0 var(--space-4)}
+.intake-stack .intake-choice{margin:var(--space-4) 0}
+.intake-sub-h{font-size:15px;margin:var(--space-6) 0 0}
+.intake-details{margin:calc(-1 * var(--space-2)) 0 var(--space-4) var(--space-3);padding-left:var(--space-3);border-left:3px solid #e2e6dc}
+.intake-details .intake-choice{margin:var(--space-2) 0}
+.intake-stack .intake-yn{margin:0;padding:var(--space-2) 0;border-bottom:1px solid #f0f2ec}
+.intake-yn-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex:1 1 100%;width:100%}
+.intake-yn-q{font-size:15px;color:#172012;line-height:1.35}
+.intake-yn-opts{display:flex;gap:var(--space-1);flex:none}.intake-yn-opts .dba-chip{min-width:56px;justify-content:center}
+.intake-yn .intake-error{margin:var(--space-1) 0 0}
+.intake-yn + .intake-details{margin:var(--space-2) 0 var(--space-3) var(--space-3)}
+.intake-yn:not(:has(input[value="yes"]:checked)) + .intake-details{display:none}
+.intake-field--wide{grid-column:1/-1}
+.intake-grid>.intake-choice,.intake-grid>.intake-details{grid-column:1/-1}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#intake-stress,#intake-meals{display:flex;flex-wrap:wrap;gap:var(--space-1)}#intake-stress .dba-chip,#intake-meals .dba-chip{min-width:44px;justify-content:center;font-variant-numeric:tabular-nums}
+.intake-draft-note{font-size:12px;margin:var(--space-3) 0 0}
+.intake-photos-link{margin:var(--space-4) 0 0}
+.intake-reminder--must{border-left-color:#c8553d}
+.intake-block{border-top:1px solid #eef1e8;padding-top:var(--space-3);margin-top:var(--space-3)}.intake-block h3{font-size:15px;margin:0 0 var(--space-2)}
+.red-flags{border-left:5px solid #c8553d;background:#fffaf8}.red-flags h2{font-size:17px;margin:0 0 var(--space-2);color:#7d2412}
+.red-flags-list{margin:0;padding-left:1.1em;display:grid;gap:var(--space-1)}.red-flags-list strong{color:#7d2412}
+.red-flags--unknown{border-left-color:#d4a72c;background:#fffdf4}.red-flags--unknown h2{color:#6b5200}
+.red-flags--none p{margin:var(--space-2) 0;color:#3f6212;font-size:14px}
+@media(max-width:600px){.intake-steps{grid-template-columns:repeat(4,minmax(0,1fr))}.intake-grid{grid-template-columns:1fr 1fr}.intake-grid .intake-field:first-child{grid-column:1/-1}
  .intake-actions button{flex:1 1 100%}.intake-list{grid-template-columns:1fr;gap:var(--space-1)}.intake-row dd{margin-bottom:var(--space-2)}}
 .client-head{margin-bottom:var(--space-3)}
 .client-head .client-head-name{margin-bottom:var(--space-1)}
@@ -392,7 +429,7 @@ let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSe
 // DBA-M01: state of the #/auth/complete screen and the client's pending trainer invitations.
 let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'idle',userId:'',items:[],expired:0};
 // DBA-M02: the client's own questionnaire (#/intake) and the questionnaire on the trainer's trainee card.
-const NO_INTAKE_UI={busy:false,errors:{},message:'',draft:null};
+const NO_INTAKE_UI={busy:false,errors:{},message:'',draft:null,step:''};
 let myIntake={status:'idle',userId:'',intake:null,stale:false},intakeUi={...NO_INTAKE_UI},traineeIntake={id:'',status:'idle',intake:null,error:''};
 // DBA-M08/M05 (шаг C): прогресс подопечного на карточке и поток назначения тренировки из карточки.
 let traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
@@ -478,7 +515,8 @@ function routeFromHash(){
  // DBA-M05: the catalogue may be opened filtered by a muscle group (#/catalogue?muscle=<code>).
  // DBA-M02: «Моя анкета»; ?welcome=1 = the pop-up right after accepting a trainer's invitation.
  const intakeQuery=location.hash.match(/^#\/intake(?:\?(.*))?$/);
- if(intakeQuery)return{type:'intake',key:'intake',welcome:new URLSearchParams(intakeQuery[1]||'').get('welcome')==='1'};
+ // правка 3: анкета по шагам — ?step=<блок> (main, medical, experience, lifestyle, nutrition, measures, contacts).
+ if(intakeQuery){const q=new URLSearchParams(intakeQuery[1]||'');return{type:'intake',key:'intake',welcome:q.get('welcome')==='1',step:q.get('step')||''}}
  const catalogueQuery=location.hash.match(/^#\/catalogue\?(.*)$/);
  if(catalogueQuery)return{type:'catalogue',key:'catalogue',muscle:new URLSearchParams(catalogueQuery[1]).get('muscle')||''};
  // DBA-M05 (шаг C): конструктор, открытый из потока назначения, помнит клиента (?for=<client-id>).
@@ -728,7 +766,7 @@ function trainerClientDetail(id){
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?traineeRedFlags(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
@@ -1362,28 +1400,58 @@ function intakeScreen(route){
  const view=window.dbaIntakeView;
  if(!view||['idle','loading'].includes(myIntake.status))return '<div class="card intake-page" aria-live="polite"><h1>Моя анкета</h1><p class="mut">Загрузка анкеты…</p></div>';
  if(myIntake.status==='error')return `<div class="card intake-page"><h1>Моя анкета</h1><p>Не удалось загрузить анкету: ${esc(myIntake.error)}</p><button type="button" onclick="reloadMyIntake()">Загрузить снова</button></div>`;
- const filled=!!myIntake.intake,welcome=route.welcome&&!filled;
+ const filled=!!myIntake.intake,step=view.stepByKey(route.step).key;
+ // The pop-up after an invitation keeps «Заполнить позже» through its steps until the medical block is done.
+ const welcome=route.welcome&&(!filled||!!route.step&&!view.medicalStatus(myIntake.intake).complete);
  const head=welcome
-  ?`<h1>Расскажите о себе тренеру</h1><p class="intake-lead">Это займёт пару минут. Тренер увидит ответы в вашей карточке и подберёт нагрузку. Все поля необязательные: анкету можно заполнить позже в разделе «Моя анкета».</p>`
-  :`<h1>Моя анкета</h1><p class="intake-lead">${filled?'Ваш тренер видит эти ответы. Обновляйте их, когда что-то меняется, например вес: тренер увидит динамику.':'Анкету видит только ваш тренер. Все поля необязательные.'}</p>`;
- return `<section class="intake-page">${head}<div class="card">${view.intakeFormHtml({intake:intakeUi.draft||myIntake.intake,welcome,
-  busy:intakeUi.busy,errors:intakeUi.errors,message:intakeUi.message})}</div></section>`}
+  ?`<h1>Расскажите о себе тренеру</h1><p class="intake-lead">Семь коротких блоков. Обязателен только блок «Здоровье»: тренер учтёт ограничения и подберёт нагрузку. Остальное можно дозаполнить позже в разделе «Моя анкета».</p>`
+  :`<h1>Моя анкета</h1><p class="intake-lead">${filled?'Ваш тренер видит эти ответы. Обновляйте их, когда что-то меняется, например вес: тренер увидит динамику.':'Анкету видит только ваш тренер. Обязателен только блок «Здоровье».'}</p>`;
+ const mine=intakeUi.step===step;
+ return `<section class="intake-page">${head}<div class="card">${view.intakeFormHtml({intake:myIntake.intake,step,welcome,
+  draft:mine&&intakeUi.draft?intakeUi.draft:readIntakeDraft(step),busy:mine&&intakeUi.busy,errors:mine?intakeUi.errors:{},message:mine?intakeUi.message:''})}</div></section>`}
+// правка 3: черновик анкеты — несохранённые ответы каждого блока лежат в localStorage
+// этого устройства (по пользователю), пока клиент не нажмёт «Сохранить».
+function intakeDraftKey(){return 'dba-intake-draft:'+(user?.id||'')}
+function readIntakeDraft(step){try{return JSON.parse(localStorage.getItem(intakeDraftKey())||'{}')[step]||null}catch{return null}}
+function writeIntakeDraft(step,values){try{const all=JSON.parse(localStorage.getItem(intakeDraftKey())||'{}');
+ if(values)all[step]=values;else delete all[step];
+ if(Object.keys(all).length)localStorage.setItem(intakeDraftKey(),JSON.stringify(all));else localStorage.removeItem(intakeDraftKey())}catch{}}
+function intakeFormValues(form){const fd=new FormData(form),out={};
+ for(const [k,v] of fd)out[k]=k in out?[].concat(out[k],v):v;
+ for(const box of form.querySelectorAll('input[type=checkbox]'))out[box.name]=fd.getAll(box.name);
+ return out}
+function intakeDraftInput(event){const form=event.currentTarget;if(!form?.dataset.step)return;writeIntakeDraft(form.dataset.step,intakeFormValues(form));
+ // An answered question drops its old error message.
+ const box=event.target?.closest?.('fieldset.intake-choice,.intake-field');
+ if(box){box.querySelector(':scope>.intake-error')?.remove();
+  box.removeAttribute('aria-invalid');box.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
+  if(!form.querySelector('.intake-error[id^="intake-err-"]')){const m=document.getElementById('intake-message');if(m)m.textContent=''}}}
+function intakeHref(step,welcome=routeFromHash().welcome){const q=new URLSearchParams();if(welcome)q.set('welcome','1');if(step)q.set('step',step);
+ const t=q.toString();return '/intake'+(t?'?'+t:'')}
+function goIntakeStep(step){const form=document.getElementById('intake-form');
+ if(form?.dataset.step)writeIntakeDraft(form.dataset.step,intakeFormValues(form));
+ if(!intakeUi.busy)intakeUi={...NO_INTAKE_UI};
+ navigate(intakeHref(step));window.scrollTo?.(0,0)}
 async function saveIntake(event){
  event.preventDefault();
  const view=window.dbaIntakeView;
  if(!view||typeof window.dbaSaveMyIntake!=='function')return toast('Анкета пока недоступна. Обновите страницу.');
- const data=Object.fromEntries(new FormData(event.target)),route=routeFromHash(),checked=view.readIntakeForm(data);
+ const form=event.target,step=form.dataset.step||'main',action=event.submitter?.value||'next';
+ const data=intakeFormValues(form),route=routeFromHash(),checked=view.readIntakeStep(step,data,{intake:myIntake.intake});
  if(!checked.ok){
-  intakeUi={busy:false,errors:checked.errors,message:'Проверьте отмеченные поля.',draft:data};render();
+  intakeUi={busy:false,errors:checked.errors,message:'Проверьте отмеченные поля.',draft:data,step};render();
   const first=Object.keys(checked.errors)[0];document.querySelector(`#intake-${first} input, #intake-${first}`)?.focus();return}
- intakeUi={busy:true,errors:{},message:'',draft:data};render();
+ intakeUi={busy:true,errors:{},message:'',draft:data,step};render();
  try{
-  const saved=await window.dbaSaveMyIntake(checked.intake);
-  myIntake={status:'ready',userId:user.id,intake:saved,stale:false};intakeUi={...NO_INTAKE_UI};
-  if(route.welcome)navigate('/client',true);else render();
-  toast('Анкета сохранена. Тренер её увидит.');
+  const saved=await window.dbaSaveMyIntake(view.intakeSaveRow(myIntake.intake,step,checked));
+  myIntake={status:'ready',userId:user.id,intake:saved,stale:false};intakeUi={...NO_INTAKE_UI};writeIntakeDraft(step,null);
+  const index=view.STEPS.findIndex(s=>s.key===step),next=view.STEPS[index+1];
+  if(action==='exit'||!next){
+   if(route.welcome||action==='exit')navigate('/client',true);else render();
+   toast(view.medicalStatus(saved).complete?'Анкета сохранена. Тренер её увидит.':'Сохранено. Не забудьте блок «Здоровье» — он обязательный.')}
+  else{navigate(intakeHref(next.key,route.welcome));window.scrollTo?.(0,0);toast(`Блок «${view.stepByKey(step).title}» сохранён`)}
  }catch(err){
-  intakeUi={busy:false,errors:{},message:'Анкета не сохранилась: '+(err?.message||err)+'. Попробуйте ещё раз.',draft:data};render()}}
+  intakeUi={busy:false,errors:{},message:'Анкета не сохранилась: '+(err?.message||err)+'. Попробуйте ещё раз.',draft:data,step};render()}}
 async function skipIntake(){
  if(user)user.intakeDismissed=true;
  navigate('/client',true);
@@ -1392,8 +1460,10 @@ async function skipIntake(){
 function intakeReminder(){
  if(!user||user.role!=='client')return'';
  ensureMyIntake();
- if(myIntake.status!=='ready'||myIntake.intake)return'';
- return `<div class="card intake-reminder"><div><h2>Заполните анкету</h2><p class="mut">Цель, опыт, травмы и питание: тренер учтёт их в ваших тренировках.</p></div><a class="btnlink" href="#/intake">Заполнить анкету</a></div>`}
+ if(myIntake.status!=='ready'||!window.dbaIntakeView)return'';
+ if(!myIntake.intake)return `<div class="card intake-reminder"><div><h2>Заполните анкету</h2><p class="mut">Цель, здоровье, опыт и образ жизни: тренер учтёт их в ваших тренировках.</p></div><a class="btnlink" href="#/intake">Заполнить анкету</a></div>`;
+ if(window.dbaIntakeView.medicalStatus(myIntake.intake).complete)return'';
+ return `<div class="card intake-reminder intake-reminder--must"><div><h2>Заполните блок «Здоровье»</h2><p class="mut">Он обязательный: травмы, давление, лекарства и ограничения врача тренер должен знать до нагрузки.</p></div><a class="btnlink" href="#/intake?step=medical">Заполнить</a></div>`}
 function ensureTraineeIntake(id){
  if(traineeIntake.id===id&&traineeIntake.status!=='idle')return;
  if(typeof window.dbaGetClientIntake!=='function')return;
@@ -1408,9 +1478,13 @@ function reloadTraineeIntake(){traineeIntake={id:'',status:'idle',intake:null,er
 function traineeIntakeStatus(){
  if(!window.dbaIntakeView||['idle','loading'].includes(traineeIntake.status))return'загрузка…';
  if(traineeIntake.status==='error')return'не загрузилась';
- const i=traineeIntake.intake;
- if(!i)return'не заполнена';
- return i.birth_date==null||i.height_cm==null||i.weight_kg==null?'заполнена частично':'заполнена'}
+ return window.dbaIntakeView.intakeOverallStatus(traineeIntake.intake)}
+// правка 3: «красные флаги» медблока — наверху карточки клиента, без раскрытия анкеты.
+function traineeRedFlags(id){
+ ensureTraineeIntake(id);
+ const view=window.dbaIntakeView;
+ if(!view||traineeIntake.id!==id||traineeIntake.status!=='ready')return'';
+ return view.intakeRedFlagsHtml(traineeIntake.intake)}
 function toggleTraineeIntake(id){traineeIntakeOpen=traineeIntakeOpen===id?'':id;render();
  const b=document.querySelector('[data-intake-fold]');if(b)b.focus()}
 function traineeIntakeBlock(id){

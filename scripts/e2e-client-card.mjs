@@ -8,7 +8,10 @@
 //   client's OWN empty card: their name in the header (no «Клиент ·»), «Тренер:
 //   <имя>» linking to #/trainers/<id>, «Написать тренеру», no seed client
 //   «Алексей» / package / workouts / progress. Then the trainer card and the
-//   dialog open from there. Both users are deleted at the end.
+//   dialog open from there. Правка 3 (2026-12-19): the questionnaire is filled
+//   step by step (block 1, the required medical block, block 3), and the
+//   trainer sees the answers and the red flags on top of the client card.
+//   Both users are deleted at the end.
 //
 // Env: DEPLOYED_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_ADMIN_KEY (masked, CI only);
 //      SHOT_DIR (optional) for screenshots at 1280 px and 390 px.
@@ -118,9 +121,28 @@ try {
     throw new Error(`no questionnaire after accepting: ${JSON.stringify(state)} (${err.message.split('\n')[0]})`);
   });
   check('after registration the questionnaire pops up', true);
+  // правка 3: 7 blocks step by step; the medical block is required.
+  check('questionnaire: step 1 of 7 with the block list', (await page.textContent('.intake-progress-text')).includes('Шаг 1 из 7')
+    && await page.locator('.intake-step').count() === 7);
   await page.fill('#intake-weight_kg', '64');
-  await page.check('input[name="goal_code"][value="definition"]');
+  await page.check('input[name="goal_code"][value="maintenance"]');
   await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1&step=medical', null, { timeout: 20000 });
+  check('block 1 saved → block «Здоровье»', true);
+  await page.click('#intake-save');
+  await page.locator('#intake-err-pressure').waitFor({ timeout: 10000 });
+  check('medical block is required: empty «Сохранить» shows the errors', await page.locator('#intake-form .intake-error[id^="intake-err-"]').count() >= 14);
+  for (const box of await page.locator('#intake-form .intake-yn').all()) await box.locator('input[value="no"]').check();
+  await page.check('input[name="pressure"][value="high"]');
+  if (await page.locator('input[name="pregnancy"]').count()) await page.check('input[name="pregnancy"][value="no"]');
+  await page.check('input[name="injuries_any"][value="yes"]');
+  await page.fill('#intake-injuries', 'Колено (e2e)');
+  if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-intake-medical-1280.png'), fullPage: true });
+  await page.click('#intake-save');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1&step=experience', null, { timeout: 20000 });
+  check('medical block saved → block «Опыт»', (await page.textContent('[data-step="medical"]')).includes('✓'));
+  await page.check('input[name="workouts_per_week"][value="3"]');
+  await page.click('#intake-exit');
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector('#app .client-head') || /Не удалось/.test(document.getElementById('app').textContent), null, { timeout: 20000 });
   clientId = await page.evaluate(() => /* global user */ user?.id ?? null);
@@ -154,6 +176,35 @@ try {
   check('«Клиент · Алексей» never shown', !seen.some((t) => t.includes('Алексей')), seen.join(' → '));
   check('no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
+
+  // 6. правка 3: the trainer reads the questionnaire; red flags on top of the client card.
+  const rest = await fetch(`${url}/rest/v1/client_intakes?client_id=eq.${clientId}&select=injuries,weight_kg,workouts_per_week,answers`,
+    { headers: { apikey: anonKey, Authorization: `Bearer ${trainerToken}` } }).then((r) => r.json()).catch(() => null);
+  const row = Array.isArray(rest) ? rest[0] : null;
+  check('trainer reads the 7-block questionnaire (REST, RLS)', row?.injuries === 'Колено (e2e)' && Number(row?.weight_kg) === 64
+    && row?.workouts_per_week === 3 && row?.answers?.medical?.pressure === 'high' && row?.answers?.medical?.parq_chest === 'no',
+    JSON.stringify(row?.answers?.medical ?? null));
+  const tctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const tpage = await tctx.newPage();
+  const terrors = [];
+  tpage.on('pageerror', (e) => terrors.push(e.message));
+  await tpage.goto(`${base}account.html`);
+  await tpage.waitForSelector('#status[data-state="signed-out"]', { timeout: 30000 });
+  await tpage.fill('#signin-email', trainerEmail);
+  await tpage.fill('#signin-password', trainerPassword);
+  await tpage.click('#signin-btn');
+  await tpage.waitForSelector('#status[data-state="signed-in"]', { timeout: 30000 });
+  await tpage.goto(`${base}#/trainees/${clientId}`);
+  await tpage.locator('.red-flags').waitFor({ timeout: 30000 });
+  const flags = (await tpage.textContent('.red-flags')).replace(/\s+/g, ' ');
+  check('trainer card: red flags on top — травмы, давление', flags.includes('Красные флаги') && flags.includes('Травмы и операции')
+    && flags.includes('Колено (e2e)') && flags.includes('Давление') && flags.includes('Повышенное'), flags.slice(0, 200));
+  await tpage.click('[data-intake-fold]');
+  const summary = (await tpage.textContent('#trainee-intake-body')).replace(/\s+/g, ' ');
+  check('trainer card: the questionnaire by blocks', ['Основное и цели', 'Здоровье', 'Опыт и возможности', '64 кг', 'Форма', '3 тренировки'].every((t) => summary.includes(t)), summary.slice(0, 200));
+  if (shotDir) await tpage.screenshot({ path: path.join(shotDir, 'live-trainee-flags-1280.png'), fullPage: true });
+  check('trainer: no page errors', terrors.length === 0, terrors.join('; '));
+  await tctx.close();
 } catch (err) {
   check('scenario ran to the end', false, err?.message || String(err));
   if (page) {
