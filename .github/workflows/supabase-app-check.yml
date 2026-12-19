@@ -19,7 +19,7 @@
 #                    confirmed on the new address, no «Каталоги» block; 1280/390 px; user deleted
 #   set-email-change DBA-M01 правка 1: e-mail change letter goes to the NEW address only
 #                    (mailer_secure_email_change_enabled=false) and Russian letters for e-mail change,
-#                    invitation and sign-in link (supabase/templates/*.html; they need custom SMTP on
+#                    invitation, sign-in link, sign-up confirmation and password reset (supabase/templates/*.html; they need custom SMTP on
 #                    the free tier — otherwise a warning, default letters); prints the previous values
 #                    first, then reads back (nothing else touched)
 #   set-auth-urls  set Auth site URL + redirect allow-list (no other Auth setting is touched)
@@ -30,7 +30,9 @@
 #   restore-smtp     rollback of set-smtp: built-in mailer, 2 e-mails/hour, digest secrets removed
 #   email-e2e        after set-smtp: registration, e-mail change (new address only), invitation and
 #                    the unread digest really send mail (scripts/e2e-email.mjs; recipients are
-#                    Resend's test inbox delivered+...@resend.dev; test users deleted)
+#                    Resend's test inbox delivered+...@resend.dev; test users deleted); also the
+#                    password-reset letter
+#   email-auth-e2e   the quick variant of email-e2e: registration + password reset only
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
@@ -59,7 +61,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, e2e]
+        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -130,7 +132,9 @@ jobs:
               letters: {
                 email_change: { subject: .mailer_subjects_email_change, russian_body: ru("mailer_templates_email_change_content") },
                 invite:       { subject: .mailer_subjects_invite,       russian_body: ru("mailer_templates_invite_content") },
-                magic_link:   { subject: .mailer_subjects_magic_link,   russian_body: ru("mailer_templates_magic_link_content") } } }'
+                magic_link:   { subject: .mailer_subjects_magic_link,   russian_body: ru("mailer_templates_magic_link_content") },
+                confirmation: { subject: .mailer_subjects_confirmation, russian_body: ru("mailer_templates_confirmation_content") },
+                recovery:     { subject: .mailer_subjects_recovery,     russian_body: ru("mailer_templates_recovery_content") } } }'
       - name: Unread digest — Edge Function secret and Vault NAMES only (DBA-M12)
         run: |
           names="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" | jq -r '[.[].name]')"
@@ -647,10 +651,11 @@ jobs:
         run: |
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{
             mailer_secure_email_change_enabled, mailer_subjects_email_change, mailer_subjects_invite, mailer_subjects_magic_link,
+            mailer_subjects_confirmation, mailer_subjects_recovery,
             email_change_template_set: ((.mailer_templates_email_change_content // "") != ""),
             invite_template_set: ((.mailer_templates_invite_content // "") != ""),
             magic_link_template_set: ((.mailer_templates_magic_link_content // "") != "") }'
-      - name: E-mail change confirmed on the new address only; Russian letters — e-mail change, invitation, sign-in link (no other Auth setting is touched)
+      - name: E-mail change confirmed on the new address only; Russian letters — e-mail change, invitation, sign-in link, sign-up confirmation, password reset (no other Auth setting is touched)
         run: |
           # Two PATCHes (the flag, then the letter) so a refusal of one names itself; the API's
           # error text is printed (it never contains a secret).
@@ -663,24 +668,38 @@ jobs:
           patch "secure e-mail change off" '{"mailer_secure_email_change_enabled": false}'
           # The same subjects and files as supabase/config.toml ([auth.email.template.*]).
           body="$(jq -n --rawfile change supabase/templates/email-change.html --rawfile invite supabase/templates/invite.html \
-                        --rawfile magic supabase/templates/magic-link.html \
+                        --rawfile magic supabase/templates/magic-link.html --rawfile confirm supabase/templates/confirmation.html \
+                        --rawfile recovery supabase/templates/recovery.html \
                   '{mailer_subjects_email_change: "DBA: подтвердите новый e-mail", mailer_templates_email_change_content: $change,
                     mailer_subjects_invite: "DBA: приглашение от тренера",       mailer_templates_invite_content: $invite,
-                    mailer_subjects_magic_link: "DBA: вход в аккаунт",           mailer_templates_magic_link_content: $magic}')"
+                    mailer_subjects_magic_link: "DBA: вход в аккаунт",           mailer_templates_magic_link_content: $magic,
+                    mailer_subjects_confirmation: "DBA: подтвердите e-mail",     mailer_templates_confirmation_content: $confirm,
+                    mailer_subjects_recovery: "DBA: сброс пароля",               mailer_templates_recovery_content: $recovery}')"
           # Supabase refuses template changes on the free tier with its built-in mailer
           # (entitlement_required) — the letters then stay the default English ones. That is a
           # warning, not a failure: the new-address-only rule above is what the flow needs.
-          patch "Russian letters (e-mail change, invitation, sign-in link)" "$body" || echo "::warning::The Russian letters need custom SMTP (task set-smtp) — the default English letters are used meanwhile."
+          patch "Russian letters (e-mail change, invitation, sign-in link, sign-up confirmation, password reset)" "$body" || echo "::warning::The Russian letters need custom SMTP (task set-smtp) — the default English letters are used meanwhile."
       - name: Read back
         run: |
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/config/auth" > /tmp/auth.json
           jq '{ mailer_secure_email_change_enabled,
-                subjects: [.mailer_subjects_email_change, .mailer_subjects_invite, .mailer_subjects_magic_link],
+                subjects: [.mailer_subjects_email_change, .mailer_subjects_invite, .mailer_subjects_magic_link,
+                           .mailer_subjects_confirmation, .mailer_subjects_recovery],
                 russian_email_change: ((.mailer_templates_email_change_content // "") | contains("Подтвердите новый e-mail")),
                 russian_invite: ((.mailer_templates_invite_content // "") | contains("Принять приглашение")),
                 russian_magic_link: ((.mailer_templates_magic_link_content // "") | contains("Войти в DBA")),
+                russian_confirmation: ((.mailer_templates_confirmation_content // "") | contains("Подтвердить e-mail")),
+                russian_recovery: ((.mailer_templates_recovery_content // "") | contains("Задать новый пароль")),
                 custom_smtp_configured: ((.smtp_host // "") != "") }' /tmp/auth.json
           jq -e '.mailer_secure_email_change_enabled == false' /tmp/auth.json >/dev/null && echo "OK: the e-mail change link goes to the new address only"
+          if jq -e '(.smtp_host // "") != ""' /tmp/auth.json >/dev/null; then
+            # Custom SMTP is on: every letter must now be the Russian one.
+            jq -e '[.mailer_templates_email_change_content, .mailer_templates_invite_content, .mailer_templates_magic_link_content,
+                    .mailer_templates_confirmation_content, .mailer_templates_recovery_content]
+                   | all((. // "") | test("[А-Яа-яЁё]"))' /tmp/auth.json >/dev/null \
+              && echo "OK: all five Auth letters are Russian" \
+              || { echo "::error::custom SMTP is on but not every Auth letter is Russian"; exit 1; }
+          fi
 
   set-smtp:
     # DBA-M12/M01 Resend: ONE repository secret, RESEND_API_KEY (a Resend key with Sending access
@@ -774,11 +793,13 @@ jobs:
     # DBA-M12/M01 Resend, after set-smtp + set-email-change: registration, e-mail change (new
     # address only), invitation and the unread digest really send mail. Recipients are Resend's
     # test inbox delivered+...@resend.dev (no real mailbox, no bounce); test users are deleted.
-    if: github.event_name == 'workflow_dispatch' && inputs.task == 'email-e2e'
+    # email-auth-e2e: the quick variant — registration and password reset only.
+    if: github.event_name == 'workflow_dispatch' && (inputs.task == 'email-e2e' || inputs.task == 'email-auth-e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      EMAIL_SCOPE: ${{ inputs.task == 'email-auth-e2e' && 'auth' || 'all' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -801,7 +822,8 @@ jobs:
             custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_sender_name, rate_limit_email_sent,
             mailer_secure_email_change_enabled, mailer_autoconfirm,
             subjects: { confirmation: .mailer_subjects_confirmation, email_change: .mailer_subjects_email_change,
-                        invite: .mailer_subjects_invite, magic_link: .mailer_subjects_magic_link } }'
+                        invite: .mailer_subjects_invite, magic_link: .mailer_subjects_magic_link,
+                        recovery: .mailer_subjects_recovery } }'
       - name: Registration, e-mail change, invitation, unread digest (live)
         run: node scripts/e2e-email.mjs
       - name: Auth log of THIS run's test users (time, action, path, error only; no names, ids or IPs)

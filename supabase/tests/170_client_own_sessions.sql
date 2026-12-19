@@ -47,9 +47,9 @@ insert into public.workout_sessions (client_id, title, source) values (auth.uid(
 select tests.ok((select source = 'client' from public.workout_sessions where id = :'fsid'), 'a client insert is source client whatever is sent');
 select tests.fails_with(format($$update public.workout_sessions set source = 'trainer' where id = %L$$, :'osid'), '42501', 'source is immutable (client)');
 -- edit own while planned
-select public.update_assigned_session(:'osid', 'Моя спина 2', current_date + 2,
+select public.update_assigned_session(:'osid', 'Моя спина 2', current_date,
   '[{"exercise_id":"00000000-0000-0000-0000-00000001791b","sets":4,"reps":10},{"exercise_id":"00000000-0000-0000-0000-00000001791a","sets":2,"reps":8,"recommendation":"сам себе"}]');
-select tests.ok((select title = 'Моя спина 2' and scheduled_on = current_date + 2 from public.workout_sessions where id = :'osid')
+select tests.ok((select title = 'Моя спина 2' and scheduled_on = current_date from public.workout_sessions where id = :'osid')
   and (select count(*) from public.session_exercises where session_id = :'osid') = 2, 'the client edits their own workout');
 -- the client cannot edit the trainer's assigned workout through the RPC
 select tests.fails_with(format($$select public.update_assigned_session(%L, 'X', null, '[{"exercise_id":"00000000-0000-0000-0000-00000001791a"}]')$$, :'tsid'), '42501', 'the client cannot edit an assigned workout');

@@ -6,6 +6,9 @@
 //   2. e-mail change — requestEmailChange() from account.html's form: one letter, to the NEW
 //      address only (the current address keeps signing in until the link is opened);
 //   3. invitation — send-invite answers email_status "sent" (Auth «invite» letter);
+//   5. password reset — requestPasswordReset() from account.html's «Забыли пароль?»: the
+//      recovery letter is sent to a pre-confirmed user;
+//   (before 1 and 5: the letters in effect are the Russian ones — subject and body read back)
 //   4. unread digest — trainer writes to the client; the pg_cron tick calls notify-unread, which
 //      sends one Resend e-mail and marks the notification emailed; a second message inside the
 //      same hour is NOT e-mailed again.
@@ -16,12 +19,13 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_ADMIN_KEY (CI only, masked),
 //      SUPABASE_ACCESS_TOKEN + PROJECT_REF (database checks via the Management API),
-//      APP_URL (redirect target, default https://dba.geepix.art/).
+//      APP_URL (redirect target, default https://dba.geepix.art/),
+//      EMAIL_SCOPE=auth — the quick variant: registration and password reset only (1 and 5).
 // Prints only pass/fail lines and non-secret facts (addresses masked). Exit code 1 on failure.
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import { createDbaClient } from '../js/supabase/client.js';
-import { signUp, signIn, signOut } from '../js/supabase/auth.js';
+import { signUp, signIn, signOut, requestPasswordReset } from '../js/supabase/auth.js';
 import { requestEmailChange } from '../js/supabase/profile.js';
 import { startDirectConversation, sendTextMessage } from '../js/supabase/voice-chat.js';
 
@@ -35,6 +39,7 @@ if (!url || !anonKey || !adminKey || !token || !ref) {
   process.exit(2);
 }
 const appUrl = process.env.APP_URL || 'https://dba.geepix.art/';
+const authOnly = process.env.EMAIL_SCOPE === 'auth';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -50,6 +55,7 @@ const signupEmail = inbox('signup');
 const trainerEmail = inbox('trainer');
 const trainerNewEmail = inbox('trainer-new');
 const clientEmail = inbox('client');
+const recoveryEmail = inbox('recovery');
 const password = () => `E2e${randomBytes(18).toString('hex')}`; // random, never printed
 const trainerPassword = password();
 const adminHeaders = { apikey: adminKey, Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' };
@@ -87,8 +93,18 @@ async function lastTickAnswer() {
   return rows[0] ?? null;
 }
 
-const created = { signup: null, trainer: null, client: null };
+const created = { signup: null, trainer: null, client: null, recovery: null };
 try {
+  // 0. The letters in effect: Russian subject and body for sign-up confirmation and password reset.
+  const cfgRes = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, { headers: { Authorization: `Bearer ${token}` } });
+  const cfg = cfgRes.ok ? await cfgRes.json() : {};
+  const ru = (v) => /[А-Яа-яЁё]/.test(String(v ?? ''));
+  check('custom SMTP is on', !!cfg.smtp_host, String(cfg.smtp_host ?? 'none'));
+  check('sign-up confirmation letter is Russian', ru(cfg.mailer_subjects_confirmation) && String(cfg.mailer_templates_confirmation_content ?? '').includes('Подтвердить e-mail'),
+    String(cfg.mailer_subjects_confirmation ?? ''));
+  check('password reset letter is Russian', ru(cfg.mailer_subjects_recovery) && String(cfg.mailer_templates_recovery_content ?? '').includes('Задать новый пароль'),
+    String(cfg.mailer_subjects_recovery ?? ''));
+
   // 1. Registration — exactly what the app's sign-up form sends.
   const signupClient = newClient();
   try {
@@ -107,6 +123,28 @@ try {
     check('registration: confirmation letter sent, account waits for the link', row?.sent === true && row?.unconfirmed === true,
       JSON.stringify(row ?? null));
   }
+
+  // 5. Password reset («Забыли пароль?») for a pre-confirmed user.
+  const recMade = await fetch(`${url}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ email: recoveryEmail, password: password(), email_confirm: true,
+      user_metadata: { account_role: 'client', full_name: 'DBA E2E RECOVERY (safe to delete)', locale: 'ru' } }),
+  });
+  created.recovery = (await recMade.json())?.id ?? null;
+  check('test user for the password reset created', recMade.ok && !!created.recovery);
+  try {
+    await requestPasswordReset(newClient(), { email: recoveryEmail, redirectTo: appUrl });
+    check('password reset requested (recovery letter handed to SMTP)', true);
+  } catch (err) {
+    check('password reset requested (recovery letter handed to SMTP)', false, err?.message ?? String(err));
+  }
+  if (created.recovery) {
+    const [rec] = await sql(`select recovery_sent_at is not null as sent, coalesce(recovery_token, '') <> '' as token_issued
+        from auth.users where id = '${created.recovery}'`);
+    check('password reset: recovery letter sent', rec?.sent === true && rec?.token_issued === true, JSON.stringify(rec ?? null));
+  }
+  if (authOnly) throw Object.assign(new Error('scope'), { scopeDone: true });
 
   // 2. E-mail change from the profile form (trainer, pre-confirmed).
   const made = await fetch(`${url}/auth/v1/admin/users`, {
@@ -193,7 +231,8 @@ try {
   }
   await signOut(trainer);
 } catch (err) {
-  check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));
+  if (err?.scopeDone) info('EMAIL_SCOPE=auth: e-mail change, invitation and digest skipped');
+  else check('unexpected error', false, err instanceof Error ? err.message : JSON.stringify(err));
 } finally {
   for (const [label, id] of Object.entries(created)) {
     if (!id) continue;
