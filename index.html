@@ -401,6 +401,85 @@ body.menu-open{overflow:hidden}
 .chat-composer{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
 .chat-composer textarea{flex:1;min-height:44px;max-height:120px;padding:10px;border:1px solid #cfd6c2;border-radius:12px;font:inherit;resize:vertical}
 .chat-messages{max-height:60vh;overflow:auto;padding:4px 2px}
+/* Раунд 2, правка 7: «Мои фотографии» — фото прогресса */
+.photo-lead{color:#4c5544;max-width:62ch}
+.photo-switch{display:flex;gap:var(--space-3);align-items:flex-start;font-size:15px;color:#172012;cursor:pointer}
+.photo-switch input{width:44px;height:26px;margin:2px 0 0;flex:none;appearance:none;border-radius:99px;background:#d5dcc9;border:0;position:relative;cursor:pointer;transition:background .15s}
+.photo-switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.photo-switch input:checked{background:#7aa600}.photo-switch input:checked::after{transform:translateX(18px)}
+.photo-switch input:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.photo-switch>span{display:flex;flex-direction:column;gap:2px}
+.photo-upload-pick{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap}
+.photo-upload-preview{width:120px;height:160px;object-fit:cover;border-radius:12px;border:1px solid #e2e6dc;background:#f4f6f0;flex:none}
+.photo-upload-empty{display:grid;place-items:center;font-size:34px;color:#9aa58c;border-style:dashed}
+.photo-upload-buttons{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2)}
+.photo-upload-buttons .btnlink{min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
+.photo-upload-buttons .btnlink:not(.pri){background:#fff;border-color:#d5dcc9}
+.photo-upload-buttons .btnlink:focus-within,.photo-upload-buttons label:has(+input:focus-visible){outline:3px solid #172012;outline-offset:2px}
+.photo-upload-meta{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-4)}
+.photo-upload-meta>label{flex:0 1 200px}
+.photo-angles{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.photo-angles legend{font-size:13px;color:#4c5544;padding:0;margin-bottom:var(--space-2);width:100%}
+.photo-angle{position:relative}.photo-angle input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.photo-angle span{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:1px solid #d5dcc9;border-radius:99px;background:#fff;color:#172012;font-size:14px}
+.photo-angle input:checked+span{background:#172012;border-color:#172012;color:#fff;font-weight:700}
+.photo-angle input:focus-visible+span{outline:3px solid #7aa600;outline-offset:2px}
+.photo-msg{min-height:1.3em;margin:var(--space-3) 0;color:#3b5a10}.photo-msg.is-error{color:#a32020}
+.photo-msg:empty{min-height:0;margin:0}
+.photo-upload button[type=submit]{min-height:44px;margin-top:var(--space-2)}
+.photo-feed-title{margin-top:var(--space-6)}
+.photo-day{margin:var(--space-4) 0 var(--space-5)}
+.photo-day header{display:flex;gap:var(--space-3);align-items:baseline;flex-wrap:wrap;margin-bottom:var(--space-2)}
+.photo-day h3{font-size:17px;margin:0}.photo-caption{margin:0}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--space-3)}
+.photo-thumb{position:relative;display:block;border-radius:12px;overflow:hidden;background:#eef1e8;aspect-ratio:3/4;color:#172012}
+.photo-thumb:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.photo-img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-img-wait{display:block;width:100%;height:100%;background:linear-gradient(100deg,#eef1e8 30%,#f6f8f2 50%,#eef1e8 70%);background-size:300% 100%;animation:photo-wait 1.4s linear infinite}
+@keyframes photo-wait{to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.photo-img-wait{animation:none}}
+.photo-angle-tag{position:absolute;left:8px;bottom:8px;background:rgba(23,32,18,.78);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px}
+.photo-compare-pick{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end}
+.photo-compare-pick label{flex:1 1 180px}.photo-compare-pick select{margin-bottom:0}
+.photo-compare-modes{display:inline-flex;border:1px solid #d5dcc9;border-radius:10px;overflow:hidden}
+.photo-compare-modes button{border:0;border-radius:0;min-height:44px;padding:0 var(--space-4)}
+.photo-compare-modes button[aria-pressed=true]{background:#172012;color:#fff;font-weight:700}
+.photo-compare-slider{margin-top:var(--space-4)}
+.photo-compare-frame{position:relative;max-width:520px;aspect-ratio:3/4;margin:0 auto;border-radius:14px;overflow:hidden;background:#eef1e8}
+.photo-compare-frame>.photo-compare-img,.photo-compare-after .photo-compare-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo-compare-after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos,50%))}
+.photo-compare-divider{position:absolute;top:0;bottom:0;left:var(--pos,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(23,32,18,.35);pointer-events:none}
+.photo-compare-chip{position:absolute;top:10px;background:rgba(23,32,18,.78);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px}
+.photo-compare-chip.is-before{left:10px}.photo-compare-chip.is-after{right:10px}
+.photo-compare-slider input[type=range]{display:block;max-width:520px;margin:var(--space-3) auto;padding:0;accent-color:#7aa600;min-height:44px;border:0}
+.photo-compare-captions{display:flex;justify-content:space-between;gap:var(--space-4);max-width:520px;margin:0 auto}
+.photo-compare-captions .photo-compare-label:last-child{text-align:right}
+.photo-compare-label{display:flex;flex-direction:column;gap:2px;font-size:14px}.photo-compare-label span{color:#68705f;font-size:13px}
+.photo-compare-side{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-4)}
+.photo-compare-side figure{margin:0}.photo-compare-side .photo-compare-img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;background:#eef1e8}
+.photo-compare-side figcaption{margin-top:var(--space-2)}
+.photo-viewer-frame{margin:var(--space-3) 0;max-width:640px}
+.photo-viewer-img{display:block;width:100%;max-height:78vh;object-fit:contain;border-radius:14px;background:#eef1e8;aspect-ratio:3/4}
+img.photo-viewer-img{aspect-ratio:auto}
+.photo-viewer-steps{display:flex;justify-content:space-between;max-width:640px;gap:var(--space-3)}
+.photo-viewer-actions{display:flex;gap:var(--space-3);flex-wrap:wrap;margin:var(--space-3) 0}
+.photo-viewer-actions button{min-height:44px}
+button.danger{border-color:#e0b4b4;color:#a32020}
+.photo-edit{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end;max-width:640px}.photo-edit label{flex:1 1 160px}.photo-edit button{min-height:44px;margin-bottom:var(--space-4)}
+.photo-tile{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;border:1px solid #e2e6dc;border-radius:14px;background:#fff;color:#172012;text-decoration:none;min-height:72px}
+a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-visible{outline:3px solid #172012;outline-offset:2px}
+.photo-tile.is-new{border-color:#9fc92e;box-shadow:inset 4px 0 0 #7aa600}
+.photo-tile-thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;display:grid;place-items:center;background:#eef1e8;font-size:24px}
+.photo-tile-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.photo-tile-text b{font-size:16px}
+.photo-tile-go{font-size:26px;color:#68705f}
+.photo-new{display:inline-block;margin-left:var(--space-2);background:#b7e33c;color:#172012;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;vertical-align:2px}
+.photo-reminder{display:flex;gap:var(--space-4);align-items:flex-start;border-color:#cfe08f;background:#f8fbef}
+.photo-reminder-icon{font-size:28px;line-height:1}.photo-reminder p{margin:var(--space-2) 0}
+.photo-reminder button,.photo-reminder .btnlink{min-height:44px;display:inline-flex;align-items:center}
+.chat-photo-card .chat-workout-kicker::before{content:"📷 "}
+@media(max-width:600px){.photo-grid{grid-template-columns:repeat(2,1fr)}.photo-upload-preview{width:96px;height:128px}
+ .photo-compare-side{gap:var(--space-2)}.photo-compare-captions{flex-direction:column;gap:var(--space-2)}.photo-compare-captions .photo-compare-label:last-child{text-align:left}
+ .photo-compare-modes{width:100%}.photo-compare-modes button{flex:1}}
 </style><script src="js/features.js"></script>
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -558,6 +637,10 @@ function routeFromHash(){
  if(page==='trainers'&&id&&parts.length===2)return{type:'trainer-card',id,key:'trainer-card:'+id};
  if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
+ // раунд 2, правка 7: фото прогресса — у клиента #/photos и #/photos/<id> (по этой же ссылке открывает фото тренер), у тренера #/trainees/<id>/photos.
+ if(page==='trainees'&&id&&sub==='photos'&&parts.length===3)return{type:'trainee-photos',id,key:'trainee-photos:'+id};
+ if(page==='photos'&&parts.length===1)return{type:'photos',key:'photos'};
+ if(page==='photos'&&id&&parts.length===2)return{type:'photo',id,key:'photo:'+id};
  if(page==='trainees'&&id&&sub==='assign'&&extra==='workout'&&parts.length===4)return{type:'trainee-assign',id,key:'trainee-assign:'+id};
  // DBA-M06 (задание 3): назначенная тренировка, открытая из карточки подопечного / своей карточки клиента.
  if(page==='trainees'&&id&&sub==='sessions'&&extra&&parts.length===4)return{type:'trainee-session',id,sessionId:extra,key:'trainee-session:'+id+':'+extra};
@@ -595,6 +678,8 @@ function nav(){
  const destinations=[['#/home','О приложении'],['#/clubs','Каталог клубов']];
  if(user?.role==='trainer')destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные'],['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения']);
  if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
+ // Раунд 2, правка 7: «Мои фотографии» (фото прогресса) — за флагом progressPhotos.
+ if(user?.role==='client'&&window.DBA_FEATURES?.progressPhotos)destinations.push(['#/photos','Мои фотографии']);
  if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
  if(['trainer','client','club'].includes(user?.role))destinations.push(['#/chat','Сообщения <span class="chat-badge" id="chat-nav-badge" hidden></span>']);
  // DBA-M07 правка 4: каталог продуктов (КБЖУ) скрыт флагом js/features.js — в меню «Каталог упражнений».
@@ -785,7 +870,7 @@ function trainerClientDetail(id){
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${active?traineeRedFlags(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?traineeRedFlags(id):''}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
@@ -1365,7 +1450,7 @@ function client(route){
  // Пусто, пока нет ни одной тренировки: вес из анкеты сам по себе прогрессом не считается.
  const nothing=!p.upcoming.length&&!p.recent.length;
  const sessions=clientSessionsCardHtml(p,route?.query||'');
- return header+intakeReminder()+(nothing?sessions
+ return header+intakeReminder()+photoReminder()+(nothing?sessions
   :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
@@ -1376,6 +1461,195 @@ function clientSessionsCardHtml(p,query){
  const create=tab==='own'?'<a class="btnlink" href="#/client/workouts/new" data-own-create>＋ Создать тренировку</a>':'';
  return `<div class="card client-workouts"><h2>Мои тренировки</h2>${O.clientTabsHtml(tab,{trainer:split.trainer.upcoming.length,own:split.own.upcoming.length})}
   <div id="client-tabpanel" role="tabpanel" aria-labelledby="client-tab-${tab}" data-tab-panel="${tab}">${create}${rows||empty}</div></div>`}
+// ---------------------------------------------------------------------------
+// Раунд 2, правка 7 (DBA-M08): «Мои фотографии» — фото прогресса до/после.
+// Данные и HTML — js/supabase/progress-photos(.js|-view.js) (window.dbaPhotos / dbaPhotosView / dbaPhotoApi);
+// кто видит фото, решает база: клиент и его активный тренер, пока клиент не выключил «Показывать тренеру».
+// ---------------------------------------------------------------------------
+const NO_PHOTOS={key:'',status:'idle',clientId:'',photos:[],visible:true,urls:{},captions:{weights:[],measures:null},seenAt:null,error:'',marked:false};
+let photosData={...NO_PHOTOS};
+let photoUi={takenOn:'',angle:'front',file:null,preview:'',busy:false,message:'',error:false,visibleBusy:false,compare:null,mode:'slider',pos:50,edit:null,viewMessage:'',viewBusy:false};
+let photoOne={id:'',status:'idle',photo:null,error:''};
+function photosOn(){return !!(window.DBA_FEATURES?.progressPhotos&&window.dbaPhotoApi&&window.dbaPhotos&&window.dbaPhotosView)}
+function photoToday(){return window.dbaPhotos?window.dbaPhotos.localDay(new Date()):new Date().toISOString().slice(0,10)}
+function photoRouteUsesData(){const t=routeFromHash().type;return['photos','photo','trainee-photos','trainee','client'].includes(t)}
+function ensurePhotos(clientId){
+ if(!clientId||!photosOn())return;
+ if(photosData.key===clientId&&photosData.status!=='idle')return;
+ photosData={...NO_PHOTOS,key:clientId,clientId,status:'loading'};
+ const api=window.dbaPhotoApi,asTrainer=user?.role==='trainer';
+ api.listProgressPhotos(clientId).then(async list=>{
+  const [urls,captions,seenAt]=await Promise.all([
+   list.photos.length?api.signPhotoUrls(list.photos.map(p=>p.storage_path)).catch(()=>({})):{},
+   api.loadPhotoCaptions(clientId).catch(()=>({weights:[],measures:null})),
+   asTrainer?api.getPhotosSeen(clientId).catch(()=>null):null]);
+  if(photosData.key!==clientId)return;
+  photosData={...photosData,status:'ready',photos:list.photos,visible:list.visible,urls,captions,seenAt};
+ }).catch(err=>{if(photosData.key===clientId)photosData={...photosData,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(photosData.key===clientId&&photoRouteUsesData())render()})}
+function reloadPhotos(){photosData={...NO_PHOTOS};render()}
+function photoHref(p){return '#/photos/'+encodeURIComponent(p.id)}
+// The soft reminder on the client's home: no photo yet, or the last one is 14+ days old; «Позже» hides it for 14 days.
+function photoReminderKey(){return 'dba.photoReminder.'+(user?.id||'')}
+function photoReminder(){
+ if(!photosOn()||user?.role!=='client')return'';
+ ensurePhotos(user.id);
+ if(photosData.key!==user.id||photosData.status!=='ready')return'';
+ let dismissedAt=null;try{dismissedAt=localStorage.getItem(photoReminderKey())}catch{}
+ return window.dbaPhotosView.reminderHtml(window.dbaPhotos.reminderState(photosData.photos,{now:new Date(),dismissedAt}))}
+function photosLoadingCard(title){return `<h1>${esc(title)}</h1><div class="card"><p class="mut">Загрузка фотографий…</p></div>`}
+function photosErrorCard(title){return `<h1>${esc(title)}</h1><div class="card"><p>Не удалось загрузить фотографии: ${esc(photosData.error)}</p><button type="button" onclick="reloadPhotos()">Повторить</button></div>`}
+function photoCompareState(){
+ const list=photosData.photos,c=photoUi.compare;
+ if(c&&list.some(p=>p.id===c.before)&&list.some(p=>p.id===c.after))return c;
+ return window.dbaPhotos.defaultCompare(list)}
+function photoCompareHtml(){
+ const c=photoCompareState();if(!c)return'';
+ return window.dbaPhotosView.compareHtml(photosData.photos,{before:c.before,after:c.after,mode:photoUi.mode,pos:photoUi.pos,urls:photosData.urls,captions:photosData.captions,now:new Date()})}
+function myPhotosView(){
+ if(!photosOn())return `<div class="card"><h1>Мои фотографии</h1><p class="mut">Раздел пока недоступен.</p></div>`;
+ ensurePhotos(user.id);ensureMyCard();
+ if(photosData.key!==user.id||['idle','loading'].includes(photosData.status))return photosLoadingCard('Мои фотографии');
+ if(photosData.status==='error')return photosErrorCard('Мои фотографии');
+ const V=window.dbaPhotosView,today=photoToday();
+ if(!photoUi.takenOn||photoUi.takenOn>today)photoUi.takenOn=today;
+ const camera=window.matchMedia?.('(pointer:coarse)').matches||false;
+ const feed=V.feedHtml(photosData.photos,{urls:photosData.urls,captions:photosData.captions,hrefOf:photoHref,now:new Date()});
+ return `<h1>Мои фотографии</h1>
+  <p class="photo-lead">Фото прогресса спереди, сбоку и сзади — по датам. Видите их вы и ваш тренер${photosData.visible?'':' (сейчас скрыто от тренера)'}.</p>
+  ${V.visibilityToggleHtml({visible:photosData.visible,busy:photoUi.visibleBusy,hasTrainer:!!myCard.trainer})}
+  ${V.uploadFormHtml({today,takenOn:photoUi.takenOn,angle:photoUi.angle,preview:photoUi.preview,busy:photoUi.busy,message:photoUi.message,error:photoUi.error,camera})}
+  ${photoCompareHtml()}
+  ${feed?`<h2 class="photo-feed-title">Лента</h2>${feed}`:'<div class="card"><p class="mut">Здесь появится лента ваших фото по датам. Добавьте первое — например, спереди.</p></div>'}`}
+function traineeLinkOf(id){return trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id)}
+function traineePhotoTile(id){
+ if(!photosOn())return'';
+ ensurePhotos(id);
+ const V=window.dbaPhotosView,href='#/trainees/'+encodeURIComponent(id)+'/photos';
+ if(photosData.key!==id||['idle','loading'].includes(photosData.status))return V.photoTileHtml(window.dbaPhotos.tileSummary({}),{href,loading:true});
+ if(photosData.status==='error')return'';
+ const s=window.dbaPhotos.tileSummary({photos:photosData.photos,visible:photosData.visible,seenAt:photosData.seenAt},new Date());
+ const last=window.dbaPhotos.sortPhotos(photosData.photos)[0];
+ return V.photoTileHtml(s,{href,thumb:last?photosData.urls[last.storage_path]||'':''})}
+function traineePhotosView(id){
+ const link=traineeLinkOf(id);
+ if(trainerData.status==='error')return `<div class="card"><h1>Фотографии</h1><p>Не удалось загрузить подопечных: ${esc(trainerData.error)}</p></div>`;
+ if(trainerData.status!=='ready')return photosLoadingCard('Фотографии');
+ if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
+ const name=link.client?.full_name||'Клиент',back=`<p><a class="btnlink btnlink--ghost" href="#/trainees/${encodeURIComponent(id)}">← Карточка клиента</a></p>`;
+ if(!photosOn())return back+'<div class="card"><h1>Фотографии</h1><p class="mut">Раздел пока недоступен.</p></div>';
+ if(link.status!=='active')return back+`<div class="card"><h1>Фотографии · ${esc(name)}</h1><p class="mut">Фото видит только активный тренер клиента.</p></div>`;
+ ensurePhotos(id);
+ if(photosData.key!==id||['idle','loading'].includes(photosData.status))return back+photosLoadingCard('Фотографии · '+name);
+ if(photosData.status==='error')return back+photosErrorCard('Фотографии · '+name);
+ if(!photosData.marked){photosData.marked=true;window.dbaPhotoApi.markPhotosSeen(id).catch(()=>{})}
+ const V=window.dbaPhotosView;
+ if(!photosData.visible)return back+`<h1>Фотографии · ${esc(name)}</h1><div class="card"><p>Клиент скрыл фото прогресса от тренера.</p><p class="mut">Когда клиент снова включит «Показывать мои фотографии тренеру», лента появится здесь.</p></div>`;
+ const feed=V.feedHtml(photosData.photos,{urls:photosData.urls,captions:photosData.captions,hrefOf:photoHref,now:new Date()});
+ return back+`<h1 class="name-with-avatar">${avatarHtml(name,link.client?.avatar_url,44)}<span>Фотографии · ${esc(name)}</span></h1>
+  ${feed?photoCompareHtml()+`<h2 class="photo-feed-title">Лента</h2>${feed}`:'<div class="card"><p class="mut">Клиент ещё не добавил фото прогресса.</p></div>'}`}
+// One photo (#/photos/<id>) — for the client and for the trainer (the chat card links here).
+function ensurePhotoOne(id){
+ if(photoOne.id===id&&photoOne.status!=='idle')return;
+ const cached=photosData.photos.find(p=>p.id===id);
+ if(cached){photoOne={id,status:'ready',photo:cached,error:''};return}
+ if(!photosOn()){photoOne={id,status:'error',photo:null,error:'Раздел пока недоступен'};return}
+ photoOne={id,status:'loading',photo:null,error:''};
+ window.dbaPhotoApi.getProgressPhoto(id).then(photo=>{if(photoOne.id===id)photoOne=photo?{id,status:'ready',photo,error:''}:{id,status:'missing',photo:null,error:''}})
+  .catch(err=>{if(photoOne.id===id)photoOne={id,status:'error',photo:null,error:err?.message||String(err)}})
+  .finally(()=>{const r=routeFromHash();if(r.type==='photo'&&r.id===id)render()})}
+function photoView(id){
+ if(!user)return `<div class="card"><h1>Фото</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
+ ensurePhotoOne(id);
+ if(['idle','loading'].includes(photoOne.status))return '<div class="card"><p class="mut">Загрузка фото…</p></div>';
+ if(photoOne.status!=='ready')return `<div class="card"><h1>Фото недоступно</h1><p class="mut">${photoOne.status==='error'?esc(photoOne.error):'Фото удалено или клиент скрыл фотографии от тренера.'}</p>
+  <a class="btnlink" href="${user.role==='client'?'#/photos':'#/trainees'}">${user.role==='client'?'Мои фотографии':'Мои подопечные'}</a></div>`;
+ const clientId=photoOne.photo.client_id,mine=user.id===clientId;
+ ensurePhotos(clientId);
+ if(mine)ensureMyCard();
+ const photo=photosData.photos.find(p=>p.id===id)||photoOne.photo;
+ const list=window.dbaPhotos.sortPhotos(photosData.photos),i=list.findIndex(p=>p.id===id);
+ const older=i>=0?list[i+1]:null,newer=i>0?list[i-1]:null;
+ const otherId=mine?(myCard.trainer?.id||''):clientId;
+ return window.dbaPhotosView.viewerHtml(photo,{url:photosData.urls[photo.storage_path]||'',captions:photosData.captions,canEdit:mine,
+  canDiscuss:!!otherId&&(mine||traineeLinkOf(clientId)?.status==='active'),discussHint:mine&&!otherId&&myCard.status==='ready'?'Обсудить фото в чате можно, когда у вас есть тренер.':'',
+  backHref:mine?'#/photos':'#/trainees/'+encodeURIComponent(clientId)+'/photos',backLabel:mine?'Мои фотографии':'Фотографии клиента',
+  edit:mine?photoUi.edit:null,today:photoToday(),busy:photoUi.viewBusy,message:photoUi.viewMessage,
+  prevHref:older?photoHref(older):'',nextHref:newer?photoHref(newer):'',now:new Date()})}
+// Events (delegated: the page is re-rendered as a whole).
+function setPhotoPick(file){
+ const problem=window.dbaPhotos.photoFileProblem(file);
+ if(photoUi.preview)try{URL.revokeObjectURL(photoUi.preview)}catch{}
+ if(problem){photoUi={...photoUi,file:null,preview:'',message:problem,error:true};render();return}
+ photoUi={...photoUi,file,preview:URL.createObjectURL(file),message:'',error:false};render()}
+async function savePhoto(){
+ if(photoUi.busy||!photoUi.file)return;
+ const problem=window.dbaPhotos.photoMetaProblem({takenOn:photoUi.takenOn,angle:photoUi.angle});
+ if(problem){photoUi={...photoUi,message:problem,error:true};render();return}
+ photoUi={...photoUi,busy:true,message:'Уменьшаем и сохраняем фото…',error:false};render();
+ try{
+  const shrunk=await window.dbaShrinkPhoto(photoUi.file);
+  await window.dbaPhotoApi.uploadProgressPhoto(shrunk.blob,{takenOn:photoUi.takenOn,angle:photoUi.angle,width:shrunk.width,height:shrunk.height});
+  if(photoUi.preview)try{URL.revokeObjectURL(photoUi.preview)}catch{}
+  photoUi={...photoUi,busy:false,file:null,preview:'',message:'Фото сохранено',error:false,compare:null};
+  photosData={...NO_PHOTOS};render();
+ }catch(err){photoUi={...photoUi,busy:false,message:err?.message||String(err),error:true};render()}}
+async function setPhotosVisibleUi(visible){
+ photoUi={...photoUi,visibleBusy:true};render();
+ try{const v=await window.dbaPhotoApi.setPhotosVisible(visible);photosData={...photosData,visible:v};
+  toast(v?'Тренер видит ваши фотографии':'Фотографии скрыты от тренера')}
+ catch(err){toast('Не удалось сохранить: '+(err?.message||String(err)))}
+ photoUi={...photoUi,visibleBusy:false};render()}
+async function discussPhoto(){
+ const photo=photoOne.photo;if(!photo||photoUi.viewBusy)return;
+ const otherId=user.id===photo.client_id?(myCard.trainer?.id||''):photo.client_id;
+ photoUi={...photoUi,viewBusy:true,viewMessage:''};render();
+ try{const conv=await window.dbaPhotoApi.discussPhotoInChat({otherUserId:otherId,photo});photoUi={...photoUi,viewBusy:false};navigate('/chat/'+conv)}
+ catch(err){photoUi={...photoUi,viewBusy:false,viewMessage:err?.message||String(err)};render()}}
+async function deletePhoto(){
+ const photo=photoOne.photo;if(!photo||photoUi.viewBusy)return;
+ if(!confirm('Удалить это фото? Его не будет в ленте и в сравнении — у вас и у тренера.'))return;
+ photoUi={...photoUi,viewBusy:true,viewMessage:''};render();
+ try{await window.dbaPhotoApi.deleteProgressPhoto(photo);photoUi={...photoUi,viewBusy:false,compare:null};photosData={...NO_PHOTOS};photoOne={id:'',status:'idle',photo:null,error:''};
+  toast('Фото удалено');navigate('/photos')}
+ catch(err){photoUi={...photoUi,viewBusy:false,viewMessage:err?.message||String(err)};render()}}
+async function savePhotoEdit(){
+ const photo=photoOne.photo,e=photoUi.edit;if(!photo||!e||photoUi.viewBusy)return;
+ photoUi={...photoUi,viewBusy:true,viewMessage:''};render();
+ try{const row=await window.dbaPhotoApi.updateProgressPhoto(photo.id,{takenOn:e.takenOn,angle:e.angle});
+  photoOne={...photoOne,photo:row};photosData={...photosData,photos:photosData.photos.map(p=>p.id===row.id?row:p)};
+  photoUi={...photoUi,viewBusy:false,edit:null,viewMessage:'Сохранено'};render()}
+ catch(err){photoUi={...photoUi,viewBusy:false,viewMessage:err?.message||String(err)};render()}}
+$('app').addEventListener('change',e=>{
+ const t=e.target;if(!(t instanceof HTMLElement)||!photosOn())return;
+ if(t.matches('[data-photo-file]'))return setPhotoPick(t.files?.[0]||null);
+ if(t.matches('[data-photo-date]')){photoUi.takenOn=t.value;return}
+ if(t.matches('[data-photo-angle]')){photoUi.angle=t.value;return}
+ if(t.matches('[data-photos-visible]'))return setPhotosVisibleUi(t.checked);
+ if(t.matches('[data-compare-before],[data-compare-after-select]')){
+  const c=photoCompareState()||{before:'',after:''};
+  photoUi.compare=t.matches('[data-compare-before]')?{...c,before:t.value}:{...c,after:t.value};render();return}
+ if(t.matches('[data-photo-edit-date]')&&photoUi.edit){photoUi.edit.takenOn=t.value;return}
+ if(t.matches('[data-photo-edit-angle]')&&photoUi.edit){photoUi.edit.angle=t.value;return}
+});
+$('app').addEventListener('input',e=>{
+ const t=e.target;if(!(t instanceof HTMLInputElement)||!t.matches('[data-compare-pos]'))return;
+ photoUi.pos=Number(t.value);t.closest('.photo-compare-slider')?.style.setProperty('--pos',photoUi.pos+'%')});
+$('app').addEventListener('click',e=>{
+ const t=e.target instanceof Element?e.target.closest('[data-compare-set-mode],[data-photo-discuss],[data-photo-delete],[data-photo-edit],[data-photo-edit-cancel],[data-photo-reminder-later]'):null;
+ if(!t||!photosOn())return;
+ if(t.matches('[data-compare-set-mode]')){photoUi.mode=t.getAttribute('data-compare-set-mode')==='side'?'side':'slider';render();return}
+ if(t.matches('[data-photo-discuss]'))return discussPhoto();
+ if(t.matches('[data-photo-delete]'))return deletePhoto();
+ if(t.matches('[data-photo-edit]')&&photoOne.photo){photoUi.edit={takenOn:photoOne.photo.taken_on,angle:photoOne.photo.angle};photoUi.viewMessage='';render();return}
+ if(t.matches('[data-photo-edit-cancel]')){photoUi.edit=null;render();return}
+ if(t.matches('[data-photo-reminder-later]')){try{localStorage.setItem(photoReminderKey(),new Date().toISOString())}catch{}render();return}
+});
+$('app').addEventListener('submit',e=>{
+ const f=e.target;if(!(f instanceof HTMLFormElement))return;
+ if(f.matches('[data-photo-form]')){e.preventDefault();savePhoto();return}
+ if(f.matches('[data-photo-edit-form]')){e.preventDefault();savePhotoEdit();return}
+});
 // Карточка тренера для клиента (#/trainers/<id>): публичные поля профиля тренера.
 function ensureTrainerCard(id){
  if(trainerCardUi.id===id&&trainerCardUi.status!=='idle')return;
@@ -1899,6 +2173,13 @@ function startChatWatch(){
     if(route.type==='trainee-session'&&route.sessionId===n.workout_session_id&&sessionUi.mode!=='edit'){sessionUi={...NO_SESSION_UI};render()}
     else if(route.type==='trainee'){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
     return}
+   // правка 7: клиент добавил фото прогресса — тост тренеру; открытая карточка / лента обновится.
+   if(n.kind==='progress_photo'){
+    let text='Клиент добавил фото прогресса';
+    try{if(typeof window.dbaPhotoNotificationText==='function')text=await window.dbaPhotoNotificationText(n)}catch{/* текст по умолчанию */}
+    toast(text);
+    if(['trainee','trainee-photos'].includes(route.type)){photosData={...NO_PHOTOS};render()}
+    return}
    if(route.type==='chat')loadChatInbox();
    if(route.type==='chat-thread'&&route.id===n.conversation_id)return; // уже вижу этот диалог
    let who='';
@@ -2122,7 +2403,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','trainee','trainee-assign','trainee-session','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','trainee','trainee-assign','trainee-session','trainee-photos','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -2140,6 +2421,9 @@ function routeContent(route){
   case'trainee':return trainerClientDetail(route.id);
   case'trainee-assign':return traineeAssignView(route.id);
   case'trainee-session':return traineeSessionView(route.id,route.sessionId);
+  case'trainee-photos':return traineePhotosView(route.id);
+  case'photos':return user?.role==='client'?myPhotosView():`<div class="card"><h1>Мои фотографии</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+  case'photo':return photoView(route.id);
   case'chat':return user?chatInboxView():`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
   case'chat-thread':return user?chatThreadView(route.id):`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
   case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
@@ -2193,6 +2477,10 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(next==='client'&&myCard.status!=='loading')myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};
  if(next==='trainer-card')trainerCardUi={id:'',status:'idle',card:null,error:''};
+ // правка 7: свежие фото при входе в ленту / карточку / домашнюю; открытое фото не перезагружает ленту.
+ if(['photos','trainee-photos','trainee','client'].includes(next))photosData={...NO_PHOTOS};
+ if(next!=='photo'){photoOne={id:'',status:'idle',photo:null,error:''};photoUi={...photoUi,edit:null,viewMessage:''}}
+ else if(nextRoute.id!==photoOne.id)photoUi={...photoUi,edit:null,viewMessage:''};
  if(authFlowPending()&&!location.hash){navigate('/auth/complete',true);return}
  render()});
 if(!location.hash&&!new URLSearchParams(location.search).has('invite'))

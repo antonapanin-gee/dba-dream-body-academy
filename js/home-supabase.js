@@ -18,6 +18,8 @@ import * as sessionRun from './supabase/session-run.js';
 import * as ownWorkoutsView from './supabase/own-workouts-view.js';
 import * as sessionListView from './supabase/session-list-view.js';
 import * as avatarView from './supabase/avatar.js';
+import * as progressPhotos from './supabase/progress-photos.js';
+import * as progressPhotosView from './supabase/progress-photos-view.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -596,6 +598,12 @@ win().dbaOwnWorkoutsView = ownWorkoutsView;
 win().dbaSessionListView = sessionListView;
 // раунд 2, правка 6: avatars (photo or initials) next to every name.
 win().dbaAvatar = avatarView;
+// Раунд 2, правка 7: «Мои фотографии» — pure helpers, HTML, services (RLS decides who sees what).
+win().dbaPhotos = progressPhotos;
+win().dbaPhotosView = progressPhotosView;
+win().dbaPhotoApi = dba.progressPhotos;
+win().dbaPhotoNotificationText = async (n) => progressPhotos.photoNotificationText(await dba.progressPhotos.getPhotoNotification(n).catch(() => null));
+win().dbaShrinkPhoto = (file) => import('./supabase/progress-photo-image.js').then((m) => m.shrinkPhoto(file));
 // раунд 2, правка 1: «Рабочие веса» as a list of performed exercises.
 win().dbaWorkingWeightsView = workingWeightsView;
 // раунд 2, правка 2: the week strip and the tonnage chart centred on the current week.

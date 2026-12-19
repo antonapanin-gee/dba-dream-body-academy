@@ -6,9 +6,10 @@ import { unwrap } from './client.js';
 import { VOICE_BUCKET } from './config.js';
 import { buildVoicePath, validateVoiceRecording } from './voice-utils.js';
 
-const MESSAGE_COLUMNS =
-  'id, conversation_id, sender_id, kind, body, reply_to_id, voice_storage_path, voice_duration_ms, ' +
-  'voice_mime_type, voice_size_bytes, voice_waveform, transcript, transcript_status, created_at, deleted_at, workout_session_id';
+// Every column (RLS limits the rows): new optional links — workout_session_id (правка 2),
+// progress_photo_id (раунд 2, правка 7) — come along without breaking a database that
+// does not have them yet.
+const MESSAGE_COLUMNS = '*';
 
 /** @param {any} sb */
 async function currentUserId(sb) {

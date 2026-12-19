@@ -9,4 +9,8 @@ window.DBA_FEATURES = Object.freeze({
   // (gallery / camera), square crop, replace, delete. false = hide the upload; photos already
   // saved keep showing next to the names.
   avatarUpload: true,
+  // Раунд 2, правка 7 (owner-approved 2026-12-19): «Мои фотографии» — progress photos (client
+  // menu item, upload, feed, «до / после», reminder; the trainer's «Фотографии» tile and feed).
+  // false = hide the section everywhere; the photos stay stored and private.
+  progressPhotos: true,
 });
