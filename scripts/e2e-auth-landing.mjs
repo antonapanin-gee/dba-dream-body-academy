@@ -1273,6 +1273,198 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
   check('AV2 client header: no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// PH. Раунд 2, правка 7 (владелец 2026-12-19): «Мои фотографии» — клиент: напоминание раз в 2 недели,
+// меню, загрузка с датой и ракурсом (уменьшение ≤ 1600 px), лента по датам с весом и замерами,
+// «до / после» слайдером и рядом, переключатель «Показывать тренеру», «Обсудить в чате», изменение,
+// удаление; тренер: плашка «Фотографии» наверху карточки с датой последнего фото и «новое», лента,
+// отметка «просмотрено», «Обсудить в чате», без удаления; клиент скрыл фото; флаг progressPhotos=false.
+{
+  const { photoDateText } = await import('../js/supabase/progress-photos.js');
+  const iso = (o) => { const d = new Date(Date.now() + o * 864e5); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const TODAY = iso(0), OLD = iso(-29), MID = iso(-12);
+  const tiny = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const maker = await browser.newPage();
+  const png = Buffer.from(await maker.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 2000; c.height = 1500;
+    const g = c.getContext('2d'); g.fillStyle = '#d9e8b4'; g.fillRect(0, 0, 2000, 1500); g.fillStyle = '#334422'; g.fillRect(800, 200, 400, 1100);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await maker.close();
+  const oldPhoto = { id: 'ph-old', client_id: 'cp1', taken_on: OLD, angle: 'front', storage_path: 'cp1/old.webp', width: 1200, height: 1600, created_at: `${OLD}T10:00:00Z` };
+  const clientState = () => ({ hashValid: true, storedSession: true, user: { id: 'cp1', email: 'cp1@example.com', user_metadata: { account_role: 'client' } },
+    profile: { id: 'cp1', account_role: 'client', full_name: 'Мария Фото', photos_visible_to_trainer: true },
+    tables: { trainer_clients: [{ id: 'lp1', started_at: '2026-11-01T10:00:00Z', trainer: { id: 'tp1', full_name: 'Тренер Фото', avatar_url: null } }],
+      body_measurements: [{ measured_at: `${OLD}T08:00:00Z`, weight_kg: 70 }] },
+    intake: { client_id: 'cp1', answers: { measures: { on: OLD, waist: 68, hips: 96 } } },
+    photos: [{ ...oldPhoto }],
+    rpc: { get_trainee_progress: { data: { client_id: 'cp1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null },
+      start_direct_conversation: { data: 'conv-ph', error: null } } });
+  for (const [width, mobile] of [[1280, false], [390, true]]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('dialog', (d) => d.accept());
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/storage/v1/object/sign/**', (r) => r.fulfill({ contentType: 'image/png', body: tiny }));
+    await page.addInitScript((st) => { if (!window.__stub) window.__stub = st; }, clientState());
+    const P = `PH client ${width}px:`;
+    await page.goto(BASE + '#/client');
+    await page.waitForSelector('[data-photo-reminder]', { timeout: 10000 });
+    check(`${P} home: the soft reminder «Пора добавить новое» (last photo 29 days ago) with «Добавить фото»`,
+      (await page.textContent('[data-photo-reminder]')).includes(`Последнее фото — ${photoDateText(OLD)}`) && await page.locator('[data-photo-reminder] a[href="#/photos"]').count() === 1);
+    await page.click('[data-photo-reminder-later]');
+    check(`${P} «Позже» hides it (for 14 days, on this device)`, await page.locator('[data-photo-reminder]').count() === 0
+      && !!(await page.evaluate(() => localStorage.getItem('dba.photoReminder.cp1'))));
+    const menu = await page.$$eval('#nav a', (a) => a.map((x) => [x.getAttribute('href'), x.textContent.trim()]));
+    check(`${P} the client menu has «Мои фотографии»`, menu.some(([h, t]) => h === '#/photos' && t === 'Мои фотографии'), JSON.stringify(menu.map((m) => m[1])));
+    await page.goto(BASE + '#/photos');
+    await page.waitForSelector('[data-photo-form]', { timeout: 10000 });
+    check(`${P} «Мои фотографии»: switch on, date = today (max today), «Спереди» picked, save disabled until a photo is chosen`,
+      await page.isChecked('[data-photos-visible]') && (await page.inputValue('[data-photo-date]')) === TODAY && (await page.getAttribute('[data-photo-date]', 'max')) === TODAY
+      && await page.isChecked('[data-photo-angle][value="front"]') && await page.isDisabled('[data-photo-save]'));
+    check(`${P} «Сделать фото» (camera) only on a phone`, (await page.locator('#photo-camera').count() === 1) === mobile);
+    await page.setInputFiles('#photo-file', { name: 'a.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
+    check(`${P} a GIF is refused in Russian`, (await page.textContent('[data-photo-msg]')).includes('JPG, PNG или WebP'));
+    await page.setInputFiles('#photo-file', { name: 'me.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('.photo-upload-preview[src^="blob:"]', { timeout: 8000 });
+    await page.click('.photo-angle:has(input[value="side"])');
+    await page.fill('[data-photo-date]', MID);
+    await page.dispatchEvent('[data-photo-date]', 'change');
+    await page.click('[data-photo-save]');
+    await page.waitForFunction(() => document.querySelector('[data-photo-msg]')?.textContent === 'Фото сохранено', null, { timeout: 15000 });
+    const all = await calls(page);
+    const up = all.filter(([k]) => k === 'storage.upload').map(([, v]) => v);
+    const ins = all.filter(([k]) => k === 'progress_photos.insert').map(([, v]) => v);
+    check(`${P} uploaded to the private bucket progress-photos/<me>/<random>.webp, shrunk to 1600 × 1200`,
+      up.length === 1 && up[0].bucket === 'progress-photos' && /^cp1\/[0-9a-f-]{36}\.webp$/.test(up[0].path) && up[0].type === 'image/webp' && up[0].size < 3145728 && up[0].upsert === false
+      && ins.length === 1 && ins[0].taken_on === MID && ins[0].angle === 'side' && ins[0].width === 1600 && ins[0].height === 1200 && ins[0].storage_path === up[0].path, JSON.stringify({ up, ins }));
+    await page.waitForSelector(`[data-photo-day="${MID}"] .photo-thumb img`, { timeout: 8000 });
+    const days = await page.$$eval('[data-photo-day]', (d) => d.map((x) => [x.dataset.photoDay, x.querySelector('h3')?.textContent, x.querySelector('[data-photo-caption]')?.textContent || '',
+      [...x.querySelectorAll('.photo-angle-tag')].map((t) => t.textContent)]));
+    check(`${P} the feed by dates, newest first; the caption = weight and girths on that date`,
+      days.length === 2 && days[0][0] === MID && days[0][3].join() === 'Сбоку' && days[1][0] === OLD && days[1][2] === 'Вес 70 кг · талия 68 · бёдра 96 см'
+      && days[0][2].startsWith('Вес 70 кг (') , JSON.stringify(days));
+    check(`${P} photos come by signed links (private bucket)`, (await page.getAttribute(`[data-photo-day="${OLD}"] img`, 'src')).includes('/storage/v1/object/sign/progress-photos/cp1/old.webp'));
+    // «до / после»
+    await page.waitForSelector('.photo-compare [data-compare-mode="slider"]', { timeout: 8000 });
+    check(`${P} «Сравнить до / после»: slider, before = the older date, after = the newer`,
+      (await page.inputValue('[data-compare-before]')) === 'ph-old' && (await page.inputValue('[data-compare-after-select]')) !== 'ph-old'
+      && (await page.textContent('.photo-compare-captions')).includes(`До: ${photoDateText(OLD)}`));
+    await page.locator('[data-compare-pos]').fill('25');
+    check(`${P} the slider moves the divider`, (await page.$eval('.photo-compare-slider', (el) => el.style.getPropertyValue('--pos').trim())) === '25%'
+      && Math.abs((await page.$eval('.photo-compare-divider', (el) => el.getBoundingClientRect().left - el.parentElement.getBoundingClientRect().left)) / (await page.$eval('.photo-compare-frame', (el) => el.getBoundingClientRect().width)) - 0.25) < 0.02);
+    await page.click('[data-compare-set-mode="side"]');
+    check(`${P} «Рядом»: two photos side by side`, await page.locator('.photo-compare-side figure').count() === 2 && (await page.getAttribute('[data-compare-set-mode="side"]', 'aria-pressed')) === 'true');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `photos-client-${width}.png`), fullPage: true });
+    await page.click('[data-compare-set-mode="slider"]');
+    if (process.env.SHOT_DIR) await page.locator('.photo-compare').screenshot({ path: path.join(process.env.SHOT_DIR, `photos-compare-${width}.png`) });
+    // the switch
+    await page.click('.photo-switch');
+    await page.waitForFunction(() => window.__stub.profile.photos_visible_to_trainer === false, null, { timeout: 8000 });
+    check(`${P} switch off: saved, «Фото видите только вы»`, (await page.textContent('.photo-visibility')).includes('Фото видите только вы') && !(await page.isChecked('[data-photos-visible]')));
+    await page.click('.photo-switch');
+    await page.waitForFunction(() => window.__stub.profile.photos_visible_to_trainer === true, null, { timeout: 8000 });
+    // the viewer: «Обсудить в чате», edit, delete
+    const newId = ins[0] && (await page.evaluate(() => window.__stub.photos.at(-1).id));
+    await page.click(`[data-photo-id="${newId}"]`);
+    await page.waitForSelector('[data-photo-viewer]', { timeout: 8000 });
+    check(`${P} the viewer: date · angle, «Раньше» to the older photo, «Обсудить в чате», edit, delete`,
+      (await page.textContent('[data-photo-viewer] h1')) === `${photoDateText(MID)} · Сбоку` && (await page.getAttribute('[data-photo-prev]', 'href')) === '#/photos/ph-old'
+      && await page.locator('[data-photo-discuss]').count() === 1 && await page.locator('[data-photo-delete]').count() === 1);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `photos-viewer-${width}.png`), fullPage: true });
+    await page.click('[data-photo-edit]');
+    await page.selectOption('[data-photo-edit-angle]', 'back');
+    await page.click('[data-photo-edit-form] button[type="submit"]');
+    await page.waitForFunction(() => document.querySelector('[data-photo-viewer] h1')?.textContent.endsWith('Сзади'), null, { timeout: 8000 });
+    check(`${P} «Изменить дату или ракурс» saves the angle`, (await calls(page)).some(([k, v]) => k === 'progress_photos.update' && v.angle === 'back' && v.taken_on === MID));
+    await page.click('[data-photo-discuss]');
+    await page.waitForFunction(() => location.hash === '#/chat/conv-ph', null, { timeout: 8000 });
+    const msg = (await calls(page)).filter(([k]) => k === 'messages.insert').map(([, v]) => v).at(-1);
+    check(`${P} «Обсудить в чате»: the thread with the trainer, a message with the photo`,
+      (await calls(page)).some(([k, v]) => k === 'rpc.start_direct_conversation' && v.p_other_user_id === 'tp1')
+      && msg?.progress_photo_id === newId && msg?.kind === 'text' && msg?.body === `Фото прогресса: ${photoDateText(MID)} · сзади`, JSON.stringify(msg));
+    await page.goto(BASE + `#/photos/${newId}`);
+    await page.waitForSelector('[data-photo-delete]', { timeout: 8000 });
+    await page.click('[data-photo-delete]');
+    await page.waitForFunction(() => location.hash === '#/photos', null, { timeout: 8000 });
+    await page.waitForSelector('[data-photo-day]', { timeout: 8000 });
+    check(`${P} delete (after a confirm): the row and the object removed, back to the feed`,
+      (await calls(page)).some(([k, v]) => k === 'storage.remove' && v.bucket === 'progress-photos' && v.paths[0] === up[0].path)
+      && await page.locator('[data-photo-day]').count() === 1 && await page.locator('.photo-compare').count() === 0);
+    check(`${P} no horizontal overflow`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    check(`${P} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The trainer.
+  const trainerState = (over = {}) => ({ hashValid: true, storedSession: true, user: { id: 'tp1', email: 'tp1@example.com', user_metadata: {} },
+    profile: { id: 'tp1', account_role: 'trainer', full_name: 'Тренер Фото', avatar_url: null },
+    profiles: { cp1: { id: 'cp1', full_name: 'Мария Фото', photos_visible_to_trainer: true } },
+    tables: { trainer_clients: [{ id: 'lp1', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cp1', full_name: 'Мария Фото', avatar_url: null } }] },
+    photos: [{ ...oldPhoto }, { id: 'ph-new', client_id: 'cp1', taken_on: MID, angle: 'front', storage_path: 'cp1/new.webp', width: 1200, height: 1600, created_at: new Date().toISOString() }],
+    photoSeen: { seen_at: `${OLD}T12:00:00Z` },
+    rpc: { get_trainee_progress: { data: { client_id: 'cp1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null },
+      start_direct_conversation: { data: 'conv-tr', error: null } }, ...over });
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cp1', trainerState());
+    await page.route('**/storage/v1/object/sign/**', (r) => r.fulfill({ contentType: 'image/png', body: tiny }));
+    await page.setViewportSize({ width, height: 900 });
+    const T = `PH trainer ${width}px:`;
+    await page.waitForSelector('[data-photo-tile="ready"]', { timeout: 10000 });
+    const order = await page.evaluate(() => { const app = document.getElementById('app').innerHTML; return [app.indexOf('data-photo-tile'), app.indexOf('Анкета')]; });
+    check(`${T} the client card: «Фотографии» near the top (before «Анкета»), last photo date, count, «новое», a thumbnail`,
+      order[0] > 0 && order[0] < order[1] && (await page.textContent('[data-photo-tile]')).includes(`Последнее фото: ${photoDateText(MID)} · 2 фото`)
+      && await page.locator('[data-photo-tile] [data-photo-new]').count() === 1 && (await page.getAttribute('[data-photo-tile] img', 'src')).includes('cp1/new.webp'), JSON.stringify(order));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `photos-trainer-card-${width}.png`) });
+    await page.click('[data-photo-tile]');
+    await page.waitForSelector('.photo-feed', { timeout: 8000 });
+    check(`${T} «Фотографии · Мария Фото»: the same feed and «до / после»; no upload, no switch`,
+      (await page.textContent('#app h1')).includes('Фотографии · Мария Фото') && await page.locator('[data-photo-day]').count() === 2
+      && await page.locator('.photo-compare').count() === 1 && await page.locator('[data-photo-form], [data-photos-visible]').count() === 0);
+    await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'progress_photo_seen.upsert'), null, { timeout: 8000 });
+    check(`${T} opening the feed marks the photos seen`, (await calls(page)).some(([k, v]) => k === 'progress_photo_seen.upsert' && v.client_id === 'cp1' && v.trainer_id === 'tp1'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `photos-trainer-feed-${width}.png`), fullPage: true });
+    await page.click('[data-photo-id="ph-new"]');
+    await page.waitForSelector('[data-photo-viewer]', { timeout: 8000 });
+    check(`${T} the viewer: «Обсудить в чате», no edit / delete, back to the client's photos`,
+      await page.locator('[data-photo-discuss]').count() === 1 && await page.locator('[data-photo-delete], [data-photo-edit]').count() === 0
+      && (await page.getAttribute('[data-photo-viewer] a.btnlink', 'href')) === '#/trainees/cp1/photos');
+    await page.click('[data-photo-discuss]');
+    await page.waitForFunction(() => location.hash === '#/chat/conv-tr', null, { timeout: 8000 });
+    check(`${T} «Обсудить в чате» opens the thread with the client`, (await calls(page)).some(([k, v]) => k === 'rpc.start_direct_conversation' && v.p_other_user_id === 'cp1')
+      && (await calls(page)).some(([k, v]) => k === 'messages.insert' && v.progress_photo_id === 'ph-new'));
+    check(`${T} no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cp1', trainerState({ profiles: { cp1: { id: 'cp1', full_name: 'Мария Фото', photos_visible_to_trainer: false } }, photos: [] }));
+    await page.waitForSelector('[data-photo-tile="hidden"]', { timeout: 10000 });
+    check('PH trainer: the client hid the photos — «Клиент скрыл фото прогресса», no link', (await page.textContent('[data-photo-tile]')).includes('скрыл') && await page.locator('a[data-photo-tile]').count() === 0);
+    await page.goto(BASE + '#/trainees/cp1/photos');
+    await page.waitForFunction(() => document.getElementById('app')?.textContent.includes('Клиент скрыл фото прогресса от тренера'), null, { timeout: 8000 });
+    check('PH trainer: the photo page says the client hid them', true);
+    check('PH trainer hidden: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The flag hides the section.
+  {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, avatarUpload: true, progressPhotos: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, clientState());
+    await page.goto(BASE + '#/client');
+    await page.waitForSelector('.client-head', { timeout: 10000 });
+    await page.waitForTimeout(300);
+    check('PH flag progressPhotos=false: no reminder, no «Мои фотографии» in the menu, no photo requests',
+      await page.locator('[data-photo-reminder]').count() === 0 && !(await page.$$eval('#nav a', (a) => a.some((x) => x.getAttribute('href') === '#/photos')))
+      && !(await calls(page)).some(([k]) => String(k).startsWith('progress_photo')));
+    check('PH flag off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

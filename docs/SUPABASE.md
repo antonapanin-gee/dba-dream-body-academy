@@ -22,6 +22,7 @@ supabase/
     20261219120000_big_muscle_groups.sql                M05 правка 4: exercises.big_group (8 big filter groups, cardio by type) + list_favorite_exercises.big_group
     20261219130000_overdue_sessions.sql                 M06 правка 5: get_trainee_progress.upcoming keeps overdue planned workouts (30 days) for «просрочена»
     20261219140000_avatars.sql                          M01/M02 правка 6: Storage bucket «avatars» (public, 1 MB, jpeg/png/webp; own folder only), avatar_url check, get_chat_inbox.other_avatar_url
+    20261219150000_progress_photos.sql                  M08 правка 7: progress_photos + private bucket «progress-photos» (client + active trainer while photos_visible_to_trainer), seen marks, notification progress_photo, messages.progress_photo_id
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link

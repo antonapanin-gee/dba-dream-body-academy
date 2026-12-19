@@ -112,7 +112,8 @@ export function messageBubbleHtml(m, { mine, read = false }) {
     return `<div class="chat-row ${mine ? 'mine' : ''}"><div class="chat-bubble deleted"><i>Сообщение удалено</i>
       <span class="chat-time">${esc(timeLabel(m.created_at))}</span></div></div>`;
   }
-  const body = m.kind === 'voice' ? voiceBubbleHtml(m) : m.workout_session_id ? workoutCardHtml(m, mine) : esc(m.body || '');
+  const body = m.kind === 'voice' ? voiceBubbleHtml(m) : m.workout_session_id ? workoutCardHtml(m, mine)
+    : m.progress_photo_id ? photoCardHtml(m, mine) : esc(m.body || '');
   return `<div class="chat-row ${mine ? 'mine' : ''}"><div class="chat-bubble ${mine ? 'mine' : ''}">
     ${body}
     <span class="chat-time">${esc(timeLabel(m.created_at))}${mine && read ? ' · Прочитано' : ''}</span>
@@ -137,6 +138,19 @@ function workoutCardHtml(m, mine) {
       <span class="chat-workout-kicker">${mine ? 'Вы показали тренеру' : 'Клиент показал тренировку'}</span>
       <b>${esc(m.body || 'Тренировка')}</b>
       <span class="chat-workout-open">Открыть тренировку →</span>
+    </a>`;
+}
+
+/**
+ * «Обсудить в чате» (раунд 2, правка 7): a progress photo discussed by the client or
+ * the trainer — a card with a link to the photo (#/photos/<id> opens it for both;
+ * the database decides who may see it). @param {any} m @param {boolean} mine
+ */
+function photoCardHtml(m, mine) {
+  return `<a class="chat-workout-card chat-photo-card" data-shared-photo="${esc(m.progress_photo_id)}" href="#/photos/${esc(encodeURIComponent(String(m.progress_photo_id)))}">
+      <span class="chat-workout-kicker">${mine ? 'Вы предложили обсудить фото' : 'Обсудим фото прогресса'}</span>
+      <b>${esc(m.body || 'Фото прогресса')}</b>
+      <span class="chat-workout-open">Открыть фото →</span>
     </a>`;
 }
 

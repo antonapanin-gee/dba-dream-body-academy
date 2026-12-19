@@ -52,6 +52,27 @@ export function createClient() {
       }
       return { data: S.messages.filter((m) => !filters.conversation_id || m.conversation_id === filters.conversation_id).slice().reverse(), error: null };
     }
+    // раунд 2, правка 7: progress photos (S.photos) like the table: insert / update / delete by id,
+    // .eq('id') answers one row, .eq('client_id') the client's rows; the trainer's «seen» mark.
+    if (table === 'progress_photos') {
+      S.photos = S.photos || [];
+      if (op === 'insert') {
+        const row = { id: `ph-${(S.photoSeq = (S.photoSeq || 0) + 1)}`, client_id: S.user?.id, created_at: new Date().toISOString(), ...arg };
+        S.photos.push(row);
+        return { data: row, error: null };
+      }
+      if (filters.id) {
+        const row = S.photos.find((x) => x.id === filters.id) ?? null;
+        if (op === 'update' && row) Object.assign(row, arg);
+        if (op === 'delete' && row) S.photos = S.photos.filter((x) => x !== row);
+        return { data: row, error: null };
+      }
+      return { data: S.photos.filter((x) => !filters.client_id || x.client_id === filters.client_id), error: null };
+    }
+    if (table === 'progress_photo_seen') {
+      if (op === 'upsert') S.photoSeen = { ...arg };
+      return { data: S.photoSeen ?? null, error: null };
+    }
     if (table === 'client_intakes') {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };
@@ -147,6 +168,11 @@ export function createClient() {
           return { data: { path }, error: null };
         },
         getPublicUrl: (path) => ({ data: { publicUrl: `${location.origin}/storage/v1/object/public/${bucket}/${path}` } }),
+        // правка 7: private bucket — signed links.
+        createSignedUrls: async (paths, expiresIn) => {
+          S.calls.push(['storage.sign', { bucket, paths, expiresIn }]);
+          return { data: paths.map((path) => ({ path, signedUrl: `${location.origin}/storage/v1/object/sign/${bucket}/${path}?token=t`, error: null })), error: null };
+        },
         remove: async (paths) => {
           S.calls.push(['storage.remove', { bucket, paths }]);
           for (const p of paths) if (S.storage?.[bucket]) delete S.storage[bucket][p];

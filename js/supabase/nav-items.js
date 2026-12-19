@@ -31,14 +31,16 @@ export const catalogueLabel = (foods) => (foods ? 'Каталоги упражн
  * App destinations (hash routes of index.html) for a role; '' / unknown = signed out.
  * «Аккаунт» and «Выйти» are added by each page itself.
  * @param {string | null | undefined} role
- * @param {{ foodCatalogue?: boolean }} [opts] defaults to the js/features.js flag
+ * @param {{ foodCatalogue?: boolean, progressPhotos?: boolean }} [opts] defaults to the js/features.js flags
  * @returns {NavItem[]}
  */
-export function navDestinations(role, { foodCatalogue = featureOn('foodCatalogue') } = {}) {
+export function navDestinations(role, { foodCatalogue = featureOn('foodCatalogue'), progressPhotos = featureOn('progressPhotos') } = {}) {
   const r = role || '';
   /** @type {NavItem[]} */
   const items = [{ href: '#/home', label: 'О приложении' }, { href: '#/clubs', label: 'Каталог клубов' }];
   items.push(...(BY_ROLE[r] || []));
+  // Раунд 2, правка 7: «Мои фотографии» (progress photos) behind the progressPhotos flag.
+  if (r === 'client' && progressPhotos) items.push({ href: '#/photos', label: 'Мои фотографии' });
   if (BY_ROLE[r]) items.push({ href: '#/chat', label: 'Сообщения' });
   items.push({ href: '#/catalogue', label: catalogueLabel(foodCatalogue) });
   return items.map((i) => ({ ...i }));

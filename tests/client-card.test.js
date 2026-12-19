@@ -170,6 +170,7 @@ function runClientCard({ trainer, progress }) {
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const inviteDate=v=>String(v);
     const intakeReminder=()=>'';
+    const photoReminder=()=>'';
     let rendered=0;
     const render=()=>{rendered++};
     const routeFromHash=()=>({type:'client'});
