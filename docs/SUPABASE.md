@@ -85,7 +85,9 @@ set. `set-email-change` → Russian e-mail change, invitation and sign-in letter
 Resend's test inbox `delivered+…@resend.dev`): registration letter sent, e-mail change — one
 letter to the new address only, invitation `email_status: "sent"`, the digest tick answered
 `{ sent: 1, failed: 0 }` and a second message in the same hour was not e-mailed; test users
-deleted. Still English: the sign-up confirmation and password-reset letters (not in the package).
+deleted. **2026-12-19:** the sign-up confirmation («DBA: подтвердите e-mail»,
+`confirmation.html`) and password reset («DBA: сброс пароля», `recovery.html`) letters are Russian
+too — all five Auth letters; quick live check `email-auth-e2e` (registration + password reset).
 
 **State before Resend (`inspect`, 2026-12-18):** no custom SMTP (`smtp_host` empty, the
 built-in Supabase mailer), `rate_limit_email_sent = 2`, `mailer_secure_email_change_enabled =
@@ -112,7 +114,9 @@ repository. The workflow then spreads it through the Management API:
 2. `set-email-change` — Russian letters from `supabase/templates/` (also in `config.toml`):
    e-mail change «DBA: подтвердите новый e-mail», invitation «DBA: приглашение от тренера»
    (`send-invite` → `inviteUserByEmail`), sign-in link «DBA: вход в аккаунт» (existing users →
-   `signInWithOtp`). All keep `{{ .ConfirmationURL }}`.
+   `signInWithOtp`), sign-up confirmation «DBA: подтвердите e-mail», password reset «DBA: сброс
+   пароля». All keep `{{ .ConfirmationURL }}`; with custom SMTP on, the read-back fails unless all
+   five are Russian.
 3. Checks: `inspect` (`custom_smtp_configured: true`, `russian_body: true` for all three letters,
    function secrets and Vault entries «set»), `profile-e2e`, `invite-e2e`; the owner: invite a
    real address and change the e-mail to a real one — both letters arrive in Russian from

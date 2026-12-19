@@ -100,6 +100,14 @@ content_path = "./supabase/templates/invite.html"
 subject = "DBA: вход в аккаунт"
 content_path = "./supabase/templates/magic-link.html"
 
+[auth.email.template.confirmation]
+subject = "DBA: подтвердите e-mail"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "DBA: сброс пароля"
+content_path = "./supabase/templates/recovery.html"
+
 [auth.sms]
 enabled = false
 
