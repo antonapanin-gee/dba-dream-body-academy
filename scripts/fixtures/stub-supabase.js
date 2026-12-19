@@ -56,6 +56,12 @@ export function createClient() {
       if (op === 'upsert') S.intake = { ...(S.intake || {}), ...arg, updated_at: new Date().toISOString() };
       return { data: S.intake ?? null, error: null };
     }
+    // DBA-M05 правка 4: the catalogue filter by big group (eq big_group / is big_group null).
+    if (table === 'exercises' && 'big_group' in filters) {
+      S.calls.push(['exercises.big_group', filters.big_group]);
+      const rows = ((S.tables || {}).exercises || []).filter((e) => (e.big_group ?? null) === filters.big_group);
+      return { data: rows, count: rows.length, error: null };
+    }
     return { data: (S.tables || {})[table] ?? [], count: 0, error: null };
   };
   const builder = (table) => {
@@ -65,7 +71,7 @@ export function createClient() {
       if (prop === 'then') return (res, rej) => Promise.resolve(result(table, op, arg, filters)).then(res, rej);
       return (...args) => {
         if (['update', 'insert', 'upsert', 'delete'].includes(prop)) { op = prop; arg = args[0]; S.calls.push([table + '.' + prop, args[0]]); }
-        if (prop === 'eq') filters[args[0]] = args[1];
+        if (prop === 'eq' || prop === 'is') filters[args[0]] = args[1];
         return b;
       };
     } });

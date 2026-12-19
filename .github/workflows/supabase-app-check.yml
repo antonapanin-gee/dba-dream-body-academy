@@ -42,7 +42,7 @@
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
 #                  + browser e2e of account.html + home page (shared session, catalogue cards):
 #                    PRs: against this branch served locally; dispatch: against deployed_url
-#                  + muscle groups (DBA-M05): the 15-group filters, own-exercise groups and a
+#                  + muscle groups (DBA-M05): the 8 big-group filters (правка 4), own-exercise groups and a
 #                    workout built from 3 groups, at 1280 px and 390 px (scripts/e2e-muscle-groups.mjs;
 #                    before migration 20261215090000 is on the project: safe-degradation checks only)
 #

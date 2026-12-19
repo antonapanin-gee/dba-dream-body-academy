@@ -1,7 +1,7 @@
 // @ts-check
 // DBA-M05 workout templates/programs and DBA-M06 workout logs.
 import { unwrap } from './client.js';
-import { NO_GROUP, isMuscleCode, normalizeGroups } from './muscle-groups.js';
+import { NO_GROUP, normalizeGroups, toBigFilter } from './muscle-groups.js';
 
 /**
  * PostgREST `or()` filter matching the Russian or original (English) name.
@@ -41,13 +41,25 @@ export async function hasMuscleGroups(sb) {
 }
 
 /**
- * Muscle-group filter on an exercises query: a group code (array contains it),
- * NO_GROUP (no group at all) or '' (no filter). Unknown values are ignored.
+ * Whether exercises.big_group (правка 4, migration 20261219120000) is on the
+ * server: until it is, the catalogue shows no muscle filter.
+ * @param {any} sb
+ */
+export async function hasBigGroups(sb) {
+  const { error } = await sb.from('exercises').select('big_group').limit(1);
+  return !error;
+}
+
+/**
+ * Muscle-group filter on an exercises query (правка 4): a BIG group code
+ * (column big_group), NO_GROUP (no big group) or '' (no filter); an old
+ * detailed code is mapped to its big group. Unknown values are ignored.
  * @param {any} q @param {string} [muscle]
  */
 export function withMuscleFilter(q, muscle = '') {
-  if (muscle === NO_GROUP) return q.eq('muscle_groups', '{}');
-  if (isMuscleCode(muscle)) return q.contains('muscle_groups', [muscle]);
+  const big = toBigFilter(muscle);
+  if (big === NO_GROUP) return q.is('big_group', null);
+  if (big) return q.eq('big_group', big);
   return q;
 }
 
