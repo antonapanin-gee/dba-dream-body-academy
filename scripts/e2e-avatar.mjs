@@ -19,6 +19,7 @@ import { createDbaClient } from '../js/supabase/client.js';
 import { signIn } from '../js/supabase/auth.js';
 import { requestTrainerClient, respondTrainerClient } from '../js/supabase/accounts.js';
 import { startDirectConversation } from '../js/supabase/voice-chat.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const base = (process.env.DEPLOYED_URL || '').replace(/\/?$/, '/');
 const url = process.env.SUPABASE_URL;
@@ -84,6 +85,7 @@ const watch = (p) => {
 let clientId = '';
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'Тренер Аватаров');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   clientId = await createUser(clientEmail, 'client', CLIENT_NAME);
   check('temporary trainer and client created', true);
 

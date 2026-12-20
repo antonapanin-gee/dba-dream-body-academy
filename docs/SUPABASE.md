@@ -23,6 +23,7 @@ supabase/
     20261219130000_overdue_sessions.sql                 M06 правка 5: get_trainee_progress.upcoming keeps overdue planned workouts (30 days) for «просрочена»
     20261219140000_avatars.sql                          M01/M02 правка 6: Storage bucket «avatars» (public, 1 MB, jpeg/png/webp; own folder only), avatar_url check, get_chat_inbox.other_avatar_url
     20261219150000_progress_photos.sql                  M08 правка 7: progress_photos + private bucket «progress-photos» (client + active trainer while photos_visible_to_trainer), seen marks, notification progress_photo, messages.progress_photo_id
+    20261220090000_trainer_verification_invites.sql     M01/M04 round 3 stage 1: private.platform_admins, profiles.trainer_verified_at/_by (existing trainers grandfathered, reset on role change), directory + invite gated on verification, admin RPCs, client_invitations.token_version (v2 = INVITATION_TOKEN_KEY, accept needs a confirmed e-mail) + verification_sent_at throttle
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -60,7 +61,8 @@ or password-bearing DB URL appears in tracked files.
 
 `send-invite` creates a seven-day `client_invitations` row, stores a SHA-256 token hash and an
 AES-GCM-encrypted copy of the token, and returns the `/?invite=<token>` link to the signed-in trainer.
-The encryption key is derived from the existing server-only service-role key; plaintext tokens are
+The encryption key is the Edge Function secret `INVITATION_TOKEN_KEY` (legacy v1 rows: derived from the
+service-role key; see «Invitation security» below); plaintext tokens are
 never stored or returned by table queries. A trainer can copy the original pending link without
 sending another email. Resends reuse the pending row and are rate-limited to one per 24 hours.
 It sends new-account
@@ -79,6 +81,47 @@ error code and message only (`_shared/failure-log.js`: e-mails, tokens and JWTs 
 never logged), e.g. `send-invite failed {"stage":"profile","code":"42501",...}`. `send-invite`
 also logs why an e-mail was not sent (`send-invite degraded {"stage":"email-invite",...}`).
 Every response carries `X-DBA-Build: <commit>`.
+
+### Invitation security (round 3, stage 1 — v1.8.0)
+
+**Separate token key.** New invitations (`token_version = 2`) are sealed with the Edge Function
+secret `INVITATION_TOKEN_KEY` (64 hex characters = 32 random bytes, AES-256-GCM), not with a key
+derived from the service-role key. The secret is created once by the «Supabase app check» task
+`set-invitation-key` (`openssl rand -hex 32` inside the runner, masked, sent straight to
+`POST /v1/projects/{ref}/secrets`; never printed, never overwritten when it already exists). The
+deploy workflow refuses to deploy functions while it is missing. Rows issued before v1.8.0 stay
+`token_version = 1` and are still opened with the legacy derived key until they expire (≤ 7 days)
+or are resent (a resend re-seals them as v2).
+*Rotation:* delete the secret in Supabase → Edge Functions → Secrets and run `set-invitation-key`
+again; pending v2 links can then no longer be copied (resend issues a new link).
+
+**Trainer verification.** `account_role = 'trainer'` is self-declared at sign-up, so it is no longer
+enough on its own. A trainer is *verified* when `profiles.trainer_verified_at` is set; only a
+**platform admin** (`private.platform_admins`, no API access to the table) can set or withdraw it
+(`set_trainer_verified`, page `#/admin/trainers`, flag `trainerVerification`). Unverified trainers:
+are hidden from the trainer directory (`private.can_view_profile`), cannot insert/update
+`client_invitations` (RLS) nor call `issue_client_invitation` (`trainer_not_verified`), cannot be
+the trainer of a new in-app link request (`trainer_clients` insert policy, either side asks) nor
+accept a client's request (`respond_trainer_client`), and `send-invite` answers 403 before any
+e-mail or link. Links that already exist keep working when a verification is withdrawn
+(withdrawing stops new clients, it is not a ban). Trainers that existed before the migration were
+verified by it. A role change clears the verification (trigger). Add the owner as admin once in the
+SQL editor:
+```sql
+insert into private.platform_admins (user_id) select id from auth.users where email = '<owner e-mail>';
+```
+
+**Leaked links (token hijack).** A v2 link alone no longer creates or claims an account:
+- without a session, `accept-invite` sends a Supabase Auth e-mail (invite / magic link) to the
+  **invited address** and answers `check_email` (at most once per 5 minutes per invitation,
+  `claim_invitation_verification_email`); someone holding only the link learns nothing and gets
+  no session;
+- an existing account may still sign in with its password on the invitation page;
+- `accept_client_invitation` accepts a v2 invitation only for a user with a **confirmed** e-mail
+  equal to the invited one.
+Lifetime (7 days) and one-time use are unchanged: an accepted, expired or revoked invitation is
+rejected and its encrypted token cleared. The client UI part is behind flag `inviteHardening`
+(off → the old form with a required password; the server rules stay on).
 
 ### E-mail delivery via Resend (DBA-M12/M01, applied 2026-12-18)
 

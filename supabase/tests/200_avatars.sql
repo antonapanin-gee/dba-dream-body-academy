@@ -7,6 +7,8 @@ set client_min_messages = warning;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000002001', 'avatar-a@test.local', '{"account_role":"client","full_name":"Аватар А"}'),
   ('00000000-0000-0000-0000-000000002002', 'avatar-b@test.local', '{"account_role":"trainer","full_name":"Аватар Б"}');
+-- Fixture trainers are verified (round 3 stage 1, migration 20261220090000; tested in 220).
+update public.profiles set trainer_verified_at = now() where account_role = 'trainer' and trainer_verified_at is null;
 
 select tests.ok((select public and file_size_limit = 1048576
                    and allowed_mime_types @> array['image/jpeg', 'image/png', 'image/webp']

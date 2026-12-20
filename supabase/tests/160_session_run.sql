@@ -11,6 +11,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000001782', 'run-client@test.local',  '{"account_role":"client","full_name":"Клиент Выполнения"}'),
   ('00000000-0000-0000-0000-000000001783', 'run-other@test.local',   '{"account_role":"client","full_name":"Другой Клиент"}'),
   ('00000000-0000-0000-0000-000000001784', 'run-stranger@test.local','{"account_role":"trainer","full_name":"Чужой Тренер"}');
+-- Fixture trainers are verified (round 3 stage 1, migration 20261220090000; tested in 220).
+update public.profiles set trainer_verified_at = now() where account_role = 'trainer' and trainer_verified_at is null;
 select tests.login('00000000-0000-0000-0000-000000001781');
 insert into public.trainer_clients (trainer_id, client_id, requested_by) values
   ('00000000-0000-0000-0000-000000001781', '00000000-0000-0000-0000-000000001782', '00000000-0000-0000-0000-000000001781');

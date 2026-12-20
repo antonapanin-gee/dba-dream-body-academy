@@ -13,6 +13,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000001743', 'chat-clubber@test.local',  '{"account_role":"client","full_name":"Клубный Клиент"}'),
   ('00000000-0000-0000-0000-000000001744', 'chat-stranger@test.local', '{"account_role":"client","full_name":"Посторонний"}'),
   ('00000000-0000-0000-0000-000000001745', 'chat-club@test.local',     '{"account_role":"club","full_name":"Клуб Чата"}');
+-- Fixture trainers are verified (round 3 stage 1, migration 20261220090000; tested in 220).
+update public.profiles set trainer_verified_at = now() where account_role = 'trainer' and trainer_verified_at is null;
 
 -- Active links trainer -> both clients (real flow, as in 090/105).
 select tests.login('00000000-0000-0000-0000-000000001741');

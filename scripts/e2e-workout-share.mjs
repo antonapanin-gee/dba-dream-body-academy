@@ -20,6 +20,7 @@ import { assignTemplate } from '../js/supabase/trainee-assign.js';
 import { createMySession } from '../js/supabase/session-editor.js';
 import { listMessages } from '../js/supabase/voice-chat.js';
 import { shareWorkoutWithTrainer } from '../js/supabase/workout-share.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const base = (process.env.DEPLOYED_URL || '').replace(/\/?$/, '/');
 const url = process.env.SUPABASE_URL;
@@ -77,6 +78,7 @@ const watch = (p) => {
 };
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'E2E Тренер Показа');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   const clientId = await createUser(clientEmail, 'client', 'E2E Клиент Показа');
   check('temporary trainer and client created', true);
   let api = sb();

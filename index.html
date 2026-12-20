@@ -524,6 +524,30 @@ notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
 let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
 let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
+// Раунд 3, этап 1: «Проверка тренеров» (администратор платформы).
+let verifyUi={status:'idle',rows:[],busyId:'',error:''};
+window.dbaSetPlatformAdmin=admin=>{if(!user)return;const was=!!user.platformAdmin;user.platformAdmin=!!admin;
+ if(was!==user.platformAdmin){nav();if(routeFromHash().type==='admin-trainers')render()}};
+function ensureVerifications(force=false){
+ const api=window.dbaTrainerVerificationApi;
+ if(!api||!user?.platformAdmin||(!force&&verifyUi.status!=='idle'))return;
+ verifyUi={...verifyUi,status:verifyUi.status==='ready'?'ready':'loading',error:''};
+ api.listTrainerVerifications().then(rows=>{verifyUi={...verifyUi,status:'ready',rows:Array.isArray(rows)?rows:[]}},
+  err=>{verifyUi={...verifyUi,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().type==='admin-trainers')render()})}
+function adminTrainersView(){
+ if(!window.DBA_FEATURES?.trainerVerification)return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="#/home">Вернуться на главную</a></div>`;
+ if(!user)return `<div class="card"><h1>Проверка тренеров</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
+ if(!user.platformAdmin)return `<div class="card"><h1>Проверка тренеров</h1><p>Раздел доступен администратору платформы.</p></div>`;
+ ensureVerifications();
+ return window.dbaTrainerVerification?window.dbaTrainerVerification.verificationPageHtml(verifyUi):'<div class="card"><p class="mut">Загрузка…</p></div>'}
+async function setTrainerVerifiedUi(id,value){
+ const api=window.dbaTrainerVerificationApi;if(!api||verifyUi.busyId)return;
+ verifyUi={...verifyUi,busyId:id};render();
+ try{await api.setTrainerVerified(id,value);toast(value?'Тренер подтверждён':'Подтверждение отозвано');verifyUi={...verifyUi,busyId:''};ensureVerifications(true)}
+ catch(err){verifyUi={...verifyUi,busyId:''};toast(err?.message||String(err));render()}}
+document.addEventListener('click',event=>{const b=event.target.closest?.('[data-verify-trainer]');
+ if(b&&routeFromHash().type==='admin-trainers'){event.preventDefault();setTrainerVerifiedUi(b.dataset.verifyTrainer,b.dataset.verifyValue==='true')}});
 // DBA-M01: state of the #/auth/complete screen and the client's pending trainer invitations.
 let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'idle',userId:'',items:[],expired:0};
 // DBA-M02: the client's own questionnaire (#/intake) and the questionnaire on the trainer's trainee card.
@@ -663,6 +687,7 @@ function routeFromHash(){
  if(page==='client'&&id==='sessions'&&sub&&extra==='exercises'&&detail&&parts.length===5)return{type:'my-session-exercise',sessionId:sub,exerciseId:detail,key:'my-session-exercise:'+sub+':'+detail};
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
  if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
+ if(page==='admin'&&id==='trainers'&&parts.length===2)return{type:'admin-trainers',key:'admin-trainers'};
  return{type:'not-found',key:'not-found:'+location.hash};
 }
 function navigate(path,replace=false){
@@ -682,6 +707,8 @@ function nav(){
  if(user?.role==='client'&&window.DBA_FEATURES?.progressPhotos)destinations.push(['#/photos','Мои фотографии']);
  if(user?.role==='club')destinations.push(['#/club','Мой клуб']);
  if(['trainer','client','club'].includes(user?.role))destinations.push(['#/chat','Сообщения <span class="chat-badge" id="chat-nav-badge" hidden></span>']);
+ // Раунд 3, этап 1: администратор платформы подтверждает тренеров — за флагом trainerVerification.
+ if(user?.platformAdmin&&window.DBA_FEATURES?.trainerVerification)destinations.push(['#/admin/trainers','Проверка тренеров']);
  // DBA-M07 правка 4: каталог продуктов (КБЖУ) скрыт флагом js/features.js — в меню «Каталог упражнений».
  destinations.push(['#/catalogue',window.DBA_FEATURES?.foodCatalogue?'Каталоги упражнений и КБЖУ':'Каталог упражнений']);
  const current='#/'+routeFromHash().key.split(':')[0];
@@ -734,10 +761,11 @@ function dbaSetSessionUser(p){
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
  if(user&&user.id===p.id&&user.role===role){
   const needsChanged=JSON.stringify(user.needs)!==JSON.stringify(needs);
-  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed});
+  Object.assign(user,{name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed,trainerVerified:p.trainerVerified!==false,emailConfirmed:p.emailConfirmed!==false});
   if(needsChanged&&!authUi.busy&&['auth-complete','invite'].includes(routeFromHash().type))render();else nav();
   return}
- user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed};
+ user={id:p.id,role,name:p.name,email:p.email,fullName:p.fullName||'',avatarUrl:p.avatarUrl||'',needs,intakeDismissed:!!p.intakeDismissed,trainerVerified:p.trainerVerified!==false,emailConfirmed:p.emailConfirmed!==false,platformAdmin:false};
+ verifyUi={status:'idle',rows:[],busyId:'',error:''};
  myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};intakeUi={...NO_INTAKE_UI};
  const routeType=routeFromHash().type;
  // An invited account that never set its password goes back to the form on any page.
@@ -852,11 +880,11 @@ function trainerClients(pend){scheduleCooldownRefresh();return `
    ${expired?'<div class="mut">Срок действия ссылки истёк.</div>':''}
   </div>`}).join(''):trainerData.status==='ready'?'<div class="mut">Приглашений, ожидающих ответа, нет</div>':''}
  </div>
- <div class="card"><h2>Пригласить клиента</h2>
+ ${window.DBA_FEATURES?.trainerVerification&&user?.trainerVerified===false&&window.dbaTrainerVerification?window.dbaTrainerVerification.pendingTrainerNoticeHtml():`<div class="card"><h2>Пригласить клиента</h2>
  <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
  <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
  <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
- <div id="ci-result" aria-live="polite"></div></div></div>
+ <div id="ci-result" aria-live="polite"></div></div>`}</div>
  `}
 function trainerClientDetail(id){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка карточки клиента…</p></div>';
@@ -1264,10 +1292,13 @@ function inviteAcceptance(token){
  if(user&&user.role!=='client')return '<div class="card"><h1>Приглашение клиенту</h1><p>Выйдите из аккаунта и откройте ссылку, войдя как клиент.</p></div>';
  return `<div class="card"><h1>Приглашение от тренера</h1>
   <p>Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.</p>
-  <form onsubmit="acceptClientInvite(event)">
+  <form id="invite-form" onsubmit="acceptClientInvite(event)">
    ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>${user.needs&&user.needs.mode==='invite'?`
    <label for="invite-password">Придумайте пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
-   <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" value="${esc(user.fullName||'')}" required>`:''}`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
+   <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" value="${esc(user.fullName||'')}" required>`:''}`:window.DBA_FEATURES?.inviteHardening?`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
+   <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" maxlength="120">
+   <label for="invite-password">Пароль — только если у вас уже есть аккаунт DBA</label><input id="invite-password" type="password" autocomplete="current-password" aria-describedby="invite-password-hint">
+   <p class="mut" id="invite-password-hint">Нет аккаунта — оставьте пустым: мы пришлём письмо, ссылка из него подтвердит e-mail, и вы зададите пароль.</p>`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-password">Пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name">`}
    <button class="pri" id="invite-accept" type="submit">Принять приглашение</button>
@@ -1291,7 +1322,11 @@ async function acceptClientInvite(event){
    await window.dbaCompleteRegistration({password,fullName}).catch(err=>{throw new Error(window.dbaAuthErrorMessage?window.dbaAuthErrorMessage(err):err?.message||String(err))});
    user.needs={mode:'none',password:false,name:false};
   }
-  await window.dbaAcceptClientInvite(payload);
+  const result=await window.dbaAcceptClientInvite(payload);
+  // Раунд 3, этап 1: новое (v2) приглашение без входа — письмо на адрес из приглашения, а не аккаунт сразу.
+  if(result&&result.status==='check_email'){
+   const box=$('invite-form'),html=window.dbaTrainerVerification?window.dbaTrainerVerification.checkEmailHtml(result,payload.email||''):'<h2>Проверьте почту</h2><p>Мы отправили письмо со ссылкой — откройте её, чтобы принять приглашение.</p>';
+   if(box)box.outerHTML=html;return}
   history.replaceState(null,'',location.pathname+'#'+homeAfterInvite({accepted:true},'client'));
   toast('Приглашение принято');render();
  }catch(err){error.textContent=err?.message||String(err)}
@@ -2438,6 +2473,7 @@ function routeContent(route){
   case'intake':return intakeScreen(route);
   case'trainer-card':return trainerCardView(route.id);
   case'invite':return inviteAcceptance(route.token);
+  case'admin-trainers':return adminTrainersView();
   case'auth-callback':return authCallbackView();
   case'auth-complete':return authComplete();
   case'not-found':return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="${user?.role==='trainer'?'#/trainer':'#/home'}">Вернуться</a></div>`;

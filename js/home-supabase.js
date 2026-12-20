@@ -20,6 +20,7 @@ import * as sessionListView from './supabase/session-list-view.js';
 import * as avatarView from './supabase/avatar.js';
 import * as progressPhotos from './supabase/progress-photos.js';
 import * as progressPhotosView from './supabase/progress-photos-view.js';
+import * as trainerVerification from './supabase/trainer-verification.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -82,7 +83,17 @@ async function render() {
   win().dbaSetSessionUser?.({
     id: session.user.id, role: profile?.account_role, name, email: session.user.email,
     fullName: profile?.full_name || '', avatarUrl: profile?.avatar_url || '', needs, intakeDismissed: dba.intake.intakePromptDismissed(session.user),
+    // Раунд 3, этап 1: an unverified trainer cannot invite; a platform admin gets «Проверка тренеров».
+    trainerVerified: trainerVerification.trainerVerifiedFromProfile(profile),
+    emailConfirmed: Boolean(session.user.email_confirmed_at),
   });
+  // Only once the migration is applied (the profile row has the column): no 404 for a missing RPC
+  // while the site is ahead of the database.
+  if (featureOn('trainerVerification') && profile && 'trainer_verified_at' in profile) {
+    dba.trainerVerification.amIPlatformAdmin().then((admin) => {
+      if (seq === renderSeq) win().dbaSetPlatformAdmin?.(admin);
+    });
+  }
   setAuthState('signed-in',
     `<span id="dba-auth-user"><b>${esc(name)}</b> <span class="mut">${esc(session.user.email)}</span></span>`
     + ' <button id="dba-signout-btn" type="button">Выйти</button>');
@@ -600,6 +611,9 @@ win().dbaSessionListView = sessionListView;
 win().dbaAvatar = avatarView;
 // Раунд 2, правка 7: «Мои фотографии» — pure helpers, HTML, services (RLS decides who sees what).
 win().dbaPhotos = progressPhotos;
+// Раунд 3, этап 1: trainer verification (admin page) and the «check your e-mail» invitation step.
+win().dbaTrainerVerification = trainerVerification;
+win().dbaTrainerVerificationApi = dba.trainerVerification;
 win().dbaPhotosView = progressPhotosView;
 win().dbaPhotoApi = dba.progressPhotos;
 win().dbaPhotoNotificationText = async (n) => progressPhotos.photoNotificationText(await dba.progressPhotos.getPhotoNotification(n).catch(() => null));

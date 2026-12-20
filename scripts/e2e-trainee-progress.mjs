@@ -25,6 +25,7 @@ import { createWorkoutTemplate, listExercises, listSessions } from '../js/supaba
 import { assignTemplate } from '../js/supabase/trainee-assign.js';
 import { logSet, completeSession } from '../js/supabase/workouts.js';
 import { getTraineeProgress } from '../js/supabase/trainee-progress.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const url = process.env.SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -64,6 +65,7 @@ const sb = () => createDbaClient({ createClient });
 
 try {
   const trainerId = await createUser(`dba-e2e-test+card-trainer-${runId}@example.com`, 'trainer', 'E2E Тренер Карточки');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   const clientId = await createUser(`dba-e2e-test+card-client-${runId}@example.com`, 'client', 'E2E Клиент Карточки');
   const emptyId = await createUser(`dba-e2e-test+card-empty-${runId}@example.com`, 'client', 'E2E Клиент Пустой');
   check('temporary users created', true);

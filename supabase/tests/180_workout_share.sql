@@ -10,6 +10,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000001802', 'share-client@test.local',  '{"account_role":"client","full_name":"Клиент Показа"}'),
   ('00000000-0000-0000-0000-000000001803', 'share-other@test.local',   '{"account_role":"client","full_name":"Другой Показа"}'),
   ('00000000-0000-0000-0000-000000001804', 'share-former@test.local',  '{"account_role":"trainer","full_name":"Бывший Тренер"}');
+-- Fixture trainers are verified (round 3 stage 1, migration 20261220090000; tested in 220).
+update public.profiles set trainer_verified_at = now() where account_role = 'trainer' and trainer_verified_at is null;
 -- a global catalogue exercise (no owner): visible to every client
 insert into public.exercises (id, name, owner_id) values ('00000000-0000-0000-0000-00000001801a', 'Присед показа', null);
 select tests.login('00000000-0000-0000-0000-000000001801');

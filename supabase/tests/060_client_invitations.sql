@@ -3,6 +3,12 @@
 set client_min_messages = warning;
 grant usage on schema tests to service_role;
 grant execute on function tests.ok(boolean, text) to service_role;
+-- Round 3 stage 1 (migration 20261220090000): inviting needs a VERIFIED trainer, and a v2
+-- invitation is accepted only by an account with a confirmed e-mail — as on the live project.
+update public.profiles set trainer_verified_at = now()
+ where id in ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000005');
+update auth.users set email_confirmed_at = now()
+ where id in ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004');
 
 -- A trainer can read and manage only their invitation metadata; token hashes
 -- are not selectable and state transitions remain server-only.

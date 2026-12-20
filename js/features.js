@@ -13,4 +13,13 @@ window.DBA_FEATURES = Object.freeze({
   // menu item, upload, feed, «до / после», reminder; the trainer's «Фотографии» tile and feed).
   // false = hide the section everywhere; the photos stay stored and private.
   progressPhotos: true,
+  // Раунд 3, этап 1 (security review 2026-12-20): trainer verification in the UI — the
+  // «Аккаунт тренера на проверке» card instead of «Пригласить клиента» and the admin page
+  // «Проверка тренеров». The server checks (send-invite, directory) do NOT depend on this flag.
+  trainerVerification: true,
+  // Раунд 3, этап 1: the invitation form for a visitor without an account asks only for the
+  // e-mail and name (password only for an existing account); the account is created after the
+  // confirmation e-mail. false = the old form (password required). The server rule for new (v2)
+  // invitations is the same either way.
+  inviteHardening: true,
 });

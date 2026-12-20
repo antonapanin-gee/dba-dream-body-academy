@@ -162,6 +162,14 @@ jobs:
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/functions" \
             | tee "$RUNNER_TEMP/functions-before.json" \
             | jq -r '.[] | "\(.slug): version \(.version), verify_jwt \(.verify_jwt)"'
+      - name: INVITATION_TOKEN_KEY is set on the project (names only, never values)
+        # send-invite seals new invitations with this key (round 3, stage 1). Create it once with
+        # the «Supabase app check» task set-invitation-key; it is never printed or overwritten.
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
+            | jq -e 'map(.name) | index("INVITATION_TOKEN_KEY")' >/dev/null \
+            || { echo "::error::INVITATION_TOKEN_KEY is not set: run the app-check task set-invitation-key first"; exit 1; }
+          echo "INVITATION_TOKEN_KEY: set"
       - name: Stamp the build marker (X-DBA-Build)
         run: |
           printf "// Written by the Supabase deploy workflow.\nexport const BUILD = '%s';\n" "$GITHUB_SHA" \

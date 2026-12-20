@@ -23,6 +23,7 @@ import {
   getChatInbox, markConversationRead, getVoicePlaybackUrl,
 } from '../js/supabase/voice-chat.js';
 import { listNotifications } from '../js/supabase/notifications.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const url = process.env.SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -64,6 +65,7 @@ const sb = () => createDbaClient({ createClient });
 
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'E2E Тренер Чата');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   const clientId = await createUser(clientEmail, 'client', 'E2E Клиент Чата');
   check('temporary users created', true);
 
