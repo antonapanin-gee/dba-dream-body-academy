@@ -166,11 +166,12 @@ try {
   await page.waitForFunction(() => document.querySelector('#app .client-head') || /Не удалось/.test(document.getElementById('app').textContent), null, { timeout: 20000 });
   clientId = await page.evaluate(() => /* global user */ user?.id ?? null);
   const app = await page.textContent('#app');
-  const h1 = (await page.textContent('#app h1')).trim();
+  // правка 6 (v1.6.0): the avatar initials sit inside the heading; compare the name itself.
+  const h1 = (await page.textContent('#app h1 > span')).trim();
   check('«Сохранить» opens the client\'s OWN card: their name, no «Клиент ·»', h1 === CLIENT_NAME, h1);
   check('no seed client «Алексей» or their data', !['Алексей', 'Пакет 8', 'Ноги и спина', '1212', '2200', 'Неделя 1', 'Выполнено тренировок всего', 'осталось'].some((t) => app.includes(t)), app.slice(0, 200));
   check('empty card until the trainer assigns', app.includes('Тренер пока ничего не назначил'), app.slice(0, 300));
-  const trainerLine = (await page.textContent('#app .client-head-trainer')).trim();
+  const trainerLine = `Тренер: ${(await page.textContent('#app .client-head-trainer a')).trim()}`;
   check('header: «Тренер: <имя тренера>»', trainerLine === `Тренер: ${TRAINER_NAME}`, trainerLine);
   const link = page.locator('#app .client-head-trainer a');
   check('trainer name links to the trainer card', await link.getAttribute('href') === `#/trainers/${trainerId}`);
