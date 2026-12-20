@@ -25,21 +25,25 @@ export async function verifyTestTrainer(url, adminHeaders, trainerId) {
 }
 
 /**
- * The link the client's letter carries. Tries a sign-in link first, then an invite link
- * (an address that was invited but never confirmed).
+ * The link the client's letter carries, in the same order as send-invite / accept-invite
+ * (_shared/invite-email.ts): an invite link for an address without a confirmed account,
+ * otherwise a sign-in (magic) link.
  * @param {string} url @param {Record<string, string>} adminHeaders @param {string} email @param {string} redirectTo
  * @returns {Promise<{ actionLink: string, hashedToken: string, type: string }>}
  */
 export async function emailLink(url, adminHeaders, email, redirectTo) {
   let last = 0;
-  for (const type of ['magiclink', 'invite']) {
+  for (const type of ['invite', 'magiclink']) {
     const res = await fetch(`${url}/auth/v1/admin/generate_link`, {
       method: 'POST', headers: adminHeaders, body: JSON.stringify({ type, email, redirect_to: redirectTo }),
     });
     const body = await res.json().catch(() => ({}));
     const actionLink = body?.action_link || body?.properties?.action_link || '';
     const hashedToken = body?.hashed_token || body?.properties?.hashed_token || '';
-    if (res.ok && actionLink && hashedToken) return { actionLink, hashedToken, type };
+    // For an address that is not confirmed yet, a «magiclink» is really a sign-up confirmation:
+    // Auth reports the token's real type here.
+    const verificationType = body?.verification_type || body?.properties?.verification_type || type;
+    if (res.ok && actionLink && hashedToken) return { actionLink, hashedToken, type: verificationType };
     last = res.status;
   }
   throw new Error(`no e-mail link for the test address: HTTP ${last}`);
@@ -51,12 +55,18 @@ export async function emailLink(url, adminHeaders, email, redirectTo) {
  * @returns {Promise<{ access_token: string, refresh_token: string, user: { id: string, email?: string } }>}
  */
 export async function sessionFromEmailLink(url, anonKey, link) {
-  const res = await fetch(`${url}/auth/v1/verify`, {
-    method: 'POST',
-    headers: { apikey: anonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: link.type === 'invite' ? 'invite' : 'magiclink', token_hash: link.hashedToken }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body?.access_token) throw new Error(`the e-mail link gave no session: HTTP ${res.status}`);
-  return body;
+  // The token's own type first; «email» matches a confirmation or a sign-in token by its hash.
+  const types = [...new Set([link.type, 'email'])];
+  let last = 0;
+  for (const type of types) {
+    const res = await fetch(`${url}/auth/v1/verify`, {
+      method: 'POST',
+      headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, token_hash: link.hashedToken }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body?.access_token) return body;
+    last = res.status;
+  }
+  throw new Error(`the e-mail link gave no session: HTTP ${last} (types ${types.join(', ')})`);
 }

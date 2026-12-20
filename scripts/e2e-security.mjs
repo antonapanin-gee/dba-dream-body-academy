@@ -180,7 +180,12 @@ try {
   page = await cctx.newPage();
   watch(page);
   await page.goto(actionLink);
-  await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 30000 });
+  await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 30000 }).catch(async (e) => {
+    // What the page shows instead (route without its query, the first heading; no tokens).
+    const seen = await page.evaluate(() => ({ route: location.hash.split('?')[0].slice(0, 40), h1: document.querySelector('h1')?.textContent?.trim().slice(0, 80) || '' }));
+    await shot(page, 'sec-email-link-landing');
+    throw new Error(`e-mail link landing: ${JSON.stringify(seen)} — ${e.message.split('\n')[0]}`);
+  });
   check('site: the link lands on «Завершите регистрацию» (e-mail confirmed by the click)', true);
   await page.fill('#auth-name', 'Клиент E2E');
   await page.fill('#auth-password', password);
