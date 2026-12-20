@@ -388,6 +388,27 @@ and GitHub Pages serves the new `main`:
    either side: the dialogue is gone from «Сообщения» and the history is
    not readable (the rows stay in the database; access is what ends).
 
+## Claude Code sessions: read-only MCP, SQL-test hook, skills (round 3, stage 0)
+
+- **Supabase MCP, read-only** — `.mcp.json` starts `@supabase/mcp-server-supabase@0.22.0` with
+  `--read-only --project-ref=yhojzgomqmqvudcmnnob --features=database,debugging,development`.
+  Tools: `list_tables`, `list_migrations`, `execute_sql` (read-only transaction), `get_advisors`,
+  `query_logs`, `get_issues`, `generate_typescript_types`; there is **no** `apply_migration` or
+  function deploy. Migrations still go only through «Supabase deploy».
+  The server needs a Supabase personal access token in `SUPABASE_ACCESS_TOKEN` (never in the repo):
+  locally — an environment variable of the shell that starts Claude Code; in a cloud session —
+  the host `api.supabase.com` must be allowed in the environment's network settings and the
+  token saved there as a network secret for that host (then `SUPABASE_ACCESS_TOKEN` can hold any
+  placeholder; the proxy puts the real token in). Without a token the server simply does not start.
+  A personal token is account-wide: `--read-only` is what keeps sessions from writing.
+- **Hook** — `.claude/settings.json` → PostToolUse on Edit/Write/MultiEdit runs
+  `.claude/hooks/sql-tests-on-migration.sh`: when the edited file is in `supabase/migrations/`,
+  `supabase/tests/` or is `supabase/seed.sql`, it runs `scripts/validate-sql.sh`; a failure is
+  returned to Claude (exit 2) with the last 40 lines. No PostgreSQL in the environment → a note
+  that the tests were not run.
+- **Skills** — `.claude/skills/dba-migrations` (forward-only rules, TDD order, release steps) and
+  `.claude/skills/dba-rls-checklist` (tables, functions, Storage, Edge Functions, test matrix).
+
 ## Local validation
 
 ```bash
