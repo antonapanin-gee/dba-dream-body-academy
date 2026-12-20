@@ -24,6 +24,7 @@ import { randomBytes } from 'node:crypto';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn, signOut } from '../js/supabase/auth.js';
 import { listMyClients, listMyClientInvitations } from '../js/supabase/accounts.js';
+import { emailLink, sessionFromEmailLink, verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const url = process.env.SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -107,6 +108,9 @@ try {
   });
   trainerId = (await created.json())?.id ?? null;
   check('test trainer created', created.ok && !!trainerId);
+  // Раунд 3, этап 1: inviting needs a verified trainer (a platform admin approves real ones).
+  const verified = await verifyTestTrainer(url, adminHeaders, trainerId);
+  console.log(`info  test trainer verification: ${verified}`);
 
   const trainer = newClient();
   const signed = await signIn(trainer, { email: trainerEmail, password: trainerPassword });
@@ -136,7 +140,10 @@ try {
   const copy = await callFunction('send-invite', { action: 'copy-link', invitation_id: invitation.invitation_id }, trainerToken);
   check('copy-link returns the same link', copy.status === 200 && copy.payload?.invite_url === invitation.invite_url, `HTTP ${copy.status}`);
 
-  // 5. The client opens the link and registers (no session, no e-mail needed).
+  // 5. The client opens the link without a session. Round 3 (v2 invitation): that only e-mails the
+  //    invited address — the letter's link (generate_link here) signs the client in with the e-mail
+  //    confirmed, and the invitation is accepted in that session. Before the migration (v1): the
+  //    old flow creates and signs in the account directly.
   const accept = await callFunction('accept-invite', {
     token,
     email: clientEmail,
@@ -144,10 +151,20 @@ try {
     full_name: 'DBA E2E CLIENT (safe to delete)',
   });
   checkBuild(accept, 'accept-invite');
-  const clientSession = accept.payload?.session;
-  check('accept-invite accepts and signs the client in',
-    accept.status === 200 && accept.payload?.status === 'accepted' && !!clientSession?.access_token,
-    `HTTP ${accept.status}${accept.status !== 200 ? `: ${accept.payload?.error ?? ''}` : ''}`);
+  let clientSession = accept.payload?.session;
+  if (accept.payload?.status === 'check_email') {
+    check('v2: a link opened without a session creates no account, only sends the confirmation e-mail', accept.status === 200 && !clientSession);
+    const link = await emailLink(url, adminHeaders, clientEmail, invitation.invite_url);
+    const session = await sessionFromEmailLink(url, anonKey, link);
+    const confirmed = await callFunction('accept-invite', { token }, session.access_token);
+    check('v2: accepted in the session the e-mail link gives', confirmed.status === 200 && confirmed.payload?.status === 'accepted',
+      `HTTP ${confirmed.status}${confirmed.status !== 200 ? `: ${confirmed.payload?.error ?? ''}` : ''}`);
+    clientSession = session;
+  } else {
+    check('accept-invite accepts and signs the client in',
+      accept.status === 200 && accept.payload?.status === 'accepted' && !!clientSession?.access_token,
+      `HTTP ${accept.status}${accept.status !== 200 ? `: ${accept.payload?.error ?? ''}` : ''}`);
+  }
   if (clientSession?.access_token) {
     const { data } = await createClient(url, anonKey, { auth: { persistSession: false } }).auth.getUser(clientSession.access_token);
     clientId = data?.user?.id ?? null;

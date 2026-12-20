@@ -28,6 +28,7 @@ import { createDbaClient } from '../js/supabase/client.js';
 import { signUp, signIn, signOut, requestPasswordReset } from '../js/supabase/auth.js';
 import { requestEmailChange } from '../js/supabase/profile.js';
 import { startDirectConversation, sendTextMessage } from '../js/supabase/voice-chat.js';
+import { emailLink, sessionFromEmailLink, verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const url = process.env.SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -156,6 +157,8 @@ try {
     }),
   });
   created.trainer = (await made.json())?.id ?? null;
+  // Раунд 3, этап 1: inviting needs a verified trainer.
+  if (created.trainer) await verifyTestTrainer(url, adminHeaders, created.trainer);
   check('test trainer created', made.ok && !!created.trainer);
   const trainer = newClient();
   const signed = await signIn(trainer, { email: trainerEmail, password: trainerPassword });
@@ -187,7 +190,16 @@ try {
   const accept = await callFunction('accept-invite', {
     token: inviteToken, email: clientEmail, password: password(), full_name: 'DBA E2E MAIL CLIENT (safe to delete)',
   });
-  const clientSession = accept.payload?.session;
+  let clientSession = accept.payload?.session;
+  // Round 3 (v2 invitation): without a session the link only e-mails the address; the letter's
+  // link gives the session in which the invitation is accepted.
+  if (accept.payload?.status === 'check_email') {
+    check('v2: the link opened without a session sent the confirmation letter', accept.payload?.email_sent === true || accept.payload?.throttled === true,
+      JSON.stringify({ sent: accept.payload?.email_sent, throttled: accept.payload?.throttled }));
+    clientSession = await sessionFromEmailLink(url, anonKey, await emailLink(url, adminHeaders, clientEmail, invitation.invite_url));
+    const done = await callFunction('accept-invite', { token: inviteToken }, clientSession.access_token);
+    if (done.payload?.status !== 'accepted') clientSession = null;
+  }
   if (clientSession?.access_token) {
     const { data } = await createClient(url, anonKey, { auth: { persistSession: false } }).auth.getUser(clientSession.access_token);
     created.client = data?.user?.id ?? null;

@@ -5,11 +5,12 @@
 // does. It also replays the payload shape that failed live on 2026-12-15
 // (22023 "invalid invitation data": ciphertext of the token TEXT, 160 hex).
 import {
-  issueInvitationArgs, newInvitationToken, openInvitationToken,
+  currentTokenKey, issueInvitationArgs, newInvitationToken, openInvitationToken,
 } from '../supabase/functions/_shared/invitation-token.js';
 
 const SECRET = 'local-test-service-role-key';
-const TRAINER = '00000000-0000-0000-0000-000000000002'; // trainer in 010_rls_and_flows.sql
+const KEY = currentTokenKey((name) => (name === 'INVITATION_TOKEN_KEY' ? '5a'.repeat(32) : undefined));
+const TRAINER = '00000000-0000-0000-0000-000000000002'; // trainer in 010_rls_and_flows.sql (verified in 060)
 const lit = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const call = (a) => `public.issue_client_invitation(${lit(a.p_invited_by)}::uuid, ${lit(a.p_email)},
     ${lit(a.p_token_hash)}, ${lit(a.p_token_ciphertext)}, ${lit(a.p_token_iv)})`;
@@ -17,8 +18,8 @@ const call = (a) => `public.issue_client_invitation(${lit(a.p_invited_by)}::uuid
 // Same address shape as scripts/e2e-invite.mjs.
 const email = `dba-e2e-test+client-49643644087-${Date.now().toString(16)}@example.com`;
 const token = newInvitationToken();
-const args = await issueInvitationArgs({ invitedBy: TRAINER, email, token, secret: SECRET });
-if (await openInvitationToken(args.p_token_ciphertext, args.p_token_iv, SECRET) !== token) {
+const args = await issueInvitationArgs({ invitedBy: TRAINER, email, token, key: KEY });
+if (await openInvitationToken(args.p_token_ciphertext, args.p_token_iv, KEY) !== token) {
   throw new Error('sealed token does not open to the original token');
 }
 
@@ -52,7 +53,8 @@ select tests.ok(exists (
      where email = ${lit(email)} and status = 'pending' and link_available
        and token_hash = ${lit(args.p_token_hash)}
        and token_ciphertext = ${lit(args.p_token_ciphertext)}
-       and token_iv = ${lit(args.p_token_iv)}),
+       and token_iv = ${lit(args.p_token_iv)}
+       and token_version = 2),
   'invitation stored exactly as sent, link recoverable');
 select tests.ok(public.inspect_client_invitation(${lit(args.p_token_hash)})->>'status' = 'pending',
   'accept-invite can find the invitation by the token hash');

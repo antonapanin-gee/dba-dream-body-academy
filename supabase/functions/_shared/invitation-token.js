@@ -11,7 +11,13 @@
 // (`/?invite=<token>`). Encrypting the 64-character TEXT instead gives 80 bytes
 // (160 hex) and the RPC rejects it with 22023 "invalid invitation data".
 //
-// The AES key is SHA-256 of a server-only secret (the service-role key).
+// Keys (round 3, stage 1 — security review 2026-12-20). client_invitations.token_version says
+// which key sealed a row:
+//   2  INVITATION_TOKEN_KEY: its own Edge Function secret, 64 hex characters = the raw
+//      32-byte AES-256 key. Every invitation issued or re-sent from this release on.
+//   1  legacy: SHA-256 of SUPABASE_SERVICE_ROLE_KEY. Only to OPEN rows issued before the
+//      release (copy-link) until they expire (at most 7 days); never used to seal.
+// A key is passed as { version: 2, key } or { version: 1, secret }.
 
 const TOKEN_BYTES = 32;
 const IV_BYTES = 12;
@@ -19,6 +25,10 @@ export const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 export const TOKEN_HASH_PATTERN = /^[0-9a-f]{64}$/;
 export const CIPHERTEXT_PATTERN = /^[0-9a-f]{96}$/;
 export const IV_PATTERN = /^[0-9a-f]{24}$/;
+export const TOKEN_KEY_PATTERN = /^[0-9a-f]{64}$/;
+export const CURRENT_TOKEN_VERSION = 2;
+
+/** @typedef {{ version: 2, key: string } | { version: 1, secret: string }} TokenKey */
 
 /** @param {Uint8Array} bytes */
 function toHex(bytes) {
@@ -31,10 +41,45 @@ function fromHex(value) {
   return Uint8Array.from(value.match(/.{2}/g) || [], (byte) => Number.parseInt(byte, 16));
 }
 
-/** @param {string} secret */
-async function encryptionKey(secret) {
-  if (!secret) throw new Error('Missing server configuration: SUPABASE_SERVICE_ROLE_KEY');
-  const keyBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+/**
+ * The key new invitations are sealed with, from the INVITATION_TOKEN_KEY secret.
+ * @param {(name: string) => string | undefined} getEnv
+ * @returns {TokenKey}
+ */
+export function currentTokenKey(getEnv) {
+  const key = String(getEnv('INVITATION_TOKEN_KEY') || '').trim().toLowerCase();
+  if (!TOKEN_KEY_PATTERN.test(key)) {
+    throw new Error('Missing server configuration: INVITATION_TOKEN_KEY (64 hex characters)');
+  }
+  return { version: 2, key };
+}
+
+/**
+ * The key that sealed a stored row: v2 from INVITATION_TOKEN_KEY, v1 (legacy) from the
+ * service-role key. Unknown versions are refused.
+ * @param {(name: string) => string | undefined} getEnv
+ * @param {unknown} version client_invitations.token_version (missing before the migration = 1)
+ * @returns {TokenKey}
+ */
+export function tokenKeyForVersion(getEnv, version) {
+  const v = version == null ? 1 : Number(version);
+  if (v === 2) return currentTokenKey(getEnv);
+  if (v === 1) return { version: 1, secret: String(getEnv('SUPABASE_SERVICE_ROLE_KEY') || '') };
+  throw new Error('Unknown invitation token version');
+}
+
+/** @param {TokenKey} spec */
+async function encryptionKey(spec) {
+  let keyBytes;
+  if (spec?.version === 2) {
+    if (!TOKEN_KEY_PATTERN.test(spec.key || '')) throw new Error('Missing server configuration: INVITATION_TOKEN_KEY (64 hex characters)');
+    keyBytes = fromHex(spec.key);
+  } else if (spec?.version === 1) {
+    if (!spec.secret) throw new Error('Missing server configuration: SUPABASE_SERVICE_ROLE_KEY');
+    keyBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(spec.secret));
+  } else {
+    throw new Error('Invalid invitation key');
+  }
   return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
@@ -55,15 +100,16 @@ export async function hashInvitationToken(token) {
 /**
  * Encrypt the raw token bytes for link recovery (copy-link).
  * @param {string} token 64 hex characters
- * @param {string} secret server-only secret the AES key is derived from
+ * @param {TokenKey} key only the current (v2) key seals
  * @returns {Promise<{ ciphertext: string, iv: string }>}
  */
-export async function sealInvitationToken(token, secret) {
+export async function sealInvitationToken(token, key) {
   if (!TOKEN_PATTERN.test(token)) throw new Error('Invalid invitation token');
+  if (key?.version !== CURRENT_TOKEN_VERSION) throw new Error('Invitations are sealed only with INVITATION_TOKEN_KEY');
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const ciphertext = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
-    await encryptionKey(secret),
+    await encryptionKey(key),
     fromHex(token),
   );
   return { ciphertext: toHex(new Uint8Array(ciphertext)), iv: toHex(iv) };
@@ -73,15 +119,15 @@ export async function sealInvitationToken(token, secret) {
  * Decrypt a stored token. Throws unless the result is exactly 32 bytes.
  * @param {string} ciphertext
  * @param {string} iv
- * @param {string} secret
+ * @param {TokenKey} key the key of the row's token_version (tokenKeyForVersion)
  */
-export async function openInvitationToken(ciphertext, iv, secret) {
+export async function openInvitationToken(ciphertext, iv, key) {
   if (!CIPHERTEXT_PATTERN.test(ciphertext) || !IV_PATTERN.test(iv)) {
     throw new Error('Invalid encrypted invitation token');
   }
   const plain = new Uint8Array(await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: fromHex(iv) },
-    await encryptionKey(secret),
+    await encryptionKey(key),
     fromHex(ciphertext),
   ));
   if (plain.length !== TOKEN_BYTES) throw new Error('Invalid encrypted invitation token');
@@ -90,10 +136,10 @@ export async function openInvitationToken(ciphertext, iv, secret) {
 
 /**
  * The exact argument object send-invite passes to the issue_client_invitation RPC.
- * @param {{ invitedBy: string, email: string, token: string, secret: string }} input
+ * @param {{ invitedBy: string, email: string, token: string, key: TokenKey }} input
  */
-export async function issueInvitationArgs({ invitedBy, email, token, secret }) {
-  const sealed = await sealInvitationToken(token, secret);
+export async function issueInvitationArgs({ invitedBy, email, token, key }) {
+  const sealed = await sealInvitationToken(token, key);
   return {
     p_invited_by: invitedBy,
     p_email: email,

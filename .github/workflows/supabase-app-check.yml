@@ -37,6 +37,13 @@
 #   progress-e2e     раунд 2, DBA-M08: client card «Прогресс» on deployed_url (scripts/e2e-progress.mjs):
 #                    «Рабочие веса» as a list (plan→fact, last 3, chart on tap); weeks/tonnage centred on
 #                    the current week (5 back, 5 ahead); 1280/390 px; users deleted
+#   set-invitation-key раунд 3, этап 1: creates the Edge Function secret INVITATION_TOKEN_KEY (32 random
+#                    bytes from openssl, 64 hex) ONLY if it is not set yet — never overwritten (that would
+#                    break copy-link of pending invitations); the value is masked and never printed
+#   security-e2e     раунд 3, этап 1 on deployed_url (scripts/e2e-security.mjs): unverified trainer cannot
+#                    invite / is not in the directory, a temporary platform admin approves him on
+#                    #/admin/trainers, v2 invitation + copy-link, a leaked link creates no account, the
+#                    e-mail link path accepts, a v1 invitation still works, withdrawal; users deleted
 #   db-snapshot      full logical backup of the live database (app schemas + auth/storage data),
 #                    encrypted with SUPABASE_DB_PASSWORD, kept 90 days as an artifact (RELEASES.md)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
@@ -67,7 +74,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, progress-e2e, e2e]
+        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, progress-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -607,6 +614,78 @@ jobs:
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
             | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
 
+  set-invitation-key:
+    # Раунд 3, этап 1 (security review 2026-12-20): invitation tokens are sealed with their own key,
+    # not with one derived from the service-role key. The key is generated HERE (CSPRNG), sent to the
+    # project's Edge Function secrets and never shown to anyone. Existing key = nothing changes.
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'set-invitation-key'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Create INVITATION_TOKEN_KEY if it is missing (value masked, never printed)
+        run: |
+          names="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" | jq -r '.[].name')"
+          if grep -qx INVITATION_TOKEN_KEY <<<"$names"; then
+            echo "INVITATION_TOKEN_KEY: already set — not changed"
+            exit 0
+          fi
+          key="$(openssl rand -hex 32)"
+          echo "::add-mask::$key"
+          test "${#key}" -eq 64 || { echo "::error::key generation failed"; exit 1; }
+          body="$(jq -n --arg v "$key" '[{name: "INVITATION_TOKEN_KEY", value: $v}]')"
+          code="$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                       -H "Content-Type: application/json" -d "$body" "$MGMT/projects/$PROJECT_REF/secrets")"
+          unset key body
+          if [ "$code" -ge 300 ]; then echo "::error::Function secrets: HTTP $code"; exit 1; fi
+          echo "INVITATION_TOKEN_KEY: created"
+      - name: Read back (names only)
+        run: |
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
+            | jq -r '[.[].name] as $n | ["INVITATION_TOKEN_KEY","SUPABASE_SERVICE_ROLE_KEY"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
+  security-e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'security-e2e'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: "Security (раунд 3, этап 1) — trainer verification, invitation tokens v2, on the deployed site"
+        env:
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          SHOT_DIR: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOT_DIR"
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node scripts/e2e-security.mjs
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' returning email"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(length) user(s)" end'
   photos-e2e:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'photos-e2e'
     runs-on: ubuntu-24.04

@@ -18,6 +18,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn, signOut } from '../js/supabase/auth.js';
 import { requestTrainerClient, respondTrainerClient } from '../js/supabase/accounts.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const base = process.env.DEPLOYED_URL;
 const url = process.env.SUPABASE_URL;
@@ -62,6 +63,7 @@ async function signInViaAccount(page, email) {
 let browser;
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'E2E Тренер ВебЧата');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   const clientId = await createUser(clientEmail, 'client', 'E2E Клиент ВебЧата');
   const sb = () => createDbaClient({ createClient });
   let s = sb();

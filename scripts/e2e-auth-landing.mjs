@@ -1465,6 +1465,81 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// SV. Раунд 3, этап 1 (security review 2026-12-20): a new (v2) invitation opened without a session
+// asks for e-mail + name (password only for an existing account) and answers «Проверьте почту»;
+// an unverified trainer sees «Аккаунт тренера на проверке» instead of «Пригласить клиента»;
+// a platform admin gets «Проверка тренеров» and approves a trainer.
+{
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(`${BASE}?invite=${TOKEN}`, { hashValid: true, user: null, profile: null,
+      functions: { token: { data: { status: 'check_email', email_sent: true, throttled: false }, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('heading', { name: 'Приглашение от тренера' }).waitFor({ timeout: 8000 });
+    const pwRequired = await page.$eval('#invite-password', (i) => i.required);
+    check(`SV ${width}px: no-account form — e-mail, name, password not required`,
+      await page.locator('#invite-email').isVisible() && await page.locator('#invite-name').isVisible() && !pwRequired);
+    await page.fill('#invite-email', 'anna@example.com');
+    await page.fill('#invite-name', 'Анна');
+    await page.click('#invite-accept');
+    await page.locator('[data-invite-check-email="sent"]').waitFor({ timeout: 8000 });
+    const body = (await calls(page)).find(([k, n]) => k === 'invoke' && n === 'accept-invite')?.[2] || {};
+    check(`SV ${width}px: «Проверьте почту» with the address, nothing accepted yet`,
+      (await page.textContent('[data-invite-check-email]')).includes('anna@example.com') && body.token === TOKEN && !body.password
+      && page.url().includes('?invite=' + TOKEN));
+    check(`SV ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    check(`SV ${width}px invite: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const user = { id: 'tv1', email: 'new-trainer@example.com', email_confirmed_at: '2026-12-20T10:00:00Z', user_metadata: { account_role: 'trainer', registration_completed_at: 'x' } };
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user, storedSession: true,
+      profile: { id: 'tv1', account_role: 'trainer', full_name: 'Новый Тренер', trainer_verified_at: null } });
+    await page.locator('[data-trainer-pending]').waitFor({ timeout: 8000 });
+    check('SV unverified trainer: «Аккаунт тренера на проверке», no invite form', await page.locator('#ci-submit').count() === 0
+      && (await page.textContent('[data-trainer-pending]')).includes('на проверке'));
+    check('SV unverified trainer: no «Проверка тренеров» in the menu', !(await page.$$eval('#nav a', (a) => a.some((x) => x.getAttribute('href') === '#/admin/trainers'))));
+    check('SV unverified trainer: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const user = { id: 'ta1', email: 'admin@example.com', email_confirmed_at: '2026-12-20T10:00:00Z', user_metadata: { account_role: 'trainer', registration_completed_at: 'x' } };
+    const rows = [
+      { trainer_id: 'tp1', full_name: 'Ожидающий Тренер', email: 'wait@example.com', created_at: '2026-12-20T09:00:00Z', verified_at: null },
+      { trainer_id: 'tok', full_name: 'Давний Тренер', email: 'old@example.com', created_at: '2026-12-01T09:00:00Z', verified_at: '2026-12-02T09:00:00Z' },
+    ];
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user, storedSession: true,
+      profile: { id: 'ta1', account_role: 'trainer', full_name: 'Админ', trainer_verified_at: '2026-12-01T00:00:00Z' },
+      rpc: { is_platform_admin: { data: true, error: null }, list_trainer_verifications: { data: rows, error: null }, set_trainer_verified: { data: '2026-12-20T12:00:00Z', error: null } } });
+    await page.locator('#ci-submit').waitFor({ timeout: 8000 });
+    check('SV verified trainer: the invite form is there', true);
+    await page.waitForFunction(() => [...document.querySelectorAll('#nav a')].some((a) => a.getAttribute('href') === '#/admin/trainers'), null, { timeout: 8000 });
+    check('SV platform admin: «Проверка тренеров» in the menu', true);
+    await page.goto(BASE + '#/admin/trainers');
+    await page.locator('[data-verify-row="tp1"]').waitFor({ timeout: 8000 });
+    check('SV admin page: one pending (name + e-mail), one verified', (await page.textContent('[data-verify-pending-count]')).trim() === '1'
+      && (await page.textContent('[data-verify-row="tp1"]')).includes('wait@example.com'));
+    await page.click('[data-verify-trainer="tp1"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.set_trainer_verified' && a.p_trainer_id === 'tp1' && a.p_verified === true), null, { timeout: 8000 });
+    check('SV admin: «Подтвердить» calls set_trainer_verified(tp1, true)', true);
+    check('SV admin: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // The flag off: the old form (password required); a non-admin opening the page is told so.
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, avatarUpload: true, progressPhotos: true, trainerVerification: true, inviteHardening: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user: null, profile: null });
+    await page.goto(`${BASE}?invite=${TOKEN}`);
+    await page.getByRole('heading', { name: 'Приглашение от тренера' }).waitFor({ timeout: 8000 });
+    check('SV flag inviteHardening=false: the old form (password required)', await page.$eval('#invite-password', (i) => i.required));
+    check('SV flag off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

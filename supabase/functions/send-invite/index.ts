@@ -1,27 +1,30 @@
 import { appBaseUrl, isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
-import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
+import { createServiceClient, getRequestUser } from '../_shared/auth.ts';
 import { logFailure, logWarning } from '../_shared/failure-log.js';
+import { sendInvitationEmail } from '../_shared/invite-email.ts';
 import {
+  currentTokenKey,
   hashInvitationToken,
   issueInvitationArgs,
   newInvitationToken,
   openInvitationToken,
+  tokenKeyForVersion,
 } from '../_shared/invitation-token.js';
 
-function serviceSecret(): string {
-  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!secret) throw new Error('Missing server configuration: SUPABASE_SERVICE_ROLE_KEY');
-  return secret;
-}
+const env = (name: string) => Deno.env.get(name);
+const NOT_VERIFIED = 'Аккаунт тренера ещё не подтверждён. Приглашать клиентов можно после проверки — обычно это занимает до одного рабочего дня.';
 
-function sanitizedErrorCode(error: { code?: string } | null): string {
-  const code = error?.code;
-  return code && /^[a-z0-9_-]{1,48}$/i.test(code) ? code : 'email_delivery_failed';
-}
-
-function isExistingAccount(error: { code?: string; message?: string }): boolean {
-  return error.code === 'email_exists'
-    || /already (?:been )?registered|already exists/i.test(error.message || '');
+// Round 3 stage 1: inviting needs a VERIFIED trainer (profiles.trainer_verified_at, set by a
+// platform admin). Before migration 20261220090000 is applied the RPC does not exist yet:
+// then the old rule (account_role = 'trainer', checked above) applies for those minutes.
+async function trainerVerified(service: ReturnType<typeof createServiceClient>, trainerId: string): Promise<boolean> {
+  const { data, error } = await service.rpc('is_trainer_verified', { p_trainer_id: trainerId });
+  if (!error) return data === true;
+  if (error.code === 'PGRST202' || /is_trainer_verified/.test(error.message || '')) {
+    logWarning('send-invite', 'verification-rpc-missing', error);
+    return true;
+  }
+  throw error;
 }
 
 Deno.serve(async (request) => {
@@ -47,6 +50,10 @@ Deno.serve(async (request) => {
     if (profile?.account_role !== 'trainer') {
       return jsonResponse(request, { error: 'Приглашать клиентов может только аккаунт тренера' }, 403);
     }
+    stage = 'verification';
+    if (!(await trainerVerified(service, user.id))) {
+      return jsonResponse(request, { error: NOT_VERIFIED, code: 'trainer_not_verified' }, 403);
+    }
 
     if (body.action === 'copy-link') {
       stage = 'copy-link';
@@ -56,7 +63,8 @@ Deno.serve(async (request) => {
       }
       const { data: invitation, error: lookupError } = await service
         .from('client_invitations')
-        .select('id, token_hash, token_ciphertext, token_iv, expires_at')
+        // '*': token_version exists only after migration 20261220090000 (missing = 1).
+        .select('*')
         .eq('id', invitationId)
         .eq('invited_by', user.id)
         .eq('status', 'pending')
@@ -69,7 +77,8 @@ Deno.serve(async (request) => {
           error: 'Ссылка для этого приглашения недоступна. Повторите приглашение после окончания паузы.',
         }, 409);
       }
-      const token = await openInvitationToken(invitation.token_ciphertext, invitation.token_iv, serviceSecret());
+      const token = await openInvitationToken(
+        invitation.token_ciphertext, invitation.token_iv, tokenKeyForVersion(env, invitation.token_version));
       if (await hashInvitationToken(token) !== invitation.token_hash) {
         throw new Error('Stored invitation token is inconsistent');
       }
@@ -87,7 +96,7 @@ Deno.serve(async (request) => {
     const token = newInvitationToken();
     const { data: invitation, error: invitationError } = await service.rpc(
       'issue_client_invitation',
-      await issueInvitationArgs({ invitedBy: user.id, email, token, secret: serviceSecret() }),
+      await issueInvitationArgs({ invitedBy: user.id, email, token, key: currentTokenKey(env) }),
     );
     if (invitationError) {
       const dbMessage = `${invitationError.message || ''} ${invitationError.details || ''}`;
@@ -96,6 +105,9 @@ Deno.serve(async (request) => {
           error: 'Повторно отправить приглашение можно не чаще одного раза в 24 часа.',
         }, 429);
       }
+      if (dbMessage.includes('trainer_not_verified')) {
+        return jsonResponse(request, { error: NOT_VERIFIED, code: 'trainer_not_verified' }, 403);
+      }
       throw invitationError;
     }
 
@@ -103,36 +115,9 @@ Deno.serve(async (request) => {
     inviteUrl.searchParams.set('invite', token);
 
     stage = 'email';
-    let emailSent = false;
-    let emailErrorCode = 'email_delivery_failed';
-    try {
-      const { error: inviteError } = await service.auth.admin.inviteUserByEmail(email, {
-        redirectTo: inviteUrl.toString(),
-        data: { account_role: 'client' },
-      });
-      if (!inviteError) {
-        emailSent = true;
-      } else if (isExistingAccount(inviteError)) {
-        const { error: linkError } = await createAnonClient().auth.signInWithOtp({
-          email,
-          options: {
-            emailRedirectTo: inviteUrl.toString(),
-            shouldCreateUser: false,
-          },
-        });
-        if (!linkError) emailSent = true;
-        else {
-          emailErrorCode = sanitizedErrorCode(linkError);
-          logWarning('send-invite', 'email-magic-link', linkError);
-        }
-      } else {
-        emailErrorCode = sanitizedErrorCode(inviteError);
-        logWarning('send-invite', 'email-invite', inviteError);
-      }
-    } catch (emailError) {
-      emailErrorCode = 'email_delivery_failed';
-      logWarning('send-invite', 'email', emailError);
-    }
+    const delivery = await sendInvitationEmail(service, 'send-invite', email, inviteUrl.toString());
+    const emailSent = delivery.sent;
+    const emailErrorCode = delivery.errorCode || 'email_delivery_failed';
 
     stage = 'record';
     const deliveryStatus = emailSent ? 'sent' : 'failed';

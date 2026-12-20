@@ -22,6 +22,7 @@ import { requestTrainerClient, respondTrainerClient } from '../js/supabase/accou
 import { createWorkoutTemplate, listExercises, listSessions, logSet, completeSession } from '../js/supabase/workouts.js';
 import { assignTemplate } from '../js/supabase/trainee-assign.js';
 import { getTraineeProgress } from '../js/supabase/trainee-progress.js';
+import { verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const base = (process.env.DEPLOYED_URL || '').replace(/\/?$/, '/');
 const url = process.env.SUPABASE_URL;
@@ -106,6 +107,7 @@ const watch = (p, errors) => {
 let page = null;
 try {
   const trainerId = await createUser(trainerEmail, 'trainer', 'E2E Тренер Прогресса');
+  await verifyTestTrainer(url, adminHeaders, trainerId); // round 3 stage 1: new trainers start unverified
   const clientId = await createUser(clientEmail, 'client', 'E2E Клиент Прогресса');
   check('temporary trainer and client created', true);
 

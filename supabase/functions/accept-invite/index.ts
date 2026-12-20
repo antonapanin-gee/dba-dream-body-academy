@@ -1,6 +1,7 @@
 import { createAnonClient, createServiceClient, getRequestUser } from '../_shared/auth.ts';
-import { isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
+import { appBaseUrl, isAllowedOrigin, jsonResponse } from '../_shared/cors.ts';
 import { logFailure } from '../_shared/failure-log.js';
+import { sendInvitationEmail } from '../_shared/invite-email.ts';
 import { hashInvitationToken } from '../_shared/invitation-token.js';
 import {
   acceptPendingInvitations,
@@ -77,6 +78,60 @@ async function accountForInvitation(service: ReturnType<typeof createServiceClie
   return { user: data.user, session: data.session };
 }
 
+const SIGN_IN_REQUIRED = 'У вас уже есть аккаунт DBA с этим e-mail. Введите пароль от него — или войдите и снова откройте ссылку.';
+const CONFIRM_EMAIL_FIRST = 'Подтвердите e-mail аккаунта (ссылка в письме DBA), затем снова откройте приглашение.';
+
+// Round 3 stage 1: a v2 invitation link opened WITHOUT a session. Knowing the link and the
+// address is not enough to take the address over: an existing confirmed account proves itself
+// with its password; otherwise DBA e-mails a link to the invited address (at most one per
+// 5 minutes per invitation) and the invitation is accepted only after that link brings the
+// client back signed in with the e-mail confirmed.
+async function anonymousV2(
+  service: ReturnType<typeof createServiceClient>,
+  request: Request,
+  token: string,
+  hash: string,
+  email: string,
+  body: Record<string, unknown>,
+): Promise<{ response: Response } | { client: { user: any; session: any } }> {
+  const { data: matches, error: lookupError } = await service.rpc('find_auth_user_for_invitation', { p_email: email });
+  if (lookupError) throw lookupError;
+  const existing = matches?.[0];
+  if (existing && existing.account_role !== 'client') {
+    throw new RequestError('Принять приглашение можно только в аккаунте клиента', 403);
+  }
+  if (existing?.email_confirmed_at) {
+    if (typeof body.password !== 'string' || !body.password) {
+      return { response: jsonResponse(request, { error: SIGN_IN_REQUIRED, code: 'sign_in_required' }, 409) };
+    }
+    const { data, error } = await createAnonClient().auth.signInWithPassword({ email, password: body.password });
+    if (error || !data.user || !data.session) {
+      throw new RequestError('Войдите в существующий аккаунт и снова откройте ссылку-приглашение', 401);
+    }
+    return { client: { user: data.user, session: data.session } };
+  }
+
+  const claim = await service.rpc('claim_invitation_verification_email', { p_token_hash: hash });
+  // Before migration 20261220090000 (minutes during a deploy) there is no throttle yet.
+  const missing = claim.error && (claim.error.code === 'PGRST202' || /claim_invitation_verification_email/.test(claim.error.message || ''));
+  if (claim.error && !missing) throw claim.error;
+  const allowed = missing ? true : claim.data;
+  let sent = false;
+  if (allowed === true) {
+    const redirect = new URL(appBaseUrl(request));
+    redirect.searchParams.set('invite', token);
+    const fullName = typeof body.full_name === 'string' ? body.full_name.trim().slice(0, 120) : '';
+    sent = (await sendInvitationEmail(service, 'accept-invite', email, redirect.toString(), fullName)).sent;
+  }
+  return {
+    response: jsonResponse(request, {
+      status: 'check_email',
+      email_sent: sent,
+      throttled: allowed !== true,
+    }),
+  };
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return jsonResponse(request, {}, 200);
   if (request.method !== 'POST') return jsonResponse(request, { error: 'Метод не поддерживается' }, 405);
@@ -138,12 +193,19 @@ Deno.serve(async (request) => {
       return jsonResponse(request, { error: 'Ссылка-приглашение недействительна' }, 404);
     }
 
+    // token_version: 1 = issued before round 3 (old acceptance until it expires), 2 = needs a
+    // confirmed e-mail. Missing (migration not applied yet) = 1.
+    const version = Number(invitation.token_version ?? 1);
+
     stage = 'auth';
     const user = await getRequestUser(request);
     if (invitation.status === 'accepted' && !user) {
       return jsonResponse(request, { error: 'Это приглашение уже принято' }, 409);
     }
-    let client: Awaited<ReturnType<typeof accountForInvitation>> | null = user
+    if (user && version >= 2 && !user.email_confirmed_at) {
+      return jsonResponse(request, { error: CONFIRM_EMAIL_FIRST, code: 'email_not_confirmed' }, 403);
+    }
+    let client: { user: any; session: any } | null = user
       ? { user, session: null }
       : null;
     if (!client) {
@@ -151,6 +213,16 @@ Deno.serve(async (request) => {
       if (!email || email !== String(invitation.email).toLowerCase()) {
         return jsonResponse(request, { error: 'Укажите email, на который отправлено приглашение' }, 400);
       }
+      // v2 always; a v1 link opened without a password (the new form) takes the same safe path.
+      if (version >= 2 || typeof body.password !== 'string' || !body.password) {
+        stage = 'verify-email';
+        const outcome = await anonymousV2(service, request, token, hash, email, body);
+        if ('response' in outcome) return outcome.response;
+        client = outcome.client;
+      }
+    }
+    if (!client) {
+      const email = String(body.email).trim().toLowerCase();
       if (!validPassword(body.password)) {
         return jsonResponse(request, { error: 'Пароль должен содержать не менее 8 символов, буквы и цифры' }, 400);
       }

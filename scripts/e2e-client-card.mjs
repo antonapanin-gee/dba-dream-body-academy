@@ -22,6 +22,7 @@ import path from 'node:path';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn } from '../js/supabase/auth.js';
 import { saveMyTrainerCard } from '../js/supabase/my-trainer.js';
+import { emailLink, verifyTestTrainer } from './lib/e2e-invite-helpers.mjs';
 
 const base = (process.env.DEPLOYED_URL || '').replace(/\/?$/, '/');
 const url = process.env.SUPABASE_URL;
@@ -65,6 +66,8 @@ try {
   });
   trainerId = (await created.json())?.id ?? null;
   check('test trainer created', created.ok && !!trainerId);
+  // Раунд 3, этап 1: inviting needs a verified trainer (a platform admin approves real ones).
+  await verifyTestTrainer(url, adminHeaders, trainerId);
   const trainer = newClient();
   const signed = await signIn(trainer, { email: trainerEmail, password: trainerPassword });
   const trainerToken = signed?.session?.access_token;
@@ -111,9 +114,25 @@ try {
   await page.waitForSelector('#dba-auth[data-state="signed-out"]', { state: 'attached', timeout: 30000 }); // inside the closed drawer
   await page.locator('#invite-accept').waitFor({ timeout: 20000 });
   if (await page.locator('#invite-email').count()) await page.fill('#invite-email', clientEmail);
-  await page.fill('#invite-password', clientPassword);
+  // Раунд 3, этап 1 (inviteHardening): a new client leaves the password empty — the account is made
+  // after the confirmation e-mail. The old form (flag off / before the release) needs it.
+  const passwordRequired = await page.$eval('#invite-password', (i) => i.required);
+  if (passwordRequired) await page.fill('#invite-password', clientPassword);
   await page.fill('#invite-name', CLIENT_NAME);
   await page.click('#invite-accept');
+  await page.waitForFunction(() => location.hash === '#/intake?welcome=1' || !!document.querySelector('[data-invite-check-email]'), null, { timeout: 30000 });
+  if (await page.locator('[data-invite-check-email]').count()) {
+    check('v2: «Проверьте почту» shown — no account until the e-mail link', true,
+      String(await page.getAttribute('[data-invite-check-email]', 'data-invite-check-email')));
+    // The letter's link (generate_link: the same Auth link, without sending another e-mail).
+    const link = await emailLink(url, adminHeaders, clientEmail, `${base}?invite=${token}`);
+    await page.goto(link.actionLink);
+    await page.getByRole('heading', { name: 'Завершите регистрацию' }).waitFor({ timeout: 30000 });
+    await page.fill('#auth-name', CLIENT_NAME);
+    await page.fill('#auth-password', clientPassword);
+    await page.fill('#auth-password2', clientPassword);
+    await page.click('#auth-submit');
+  }
   await page.waitForFunction(() => location.hash === '#/intake?welcome=1', null, { timeout: 30000 }).catch(async (err) => {
     const state = await page.evaluate(() => ({ hash: location.hash, error: document.getElementById('invite-error')?.textContent || '',
       h1: document.querySelector('#app h1')?.textContent || '' }));

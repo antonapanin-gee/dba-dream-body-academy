@@ -51,6 +51,9 @@ select tests.ok((select count(*) from public.profiles) = 6, 'auth trigger provis
 select tests.ok((select account_role from public.profiles where id = '00000000-0000-0000-0000-000000000001') = 'club', 'role from metadata');
 select tests.ok((select account_role from public.profiles where id = '00000000-0000-0000-0000-000000000006') = 'client', 'invalid role falls back to client');
 select tests.ok((select full_name from public.profiles where id = '00000000-0000-0000-0000-000000000002') = 'Данил', 'full_name from metadata');
+-- Trainers in these flows are verified (round 3 stage 1, migration 20261220090000; tested in 220).
+update public.profiles set trainer_verified_at = now()
+ where id in ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000005');
 
 -- ---------------------------------------------------------------- anon
 set role anon;
