@@ -87,7 +87,9 @@ async function render() {
     trainerVerified: trainerVerification.trainerVerifiedFromProfile(profile),
     emailConfirmed: Boolean(session.user.email_confirmed_at),
   });
-  if (featureOn('trainerVerification')) {
+  // Only once the migration is applied (the profile row has the column): no 404 for a missing RPC
+  // while the site is ahead of the database.
+  if (featureOn('trainerVerification') && profile && 'trainer_verified_at' in profile) {
     dba.trainerVerification.amIPlatformAdmin().then((admin) => {
       if (seq === renderSeq) win().dbaSetPlatformAdmin?.(admin);
     });
