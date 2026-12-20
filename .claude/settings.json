@@ -1,0 +1,17 @@
+{
+  "enabledMcpjsonServers": ["supabase"],
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sql-tests-on-migration.sh\"",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
