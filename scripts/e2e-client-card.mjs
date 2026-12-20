@@ -167,7 +167,7 @@ try {
   clientId = await page.evaluate(() => /* global user */ user?.id ?? null);
   const app = await page.textContent('#app');
   // правка 6 (v1.6.0): the avatar initials sit inside the heading; compare the name itself.
-  const h1 = (await page.textContent('#app h1 > span')).trim();
+  const h1 = (await page.textContent('#app h1 > span:last-child')).trim();
   check('«Сохранить» opens the client\'s OWN card: their name, no «Клиент ·»', h1 === CLIENT_NAME, h1);
   check('no seed client «Алексей» or their data', !['Алексей', 'Пакет 8', 'Ноги и спина', '1212', '2200', 'Неделя 1', 'Выполнено тренировок всего', 'осталось'].some((t) => app.includes(t)), app.slice(0, 200));
   check('empty card until the trainer assigns', app.includes('Тренер пока ничего не назначил'), app.slice(0, 300));
