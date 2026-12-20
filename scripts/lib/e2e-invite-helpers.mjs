@@ -25,14 +25,15 @@ export async function verifyTestTrainer(url, adminHeaders, trainerId) {
 }
 
 /**
- * The link the client's letter carries. Tries a sign-in link first, then an invite link
- * (an address that was invited but never confirmed).
+ * The link the client's letter carries, in the same order as send-invite / accept-invite
+ * (_shared/invite-email.ts): an invite link for an address without a confirmed account,
+ * otherwise a sign-in (magic) link.
  * @param {string} url @param {Record<string, string>} adminHeaders @param {string} email @param {string} redirectTo
  * @returns {Promise<{ actionLink: string, hashedToken: string, type: string }>}
  */
 export async function emailLink(url, adminHeaders, email, redirectTo) {
   let last = 0;
-  for (const type of ['magiclink', 'invite']) {
+  for (const type of ['invite', 'magiclink']) {
     const res = await fetch(`${url}/auth/v1/admin/generate_link`, {
       method: 'POST', headers: adminHeaders, body: JSON.stringify({ type, email, redirect_to: redirectTo }),
     });
