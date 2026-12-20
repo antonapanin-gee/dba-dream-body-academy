@@ -26,6 +26,7 @@ supabase/
     20261220090000_trainer_verification_invites.sql     M01/M04 round 3 stage 1: private.platform_admins, profiles.trainer_verified_at/_by (existing trainers grandfathered, reset on role change), directory + invite gated on verification, admin RPCs, client_invitations.token_version (v2 = INVITATION_TOKEN_KEY, accept needs a confirmed e-mail) + verification_sent_at throttle
     20261220100000_client_packages.sql                  M16 round 3 stage 2: client_packages (one active per pair, RLS read-only, RPCs create/update/paid/adjust/close by a verified trainer), workout_sessions.package_id (trigger uses one session when an assigned workout is completed)
     20261220110000_workout_reminders.sql                M17 round 3 stage 2: workout_sessions.scheduled_at (set_session_time), trainer_reminder_settings, notifications kind workout_reminder (day/hour, unique), queue_workout_reminders + pg_cron dba-workout-reminders, claim/release_reminder_email for notify-unread
+    20261220120000_client_packages_delete_fix.sql       M16 fix (live check): deleting a package or its trainer clears workout_sessions.package_id (trigger lets the «set null» through; FK check deferred to commit); dangling references cleared
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link

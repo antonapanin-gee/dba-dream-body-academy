@@ -629,27 +629,27 @@ async function saveReminderForm(form,off){
  if(!window.dbaRemindersApi||remSettings.busy)return;
  const fd=new FormData(form),s=off?{day_before:false,hour_before:false,email:false}
   :{day_before:fd.get('day')==='on',hour_before:fd.get('hour')==='on',email:fd.get('email')==='on'};
- remSettings={...remSettings,busy:true,message:''};render();
+ remSettings={...remSettings,busy:true,message:'',draft:null};render();
  try{const settings=await window.dbaRemindersApi.saveReminderSettings(s);
   remSettings={...remSettings,status:'ready',settings,busy:false,message:off||!(s.day_before||s.hour_before)?'Напоминания выключены':'Настройки сохранены'}}
- catch(err){remSettings={...remSettings,busy:false,message:window.dbaReminders.reminderErrorMessage(err)}}
+ catch(err){remSettings={...remSettings,busy:false,message:window.dbaReminders.reminderErrorMessage(err),draft:off?null:{day:s.day_before,hour:s.hour_before,email:s.email}}}
  render()}
 // «Время начала» тренировки: у тренера — форма (только предстоящая назначенная тренировка), у клиента — текст.
 function withSessionTime(html,detail,canEdit){
  if(!uiFlag('reminders')||!window.dbaReminders||!detail)return html;
  const t=window.dbaReminders.sessionTimeHtml({scheduledOn:detail.scheduled_on,scheduledAt:detail.scheduled_at,canEdit,
-  busy:sessionTimeUi.id===detail.id&&sessionTimeUi.busy,message:sessionTimeUi.id===detail.id?sessionTimeUi.message:''});
+  busy:sessionTimeUi.id===detail.id&&sessionTimeUi.busy,message:sessionTimeUi.id===detail.id?sessionTimeUi.message:'',draft:sessionTimeUi.id===detail.id?sessionTimeUi.draft:null});
  if(!t)return html;
  return /<\/h1>/.test(html)?html.replace(/<\/h1>/,'</h1>'+t):t+html}
 async function saveSessionTime(form,clear){
  const detail=sessionUi.detail,R=window.dbaReminders;if(!detail||!R||!window.dbaRemindersApi||sessionTimeUi.busy)return;
- const iso=clear?null:R.sessionTimeIso(detail.scheduled_on,String(new FormData(form).get('time')||''));
+ const typed=clear?null:String(new FormData(form).get('time')||''),iso=clear?null:R.sessionTimeIso(detail.scheduled_on,typed);
  if(!clear&&!iso){sessionTimeUi={id:detail.id,busy:false,message:'Укажите время начала'};return render()}
- sessionTimeUi={id:detail.id,busy:true,message:''};render();
+ sessionTimeUi={id:detail.id,busy:true,message:'',draft:null};render();
  try{await window.dbaRemindersApi.setSessionTime(detail.id,iso);
   sessionUi={...sessionUi,detail:{...sessionUi.detail,scheduled_at:iso}};
   sessionTimeUi={id:detail.id,busy:false,message:clear?'Время убрано':'Время сохранено'}}
- catch(err){sessionTimeUi={id:detail.id,busy:false,message:R.reminderErrorMessage(err)}}
+ catch(err){sessionTimeUi={id:detail.id,busy:false,message:R.reminderErrorMessage(err),draft:typed}}
  render()}
 document.addEventListener('click',event=>{
  const pkg=event.target.closest?.('[data-pkg-action]');
@@ -658,6 +658,13 @@ document.addEventListener('click',event=>{
  if(off){event.preventDefault();if(!off.disabled)saveReminderForm(off.closest('form'),true);return}
  const clr=event.target.closest?.('[data-session-time-clear]');
  if(clr){event.preventDefault();if(!clr.disabled)saveSessionTime(clr.closest('form'),true)}});
+// Черновики форм: фоновая перерисовка экрана (загрузка анкеты, прогресса…) не стирает введённое.
+function keepFormDraft(event){const f=event.target?.closest?.('form[data-pkg-form],form[data-reminder-form],form[data-session-time-form]');if(!f)return;const fd=new FormData(f);
+ if(f.matches('form[data-pkg-form]'))pkgCard={...pkgCard,values:{title:String(fd.get('title')??''),sessions_total:String(fd.get('total')??''),
+  starts_on:String(fd.get('startsOn')??''),ends_on:String(fd.get('endsOn')??''),note:String(fd.get('note')??''),paid:fd.get('paid')==='on'}};
+ else if(f.matches('form[data-reminder-form]'))remSettings={...remSettings,draft:{day:fd.get('day')==='on',hour:fd.get('hour')==='on',email:fd.get('email')==='on'}};
+ else if(f.matches('form[data-session-time-form]')&&sessionUi.detail)sessionTimeUi={...sessionTimeUi,id:sessionUi.detail.id,draft:String(fd.get('time')??'')}}
+document.addEventListener('input',keepFormDraft);document.addEventListener('change',keepFormDraft);
 document.addEventListener('submit',event=>{const f=event.target;
  if(f.matches?.('form[data-pkg-form]')){event.preventDefault();submitPackageForm(f)}
  else if(f.matches?.('form[data-reminder-form]')){event.preventDefault();saveReminderForm(f,false)}

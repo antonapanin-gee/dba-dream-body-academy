@@ -76,3 +76,14 @@ test('services: settings read / save, session time, timezone sync only when it d
   assert.equal(upd.table, 'profiles');
   assert.deepEqual(upd.chain[0], ['update', { timezone: 'Europe/Moscow' }]);
 });
+
+test('drafts survive a redraw: the boxes and the typed time win over the saved values', () => {
+  const saved = { day_before: true, hour_before: true, email: true, enabled: true };
+  const html = reminderSettingsHtml({ settings: saved, draft: { day: true, hour: false, email: false } });
+  assert.match(html, /id="rem-day" name="day" type="checkbox" checked/);
+  assert.match(html, /id="rem-hour" name="hour" type="checkbox">/);
+  assert.match(html, /id="rem-email" name="email" type="checkbox">/);
+  const t = sessionTimeHtml({ scheduledOn: '2026-12-21', scheduledAt: null, canEdit: true, draft: '07:45' });
+  assert.match(t, /type="time" value="07:45"/);
+  assert.match(sessionTimeHtml({ scheduledOn: '2026-12-21', scheduledAt: null, canEdit: true, draft: '' }), /type="time" value=""/);
+});
