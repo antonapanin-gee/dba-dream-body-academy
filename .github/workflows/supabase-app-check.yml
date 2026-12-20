@@ -37,6 +37,11 @@
 #   progress-e2e     раунд 2, DBA-M08: client card «Прогресс» on deployed_url (scripts/e2e-progress.mjs):
 #                    «Рабочие веса» as a list (plan→fact, last 3, chart on tap); weeks/tonnage centred on
 #                    the current week (5 back, 5 ahead); 1280/390 px; users deleted
+#   payments-e2e     раунд 3, этап 2 (v1.9.0): DBA-M16 package in the client card (create, a finished
+#                    workout uses a session, «Пакет заканчивается», «Отметить оплату», «Мой пакет») and
+#                    DBA-M17 reminders (trainer settings, start time, pg_cron queues one per threshold,
+#                    notify-unread e-mails each once via Resend) on deployed_url
+#                    (scripts/e2e-payments-reminders.mjs; delivered+...@resend.dev; ~20 min; users deleted)
 #   set-invitation-key раунд 3, этап 1: creates the Edge Function secret INVITATION_TOKEN_KEY (32 random
 #                    bytes from openssl, 64 hex) ONLY if it is not set yet — never overwritten (that would
 #                    break copy-link of pending invitations); the value is masked and never printed
@@ -74,7 +79,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, progress-e2e, e2e]
+        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, payments-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, progress-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -729,6 +734,50 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
             | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+  payments-e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'payments-e2e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        run: |
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: "Packages (M16) and workout reminders (M17) on the deployed site — browser, pg_cron, Resend"
+        env:
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          SHOT_DIR: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOT_DIR"
+          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node scripts/e2e-payments-reminders.mjs
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payments-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+      - name: Cleanup safety net (delete any leftover e2e test users)
+        if: always()
+        run: |
+          q="delete from auth.users where email like 'dba-e2e-test+%@example.com' or email like 'delivered+dba-e2e-pay-%@resend.dev' returning 1"
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+               -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
+            | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(length) user(s)" end'
   progress-e2e:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'progress-e2e'
     runs-on: ubuntu-24.04

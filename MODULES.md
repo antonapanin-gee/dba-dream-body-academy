@@ -1,4 +1,4 @@
-# DBA — Dream Body Academy: module map (DBA-M01 … DBA-M15)
+# DBA — Dream Body Academy: module map (DBA-M01 … DBA-M17)
 
 Backend: Supabase project **dba-dream-body-academy** (ref `yhojzgomqmqvudcmnnob`).
 Frontend: static `index.html` (GitHub Pages) + ES modules in `js/supabase/`.
@@ -193,6 +193,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Prototype UI — trainer «Мои пакеты» (2026-12-13):** each package is a tile (large name, «N тренировок · M упражнений», workout titles, «Назначен N клиентам»), with «Редактировать», an «Активен / Не активен» switch and «Дублировать пакет». Package detail and edit views expose per-workout «Редактировать» actions using the existing DBA-M05 constructor; shared workouts are copied for this package, and package-edit drafts survive navigation and reload until saved or cancelled. Assigned workouts are snapshots created at assignment time; template edits affect future assignments only. Inactive packages cannot be attached to a client but stay editable. Still localStorage only (`index.html`).
 - **Acceptance criteria:** payment state only written by the webhook (service role); client sees own purchases; trainer sees remaining sessions of own clients.
 - **[ASSUMPTION]** Payment provider not chosen.
+- **Live packages (round 3, stage 2 — v1.9.0):** the per-client package balance and the trainer's payment mark are DBA-M16 below; online payments (provider, webhooks) stay here, planned.
 
 ## DBA-M14 — Admin & analytics
 - **Purpose:** Platform operations and club/trainer dashboards.
@@ -200,6 +201,23 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Dependencies:** all.
 - **Status:** Planned.
 - **Acceptance criteria:** club dashboards show only aggregates for their own club (no access to chats, diaries or workout logs); platform admin actions are audited.
+
+## DBA-M16 — Payments & packages (round 3, stage 2 — v1.9.0)
+- **Purpose:** The trainer keeps a client's package of sessions: how many are left, until when, whether it is paid; both sides see when it runs out. No online payment — the trainer marks the payment by hand (DBA-M13 keeps the provider part).
+- **Key entities:** `client_packages` (migration `20261220100000_client_packages.sql`): `trainer_id`, `client_id`, `title`, `sessions_total` (1–500), `sessions_used`, `starts_on`, `ends_on` (optional), `paid_at` + `paid_marked_by`, `note` (seen by the client), `status` active/closed + `closed_at`; **one active package per trainer–client pair**. `workout_sessions.package_id` — which package the workout used.
+- **Rules (server):** RLS — trainer and client read their own rows; **no direct writes**, everything goes through RPCs that check a verified trainer (M01, stage 1) with an active link: `create_client_package`, `update_client_package` (total not below used), `set_package_paid`, `adjust_package_sessions` (±1 by hand, 0…total), `close_client_package`. Trigger `private.workout_session_package`: a trainer-assigned workout that becomes `completed` uses one session of the active package (if not used up and within its dates) and remembers `package_id`; un-completing gives it back; the client's own workouts (`source = client`) never count; a direct write of `package_id` is ignored.
+- **UI (flag `payments`):** client card `#/trainees/<id>` — block «Пакет»: «Осталось N из M», «до <дата>», «Оплачен <дата>» / «Не оплачен», warning «Пакет заканчивается» (≤ 2 sessions or ≤ 7 days) / «Пакет закончился», buttons «Отметить оплату» / «Снять отметку оплаты», «− занятие» / «+ занятие», «Изменить», «Завершить пакет», «＋ Новый пакет»; the list «Мои подопечные» — badge «Пакет заканчивается» / «Пакет закончился» and «не оплачен» next to the client; the client's «Мои тренировки» `#/client` — «Мой пакет», read-only. Code: `js/supabase/packages.js`; tests `tests/packages.test.js`, `supabase/tests/230_client_packages.sql`, browser scenario PK in `scripts/e2e-auth-landing.mjs`, live `scripts/e2e-payments-reminders.mjs` (workflow → `payments-e2e`).
+- **Dependencies:** M01 (verified trainer), M04 (active link), M06 (completed workouts), M13.
+- **Acceptance criteria:** a finished assigned workout reduces «осталось» by one exactly once; the client cannot change the package; a stranger sees nothing; with `payments: false` no package UI is drawn (the database keeps counting).
+- **[ASSUMPTION]** «Заканчивается» = 2 sessions or 7 days left (`ENDING_SESSIONS`, `ENDING_DAYS` in `js/supabase/packages.js`).
+
+## DBA-M17 — Workout reminders (round 3, stage 2 — v1.9.0)
+- **Purpose:** Remind the client about an assigned workout the day before and an hour before — in the app and by e-mail through Resend, one letter per threshold.
+- **Key entities:** `workout_sessions.scheduled_at` (optional start time; set only through `set_session_time` by the trainer of a planned assigned workout, within the scheduled day ± a day; moving the date keeps the time), `trainer_reminder_settings` (`day_before`, `hour_before`, `email`; **no row = off**), notifications of kind `workout_reminder` with `reminder_threshold` (day/hour) and `reminder_for` (unique per session, user, threshold and start time — a new time gives a new reminder). Migration `20261220110000_workout_reminders.sql`.
+- **Rules (server):** pg_cron job `dba-workout-reminders` (every 5 min) runs `private.queue_workout_reminders(now())`: «за день» — from 24 h until 3 h before a timed workout, or from 18:00 the evening before (client's `profiles.timezone`) for a workout without a time; «за час» — in the last hour before a timed workout; only planned workouts of an active link, settings on. The notify-unread tick then takes `claim_reminder_emails` (service role; marks `emailed_at` before sending, so a reminder is e-mailed at most once) when the trainer's `email` is on and the client's `profiles.notify_email` is true; a failed send is released for the next tick.
+- **UI (flag `reminders`):** trainer «Мой профиль» `#/trainer` — card «Напоминания клиентам» (за день, за час, по e-mail; «Выключить»); assigned workout in the client card — «Время начала» (input type=time, «Сохранить время», «Убрать время»); the client sees «Начало в HH:MM» on the workout and the toast «Напоминание: тренировка …»; the client's browser time zone is saved to `profiles.timezone`. E-mail: subject «DBA: тренировка завтра — «…»» / «DBA: через час тренировка «…»», link `#/client/sessions/<id>` (`supabase/functions/_shared/reminder-mail.js`). Code: `js/supabase/reminders.js`; tests `tests/reminders.test.js`, `tests/reminder-mail.test.js`, `supabase/tests/240_workout_reminders.sql`, scenario PK, live `payments-e2e`.
+- **Dependencies:** M04, M06, M12 (notifications, notify-unread, Resend).
+- **Acceptance criteria:** one in-app reminder and at most one e-mail per workout and threshold; nothing for a former client, the client's own workouts or a finished workout; off by default.
 
 ## DBA-M15 — App shell & navigation
 - **Purpose:** Shared application shell, page routing, deep links, and navigation between feature-owned pages.

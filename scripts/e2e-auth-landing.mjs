@@ -1465,6 +1465,139 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// PK. Раунд 3, этап 2 — M16 пакеты (флаг payments) и M17 напоминания (флаг reminders).
+{
+  const today = new Date();
+  const day = (d) => { const x = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const pkg = { id: 'pk1', trainer_id: 'tk1', client_id: 'ck1', title: 'Пакет 8 тренировок', sessions_total: 8, sessions_used: 7,
+    starts_on: day(-20), ends_on: day(30), paid_at: null, note: 'Наличными', status: 'active', closed_at: null, created_at: '2026-12-01T10:00:00Z' };
+  const links = [{ id: 'lk1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ck1', full_name: 'Анна' } }];
+  const session = { id: 'sk1', title: 'Ноги', scheduled_on: day(1), scheduled_at: null, status: 'planned', client_id: 'ck1', trainer_id: 'tk1', source: 'trainer',
+    session_exercises: [{ id: 'sek1', exercise_id: 'ex1', name: 'Присед', position: 1, notes: null, session_sets: [{ set_number: 1, target_reps: 10, target_weight_kg: '40.00', reps: null, weight_kg: null, is_completed: false }] }] };
+  const progress = { data: { client_id: 'ck1', upcoming: [{ id: 'sk1', title: 'Ноги', scheduled_on: day(1), status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const user = { id: 'tk1', email: 'tk1@example.com', user_metadata: {} };
+  const trainerProfile = { id: 'tk1', account_role: 'trainer', full_name: 'Тренер К', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user, storedSession: true, profile: trainerProfile,
+      sessions: { sk1: structuredClone(session) },
+      tables: { trainer_clients: links, client_packages: [pkg], trainer_reminder_settings: { day_before: true, hour_before: true, email: true } },
+      rpc: { get_trainee_progress: progress, set_package_paid: { data: { ...pkg, paid_at: '2026-12-20T10:00:00Z' }, error: null },
+        adjust_package_sessions: { data: pkg, error: null }, set_session_time: { data: null, error: null },
+        set_reminder_settings: { data: { trainer_id: 'tk1', day_before: true, hour_before: false, email: true }, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-pkg-level]').first().waitFor({ timeout: 8000 });
+    check(`PK ${width}px list: «Пакет заканчивается» + «не оплачен» next to the client`,
+      (await page.textContent('.trainee-link')).includes('Пакет заканчивается') && await page.locator('.trainee-link [data-pkg-unpaid]').count() === 1);
+    await page.goto(BASE + '#/trainees/ck1');
+    await page.locator('[data-pkg-block][data-pkg-id="pk1"]').waitFor({ timeout: 8000 });
+    const block = await page.textContent('[data-pkg-block]');
+    check(`PK ${width}px card: remaining 1 of 8, the warning, not paid`, block.includes('Осталось 1 из 8') && await page.locator('[data-pkg-warning="ending"]').count() === 1
+      && block.includes('Не оплачен'), block.slice(0, 200));
+    check(`PK ${width}px card: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `package-card-${width}.png`), fullPage: true });
+    await page.click('[data-pkg-action="paid"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.set_package_paid' && a.p_id === 'pk1' && a.p_paid === true), null, { timeout: 8000 });
+    check(`PK ${width}px: «Отметить оплату» calls set_package_paid(pk1, true)`, true);
+    await page.locator('[data-pkg-action="plus"]:not([disabled])').waitFor({ timeout: 8000 });
+    await page.click('[data-pkg-action="plus"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.adjust_package_sessions' && a.p_delta === 1), null, { timeout: 8000 });
+    check(`PK ${width}px: «+ занятие» calls adjust_package_sessions(+1)`, true);
+    // the workout's start time
+    await page.goto(BASE + '#/trainees/ck1/sessions/sk1');
+    await page.locator('form[data-session-time-form]').waitFor({ timeout: 8000 });
+    await page.fill('#session-time', '18:30');
+    await page.click('form[data-session-time-form] button[type="submit"]');
+    const sent = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.set_session_time')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    const want = (() => { const [y, m, d] = session.scheduled_on.split('-').map(Number); return new Date(y, m - 1, d, 18, 30).toISOString(); })();
+    check(`PK ${width}px: «Сохранить время» sends the local 18:30 as an instant`, sent.p_session_id === 'sk1' && sent.p_starts_at === want, JSON.stringify(sent));
+    await page.locator('[data-session-time-clear]').waitFor({ timeout: 8000 });
+    check(`PK ${width}px: the saved time stays in the form`, await page.inputValue('#session-time') === '18:30');
+    // the reminder settings card
+    await page.goto(BASE + '#/trainer');
+    await page.locator('form[data-reminder-form]').waitFor({ timeout: 8000 });
+    check(`PK ${width}px: «Напоминания клиентам» — on, the saved boxes`, await page.locator('[data-reminder-status="on"]').count() === 1
+      && await page.isChecked('#rem-day') && await page.isChecked('#rem-hour') && await page.isChecked('#rem-email'));
+    await page.uncheck('#rem-hour');
+    await page.click('form[data-reminder-form] button[type="submit"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.set_reminder_settings' && a.p_day_before === true && a.p_hour_before === false && a.p_email === true), null, { timeout: 8000 });
+    check(`PK ${width}px: «Сохранить» calls set_reminder_settings(true, false, true)`, true);
+    check(`PK ${width}px trainer: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // no package yet: «＋ Новый пакет» → the form → create_client_package
+    const { page, ctx, errors } = await open(BASE + '#/trainees/ck1', { hashValid: true, user, storedSession: true, profile: trainerProfile,
+      tables: { trainer_clients: links, client_packages: [] },
+      rpc: { get_trainee_progress: progress, create_client_package: { data: pkg, error: null } } });
+    await page.locator('[data-pkg-none]').waitFor({ timeout: 8000 });
+    await page.click('[data-pkg-action="new"]');
+    await page.locator('form[data-pkg-form="new"]').waitFor({ timeout: 8000 });
+    await page.fill('#pkg-title', '   ');
+    await page.click('form[data-pkg-form] button[type="submit"]');
+    await page.locator('.pkg-message').waitFor({ timeout: 8000 });
+    check('PK new: a blank title is explained, nothing is sent', (await page.textContent('.pkg-message')).includes('название')
+      && !(await calls(page)).some(([k]) => k === 'rpc.create_client_package'));
+    await page.fill('#pkg-title', 'Пакет 12');
+    await page.fill('#pkg-total', '12');
+    await page.fill('#pkg-end', day(60));
+    await page.check('#pkg-paid');
+    await page.click('form[data-pkg-form] button[type="submit"]');
+    const args = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.create_client_package')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    check('PK new: «Создать пакет» sends client, title, 12 sessions, end date, paid', args.p_client_id === 'ck1' && args.p_title === 'Пакет 12'
+      && args.p_sessions_total === 12 && args.p_ends_on === day(60) && args.p_paid === true && args.p_starts_on === day(0), JSON.stringify(args));
+    check('PK new: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // the client: «Мой пакет», read only; the time on the workout
+    const cuser = { id: 'ck1', email: 'ck1@example.com', user_metadata: { account_role: 'client' } };
+    const at = (() => { const [y, m, d] = session.scheduled_on.split('-').map(Number); return new Date(y, m - 1, d, 7, 15).toISOString(); })();
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: cuser, storedSession: true,
+      profile: { id: 'ck1', account_role: 'client', full_name: 'Анна', timezone: 'UTC' },
+      sessions: { sk1: { ...structuredClone(session), scheduled_at: at } },
+      tables: { trainer_clients: [{ id: 'lk1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'tk1', full_name: 'Тренер К', avatar_url: null } }],
+        client_packages: [{ ...pkg, paid_at: '2026-12-02T10:00:00Z', sessions_used: 8 }] },
+      rpc: { get_trainee_progress: progress, get_last_exercise_fact: { data: null, error: null } } });
+    await page.locator('[data-pkg-block]').waitFor({ timeout: 8000 });
+    const mine = await page.textContent('[data-pkg-block]');
+    check('PK client: «Мой пакет» — закончился, paid, no trainer actions', mine.includes('Мой пакет') && await page.locator('[data-pkg-warning="over"]').count() === 1
+      && await page.locator('[data-pkg-action]').count() === 0, mine.slice(0, 160));
+    const tz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (tz !== 'UTC') {
+      await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'profiles.update' && a.timezone), null, { timeout: 8000 });
+      check('PK client: the browser time zone is saved to the profile', true);
+    }
+    await page.goto(BASE + '#/client/sessions/sk1');
+    await page.locator('[data-session-time]').waitFor({ timeout: 8000 });
+    check('PK client: the workout shows «Начало в 07:15», no time form', (await page.textContent('[data-session-time]')).includes('07:15')
+      && await page.locator('form[data-session-time-form]').count() === 0);
+    check('PK client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // flags off: no package UI, no reminder card, no time form
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, avatarUpload: true, progressPhotos: true, trainerVerification: true, inviteHardening: true, payments: false, reminders: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user, storedSession: true, profile: trainerProfile,
+      sessions: { sk1: structuredClone(session) }, tables: { trainer_clients: links, client_packages: [pkg] }, rpc: { get_trainee_progress: progress } });
+    await page.goto(BASE + '#/trainees/ck1');
+    await page.getByRole('heading', { name: /Карточка клиента/ }).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(500);
+    check('PK flags off: no «Пакет» block', await page.locator('[data-pkg-block]').count() === 0);
+    await page.goto(BASE + '#/trainees/ck1/sessions/sk1');
+    await page.waitForSelector('.session-detail', { timeout: 8000 });
+    check('PK flags off: no time form', await page.locator('form[data-session-time-form]').count() === 0);
+    await page.goto(BASE + '#/trainer');
+    await page.waitForTimeout(500);
+    check('PK flags off: no reminder card', await page.locator('[data-reminder-card]').count() === 0);
+    check('PK flags off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 // SV. Раунд 3, этап 1 (security review 2026-12-20): a new (v2) invitation opened without a session
 // asks for e-mail + name (password only for an existing account) and answers «Проверьте почту»;
 // an unverified trainer sees «Аккаунт тренера на проверке» instead of «Пригласить клиента»;

@@ -22,4 +22,13 @@ window.DBA_FEATURES = Object.freeze({
   // confirmation e-mail. false = the old form (password required). The server rule for new (v2)
   // invitations is the same either way.
   inviteHardening: true,
+  // Раунд 3, этап 2 — DBA-M16 «Оплаты и пакеты»: the «Пакет» block on the trainee card (create,
+  // payment mark, ± session, close), the badge «Пакет заканчивается / закончился / не оплачен»
+  // in «Мои подопечные», «Мой пакет» on the client's own card. false = hide it all; the
+  // packages stay stored and completed workouts still use sessions.
+  payments: true,
+  // Раунд 3, этап 2 — DBA-M17 «Напоминания»: the trainer's «Напоминания клиентам» card, the
+  // workout start time, reminder toasts for the client. false = hide the UI; reminders already
+  // turned on keep being queued and e-mailed (turn them off in the card first).
+  reminders: true,
 });

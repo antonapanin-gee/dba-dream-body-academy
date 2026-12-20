@@ -24,6 +24,8 @@ import * as workoutShare from './workout-share.js';
 import * as avatar from './avatar.js';
 import * as progressPhotos from './progress-photos.js';
 import * as trainerVerification from './trainer-verification.js';
+import * as packages from './packages.js';
+import * as reminders from './reminders.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -37,7 +39,9 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'avatarFileProblem', 'cropSquare', 'dragView', 'initials', 'avatarTone', 'safeAvatarUrl', 'avatarHtml', 'avatarPathFromUrl', 'avatarErrorMessage',
   'angleLabel', 'localDay', 'photoDateText', 'photoFileProblem', 'photoMetaProblem', 'fitWithin', 'groupByDate', 'sortPhotos', 'weightOn', 'measuresOn',
   'captionFor', 'reminderState', 'tileSummary', 'defaultCompare', 'photoChatText', 'photoErrorMessage', 'photoNotificationText',
-  'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml']);
+  'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml',
+  'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
+  'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -63,4 +67,6 @@ export const dba = {
   avatar: bind(avatar),
   progressPhotos: bind(progressPhotos),
   trainerVerification: bind(trainerVerification),
+  packages: bind(packages),
+  reminders: bind(reminders),
 };
