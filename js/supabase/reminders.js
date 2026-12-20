@@ -72,9 +72,11 @@ export function sessionTimeIso(day, time) {
 /**
  * The trainer's «Напоминания клиентам» card (#/trainer). form[data-reminder-form] with
  * #rem-day, #rem-hour, #rem-email.
- * @param {{ settings?: ReminderSettings & { enabled?: boolean } | null, status?: string, busy?: boolean, message?: string }} p
+ * draft — the boxes as the trainer left them, kept when the screen is redrawn before saving.
+ * @param {{ settings?: ReminderSettings & { enabled?: boolean } | null, status?: string, busy?: boolean, message?: string,
+ *   draft?: { day: boolean, hour: boolean, email: boolean } | null }} p
  */
-export function reminderSettingsHtml({ settings, status = 'ready', busy = false, message = '' }) {
+export function reminderSettingsHtml({ settings, status = 'ready', busy = false, message = '', draft = null }) {
   if (status === 'loading' || status === 'idle') return '<div class="card" data-reminder-card><h2>Напоминания клиентам</h2><p class="mut">Загрузка…</p></div>';
   if (status === 'error') return `<div class="card" data-reminder-card><h2>Напоминания клиентам</h2><p class="mut">Не удалось загрузить настройки: ${esc(message)}</p></div>`;
   const s = settings || REMINDERS_OFF;
@@ -83,9 +85,9 @@ export function reminderSettingsHtml({ settings, status = 'ready', busy = false,
   return `<div class="card" data-reminder-card><h2>Напоминания клиентам</h2>
  <p class="mut" data-reminder-status="${on ? 'on' : 'off'}">${on ? 'Клиенты получают напоминания о тренировках, которые вы назначили.' : 'Напоминания выключены.'}</p>
  <form data-reminder-form>
-  ${box('rem-day', 'day', s.enabled ? s.day_before : true, 'За день до тренировки')}
-  ${box('rem-hour', 'hour', s.enabled ? s.hour_before : true, 'За час до тренировки <span class="mut">(если указано время)</span>')}
-  ${box('rem-email', 'email', s.enabled ? s.email : true, 'Дублировать на e-mail клиента')}
+  ${box('rem-day', 'day', draft ? draft.day : s.enabled ? s.day_before : true, 'За день до тренировки')}
+  ${box('rem-hour', 'hour', draft ? draft.hour : s.enabled ? s.hour_before : true, 'За час до тренировки <span class="mut">(если указано время)</span>')}
+  ${box('rem-email', 'email', draft ? draft.email : s.enabled ? s.email : true, 'Дублировать на e-mail клиента')}
   <div class="row"><button class="pri" type="submit"${busy ? ' disabled' : ''}>${s.enabled ? 'Сохранить' : 'Включить напоминания'}</button>
   ${s.enabled && on ? `<button type="button" data-reminder-off${busy ? ' disabled' : ''}>Выключить</button>` : ''}</div>
  </form>
@@ -96,14 +98,15 @@ export function reminderSettingsHtml({ settings, status = 'ready', busy = false,
 /**
  * «Время начала» on a trainer workout: form[data-session-time-form] with #session-time, or
  * the time as text for the client / a finished workout.
- * @param {{ scheduledOn?: string | null, scheduledAt?: string | null, canEdit: boolean, busy?: boolean, message?: string }} p
+ * draft — the time the trainer typed, kept when the screen is redrawn before saving.
+ * @param {{ scheduledOn?: string | null, scheduledAt?: string | null, canEdit: boolean, busy?: boolean, message?: string, draft?: string | null }} p
  */
-export function sessionTimeHtml({ scheduledOn, scheduledAt, canEdit, busy = false, message = '' }) {
+export function sessionTimeHtml({ scheduledOn, scheduledAt, canEdit, busy = false, message = '', draft = null }) {
   const value = sessionTimeValue(scheduledAt);
   if (!canEdit) return value ? `<p class="session-time" data-session-time="${esc(value)}">Начало в <b>${esc(value)}</b></p>` : '';
   if (!scheduledOn) return '';
   return `<form class="row session-time-form" data-session-time-form>
-  <label for="session-time">Время начала</label><input id="session-time" name="time" type="time" value="${esc(value)}">
+  <label for="session-time">Время начала</label><input id="session-time" name="time" type="time" value="${esc(draft ?? value)}">
   <button type="submit"${busy ? ' disabled' : ''}>Сохранить время</button>
   ${value ? `<button type="button" data-session-time-clear${busy ? ' disabled' : ''}>Убрать время</button>` : ''}
  </form>${message ? `<p class="mut" role="status">${esc(message)}</p>` : ''}`;

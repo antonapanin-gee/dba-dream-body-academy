@@ -140,4 +140,16 @@ select tests.ok((select sessions_used = 0 from public.client_packages where id =
                 and (select package_id is null from public.workout_sessions where id = '00000000-0000-0000-0000-0000000023a5'),
   'un-completing gives the session back');
 
+-- deleting a package (or a user, which cascades) clears the workouts' package_id (the FK's
+-- «on delete set null» must get through the trigger that otherwise keeps package_id)
+update public.workout_sessions set status = 'completed' where id = '00000000-0000-0000-0000-0000000023a5';
+select tests.ok((select package_id is not null from public.workout_sessions where id = '00000000-0000-0000-0000-0000000023a5'), 'the workout uses the package again');
+delete from public.client_packages where id = :'pkg2';
+select tests.ok((select package_id is null and status = 'completed' from public.workout_sessions where id = '00000000-0000-0000-0000-0000000023a5'),
+  'a deleted package leaves the workout completed, without package_id');
+delete from auth.users where id = '00000000-0000-0000-0000-000000002301';
+select tests.ok(not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-000000002301')
+                and not exists (select 1 from public.client_packages where trainer_id = '00000000-0000-0000-0000-000000002301'),
+  'a trainer with packages and used sessions can be deleted');
+
 \echo All client package assertions passed

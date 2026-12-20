@@ -111,7 +111,9 @@ const linkHash = (type) => `#access_token=eyJ.a.b&expires_at=1799999999&expires_
   const med = (await calls(page)).filter(([k]) => k === 'client_intakes.upsert').at(-1)[1];
   check('A medical block saved: injuries column + answers.medical', med.injuries === 'Правое колено' && med.answers.medical.pressure === 'normal'
     && med.answers.medical.parq_chest === 'no' && med.answers.medical.injuries_any === 'yes', JSON.stringify(med));
-  check('A medical step shows ✓', (await page.textContent('[data-step="medical"]')).includes('✓'));
+  // the step list is redrawn after the save answer: wait for it instead of reading it at once
+  check('A medical step shows ✓', await page.waitForFunction(() => document.querySelector('[data-step="medical"]')?.textContent.includes('✓'), null, { timeout: 8000 })
+    .then(() => true, () => false));
   await page.check('input[name="workouts_per_week"][value="3"]');
   await page.click('#intake-exit');
   await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
@@ -1506,6 +1508,8 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await page.goto(BASE + '#/trainees/ck1/sessions/sk1');
     await page.locator('form[data-session-time-form]').waitFor({ timeout: 8000 });
     await page.fill('#session-time', '18:30');
+    await page.evaluate(() => render());
+    check(`PK ${width}px: a redraw keeps the typed time`, await page.inputValue('#session-time') === '18:30');
     await page.click('form[data-session-time-form] button[type="submit"]');
     const sent = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.set_session_time')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
     const want = (() => { const [y, m, d] = session.scheduled_on.split('-').map(Number); return new Date(y, m - 1, d, 18, 30).toISOString(); })();
@@ -1518,6 +1522,8 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     check(`PK ${width}px: «Напоминания клиентам» — on, the saved boxes`, await page.locator('[data-reminder-status="on"]').count() === 1
       && await page.isChecked('#rem-day') && await page.isChecked('#rem-hour') && await page.isChecked('#rem-email'));
     await page.uncheck('#rem-hour');
+    await page.evaluate(() => render());
+    check(`PK ${width}px: a redraw keeps the unticked box`, !(await page.isChecked('#rem-hour')) && await page.isChecked('#rem-day'));
     await page.click('form[data-reminder-form] button[type="submit"]');
     await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.set_reminder_settings' && a.p_day_before === true && a.p_hour_before === false && a.p_email === true), null, { timeout: 8000 });
     check(`PK ${width}px: «Сохранить» calls set_reminder_settings(true, false, true)`, true);
@@ -1541,6 +1547,9 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await page.fill('#pkg-total', '12');
     await page.fill('#pkg-end', day(60));
     await page.check('#pkg-paid');
+    await page.evaluate(() => render()); // a background reload redraws the screen while the form is open
+    check('PK new: a redraw keeps what the trainer typed', await page.inputValue('#pkg-title') === 'Пакет 12' && await page.inputValue('#pkg-total') === '12'
+      && await page.inputValue('#pkg-end') === day(60) && await page.isChecked('#pkg-paid'));
     await page.click('form[data-pkg-form] button[type="submit"]');
     const args = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.create_client_package')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
     check('PK new: «Создать пакет» sends client, title, 12 sessions, end date, paid', args.p_client_id === 'ck1' && args.p_title === 'Пакет 12'
