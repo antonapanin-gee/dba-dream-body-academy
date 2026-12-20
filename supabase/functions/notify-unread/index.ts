@@ -2,6 +2,7 @@ import { jsonResponse } from '../_shared/cors.ts';
 import { createServiceClient } from '../_shared/auth.ts';
 import { logFailure, logWarning } from '../_shared/failure-log.js';
 import { buildDigestEmail } from '../_shared/digest-mail.js';
+import { buildReminderEmail } from '../_shared/reminder-mail.js';
 
 // DBA-M12 unread-digest sender.
 //
@@ -17,6 +18,10 @@ import { buildDigestEmail } from '../_shared/digest-mail.js';
 //                               takes to turn the digest on.
 // The e-mail itself is built by _shared/digest-mail.js and contains only
 // the unread count and a conversation link — never message text or audio.
+//
+// DBA-M17 (round 3, stage 2): the same run e-mails workout reminders. pg_cron queues them
+// (private.queue_workout_reminders); claim_reminder_emails marks each one e-mailed BEFORE
+// it is sent, so a reminder is e-mailed at most once; a failed send is released for retry.
 
 const RESEND_URL = 'https://api.resend.com/emails';
 
@@ -94,7 +99,48 @@ Deno.serve(async (request) => {
       sent++;
     }
 
-    return jsonResponse(request, { disabled: false, groups: (candidates ?? []).length, sent, failed });
+    // ---------------------------------------------------------------- workout reminders
+    stage = 'reminders';
+    let remindersSent = 0;
+    let remindersFailed = 0;
+    const { data: reminders, error: remindersError } = await service.rpc('claim_reminder_emails', { p_limit: 50 });
+    if (remindersError) {
+      // Before the reminders migration the RPC does not exist: the digest still works.
+      if (remindersError.code !== 'PGRST202') throw remindersError;
+    }
+    for (const r of reminders ?? []) {
+      stage = 'reminder-recipient';
+      const { data: recipient, error: recipientError } = await service.auth.admin.getUserById(r.user_id);
+      const email = recipientError ? null : recipient?.user?.email;
+      let ok = false;
+      if (email) {
+        stage = 'reminder-send';
+        const mail = buildReminderEmail({
+          threshold: r.reminder_threshold, startsAt: r.reminder_for, hasTime: r.has_time, title: r.title,
+          trainerName: r.trainer_name, timezone: r.timezone, sessionId: r.session_id, appUrl,
+        });
+        const res = await fetch(RESEND_URL, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from, to: [email], subject: mail.subject, text: mail.text, html: mail.html }),
+        });
+        ok = res.ok;
+        if (!ok) logFailure('notify-unread', 'reminder-send', new Error(`Resend answered HTTP ${res.status}`));
+      } else {
+        logWarning('notify-unread', 'reminder-recipient', new Error('no e-mail on file for a reminder recipient'));
+      }
+      if (ok) {
+        remindersSent++;
+      } else {
+        remindersFailed++;
+        if (email) await service.rpc('release_reminder_email', { p_notification_id: r.notification_id });
+      }
+    }
+
+    return jsonResponse(request, {
+      disabled: false, groups: (candidates ?? []).length, sent, failed,
+      reminders: (reminders ?? []).length, reminders_sent: remindersSent, reminders_failed: remindersFailed,
+    });
   } catch (error) {
     logFailure('notify-unread', stage, error);
     return jsonResponse(request, { error: 'Digest run failed' }, 500);

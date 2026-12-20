@@ -9,7 +9,8 @@ import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 
 // DBA-M06 (правка 3): set ids (the client logs the fact per set) and the
 // post-workout questionnaire (migration 20261218110000).
-const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, source, completed_at, '
+// Раунд 3, этап 2 (M17): scheduled_at — the start time (migration 20261220110000).
+const DETAIL_SELECT = 'id, title, scheduled_on, scheduled_at, status, client_id, trainer_id, source, completed_at, '
   + 'energy_level, fatigue_level, next_load, client_notes, '
   + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
   + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
@@ -19,7 +20,7 @@ const DETAIL_SELECT = 'id, title, scheduled_on, status, client_id, trainer_id, s
  *   reps: number | null, weight_kg: number | string | null, is_completed: boolean }} SessionSet
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
  *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
- * @typedef {{ id: string, title: string, scheduled_on: string | null, status: string, client_id: string,
+ * @typedef {{ id: string, title: string, scheduled_on: string | null, scheduled_at?: string | null, status: string, client_id: string,
  *   trainer_id: string | null, source?: 'trainer' | 'client', exercises: SessionExercise[], completed_at?: string | null,
  *   feedback?: SessionFeedback | null }} SessionDetail
  * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null }} SessionFeedback
@@ -58,6 +59,7 @@ export function normalizeSessionDetail(row) {
     id: r.id,
     title: String(r.title ?? ''),
     scheduled_on: r.scheduled_on ?? null,
+    scheduled_at: r.scheduled_at ?? null,
     status: String(r.status ?? ''),
     client_id: r.client_id,
     trainer_id: r.trainer_id ?? null,

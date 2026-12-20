@@ -21,6 +21,8 @@ import * as avatarView from './supabase/avatar.js';
 import * as progressPhotos from './supabase/progress-photos.js';
 import * as progressPhotosView from './supabase/progress-photos-view.js';
 import * as trainerVerification from './supabase/trainer-verification.js';
+import * as packagesView from './supabase/packages.js';
+import * as remindersView from './supabase/reminders.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -87,6 +89,11 @@ async function render() {
     trainerVerified: trainerVerification.trainerVerifiedFromProfile(profile),
     emailConfirmed: Boolean(session.user.email_confirmed_at),
   });
+  // Раунд 3, этап 2 (M17): a client's date-only reminders come at 18:00 the day before in his
+  // zone — keep profiles.timezone equal to the browser's.
+  if (featureOn('reminders') && profile?.account_role === 'client') {
+    dba.reminders.syncMyTimezone(session.user.id, profile.timezone).catch(() => {});
+  }
   // Only once the migration is applied (the profile row has the column): no 404 for a missing RPC
   // while the site is ahead of the database.
   if (featureOn('trainerVerification') && profile && 'trainer_verified_at' in profile) {
@@ -613,6 +620,11 @@ win().dbaAvatar = avatarView;
 win().dbaPhotos = progressPhotos;
 // Раунд 3, этап 1: trainer verification (admin page) and the «check your e-mail» invitation step.
 win().dbaTrainerVerification = trainerVerification;
+// Раунд 3, этап 2: M16 packages, M17 reminders (pure views + bound services).
+win().dbaPackages = packagesView;
+win().dbaPackagesApi = dba.packages;
+win().dbaReminders = remindersView;
+win().dbaRemindersApi = dba.reminders;
 win().dbaTrainerVerificationApi = dba.trainerVerification;
 win().dbaPhotosView = progressPhotosView;
 win().dbaPhotoApi = dba.progressPhotos;

@@ -171,6 +171,7 @@ function runClientCard({ trainer, progress }) {
     const inviteDate=v=>String(v);
     const intakeReminder=()=>'';
     const photoReminder=()=>'';
+    const myPackageBlock=()=>''; // раунд 3, этап 2 (M16): «Мой пакет» — tests/packages.test.js
     let rendered=0;
     const render=()=>{rendered++};
     const routeFromHash=()=>({type:'client'});

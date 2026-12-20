@@ -24,6 +24,8 @@ supabase/
     20261219140000_avatars.sql                          M01/M02 правка 6: Storage bucket «avatars» (public, 1 MB, jpeg/png/webp; own folder only), avatar_url check, get_chat_inbox.other_avatar_url
     20261219150000_progress_photos.sql                  M08 правка 7: progress_photos + private bucket «progress-photos» (client + active trainer while photos_visible_to_trainer), seen marks, notification progress_photo, messages.progress_photo_id
     20261220090000_trainer_verification_invites.sql     M01/M04 round 3 stage 1: private.platform_admins, profiles.trainer_verified_at/_by (existing trainers grandfathered, reset on role change), directory + invite gated on verification, admin RPCs, client_invitations.token_version (v2 = INVITATION_TOKEN_KEY, accept needs a confirmed e-mail) + verification_sent_at throttle
+    20261220100000_client_packages.sql                  M16 round 3 stage 2: client_packages (one active per pair, RLS read-only, RPCs create/update/paid/adjust/close by a verified trainer), workout_sessions.package_id (trigger uses one session when an assigned workout is completed)
+    20261220110000_workout_reminders.sql                M17 round 3 stage 2: workout_sessions.scheduled_at (set_session_time), trainer_reminder_settings, notifications kind workout_reminder (day/hour, unique), queue_workout_reminders + pg_cron dba-workout-reminders, claim/release_reminder_email for notify-unread
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -275,6 +277,27 @@ user B in a dialogue B has not read → within 10–15 minutes B receives one
 e-mail «DBA: у вас N … без ответа» with the dialogue link → a second message
 inside the same hour produces **no** second e-mail → B opens the dialogue
 (read) → no e-mail for the already-read messages.
+
+### Packages and reminders (round 3, stage 2 — v1.9.0)
+
+**Packages (DBA-M16, `20261220100000`).** `client_packages` is read-only for both sides under
+RLS; every change is an RPC that needs a verified trainer of an active link. A trainer-assigned
+workout that becomes `completed` uses one session of the active package (trigger
+`private.workout_session_package`); un-completing gives it back. The owner's view of all
+packages (SQL editor): `select trainer_id, client_id, title, sessions_used, sessions_total, ends_on, paid_at from public.client_packages where status = 'active';`
+
+**Reminders (DBA-M17, `20261220110000`).** Off until a trainer switches them on in «Мой профиль»
+(a `trainer_reminder_settings` row). pg_cron job `dba-workout-reminders` (`*/5 * * * *`) queues
+`workout_reminder` notifications; the existing notify-unread tick (Vault `notify_unread_url` /
+`notify_cron_secret`, see the digest below) e-mails them via `claim_reminder_emails` — one e-mail
+per workout and threshold, marked before sending. The function's answer now also has
+`reminders`, `reminders_sent`, `reminders_failed`. Check the job: `select jobname, schedule, active from cron.job where jobname = 'dba-workout-reminders';`
+Turn the e-mails off for everyone without a deploy: `update public.trainer_reminder_settings set email = false;`
+(the UI: flag `reminders` in `js/features.js`; the package UI: flag `payments`).
+
+Rollout order (migrations before the code that calls them): deploy with `ref` = the PR branch
+(migrations only) → re-run the PR checks → merge → Edge Functions deploy from `main` → live
+`payments-e2e`.
 
 ### Diagnose the invitation path (read-only)
 
