@@ -122,7 +122,10 @@ try {
   await page.waitForFunction(() => !document.querySelector('[data-intake-fold]')?.textContent.includes('загрузка'), null, { timeout: 30000 });
   const fold = page.locator('[data-intake-fold]');
   check('card: the questionnaire is collapsed — only the «Анкета» row', await fold.getAttribute('aria-expanded') === 'false'
-    && await page.locator('#trainee-intake-body').isHidden() && !(await page.textContent('#app')).includes('Колено (e2e)'),
+    // since v1.3.0 (правка 3) the injury is shown on purpose in «Красные флаги здоровья» at the top of the
+    // card; the collapsed questionnaire itself shows nothing of it
+    && await page.locator('#trainee-intake-body').isHidden() && !(await fold.textContent()).includes('Колено (e2e)')
+    && (await page.textContent('.red-flags')).includes('Колено (e2e)'),
     (await fold.textContent()).replace(/\s+/g, ' ').trim());
   await page.waitForSelector(`[data-session-row="${sessionId}"]`, { timeout: 30000 });
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-session-card-1280.png'), fullPage: true });

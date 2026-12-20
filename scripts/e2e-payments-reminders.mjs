@@ -162,7 +162,8 @@ try {
   await tpage.click('[data-pkg-action="paid"]');
   await tpage.waitForSelector('[data-pkg-action="unpaid"]', { timeout: 30000 });
   pkgs = await listClientPackages(trainerApi, clientId);
-  check('«Отметить оплату»: paid, marked by the trainer', !!pkgs[0].paid_at && pkgs[0].paid_marked_by === trainerId);
+  const mark = (await trainerApi.from('client_packages').select('paid_at, paid_marked_by').eq('id', pkgs[0].id).single()).data;
+  check('«Отметить оплату»: paid, marked by the trainer', !!mark?.paid_at && mark.paid_marked_by === trainerId);
   const otherSees = (await otherApi.from('client_packages').select('id')).data || [];
   const otherWrite = await otherApi.rpc('set_package_paid', { p_id: pkgs[0].id, p_paid: false });
   const clientWrite = await clientApi.rpc('adjust_package_sessions', { p_id: pkgs[0].id, p_delta: -1 });
