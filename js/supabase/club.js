@@ -130,6 +130,38 @@ export async function listClubReminderDefaults(sb) {
   return unwrap(await sb.from('club_reminder_defaults').select('club_id, day_before, hour_before, email')) || [];
 }
 
+/** DBA-M19-4: my own progress consents (the client). @param {any} sb */
+export async function listMyConsents(sb) {
+  const uid = await me(sb);
+  return unwrap(await sb.from('club_client_consents').select('club_id, scope, granted_at, revoked_at').eq('client_id', uid)) || [];
+}
+
+/** @param {any} sb @param {string} clubId */
+export async function grantConsent(sb, clubId) {
+  return unwrap(await sb.rpc('grant_club_consent', { p_club_id: clubId, p_scope: 'progress' }));
+}
+
+/** @param {any} sb @param {string} clubId */
+export async function revokeConsent(sb, clubId) {
+  return unwrap(await sb.rpc('revoke_club_consent', { p_club_id: clubId, p_scope: 'progress' }));
+}
+
+/** DBA-M19-4: the clients of the club who opened their progress (staff). @param {any} sb @param {string} clubId */
+export async function listClubConsents(sb, clubId) {
+  const rows = unwrap(await sb.from('club_client_consents').select('client_id, granted_at').eq('club_id', clubId).eq('scope', 'progress').is('revoked_at', null)) || [];
+  return rows.map((/** @type {any} */ r) => r.client_id);
+}
+
+/** @param {any} sb @param {string} clubId @param {{ from?: string, to?: string }} [period] */
+export async function getClubDashboard(sb, clubId, period = {}) {
+  return unwrap(await sb.rpc('get_club_dashboard', { p_club_id: clubId, p_from: period.from || null, p_to: period.to || null }));
+}
+
+/** @param {any} sb @param {string} clubId @param {number} [limit] */
+export async function listClubAudit(sb, clubId, limit = 50) {
+  return unwrap(await sb.rpc('list_club_audit', { p_club_id: clubId, p_limit: limit })) || [];
+}
+
 // ------------------------------------------------------------------ pure
 
 /** @param {string | null | undefined} iso */
@@ -207,7 +239,7 @@ export function linkClubHtml({ link, clubs, clubNames, busy = false }) {
  * The client's club notices: proposals to answer and the club they train in.
  * @param {Array<{ id: string, club_id?: string | null, club_proposed_id?: string | null, trainer?: { full_name?: string } | null }>} links
  * @param {Record<string, string>} clubNames
- * @param {{ busyId?: string }} [ui]
+ * @param {{ busyId?: string, consents?: Record<string, boolean> }} [ui]
  */
 export function clientClubHtml(links, clubNames, ui = {}) {
   const parts = (links || []).map((l) => {
@@ -221,12 +253,87 @@ export function clientClubHtml(links, clubNames, ui = {}) {
  <button type="button" data-client-club-answer="${esc(l.id)}" data-club-accept="false"${dis}>Отказаться</button></div></div>`;
     }
     if (l.club_id) {
+      const consent = ui.consents ? clientConsentHtml({ clubId: l.club_id, clubName: clubNames[l.club_id] || 'клуб', on: Boolean(ui.consents[l.club_id]), busy: ui.busyId === 'consent:' + l.club_id }) : '';
       return `<div class="card" data-client-club="${esc(l.id)}"><p>Вы тренируетесь с ${trainer} в клубе <b>${esc(clubNames[l.club_id] || 'клуб')}</b>.
- <button type="button" data-client-club-leave="${esc(l.id)}"${dis}>Выйти из клуба</button></p><p class="mut">Тренер останется с вами.</p></div>`;
+ <button type="button" data-client-club-leave="${esc(l.id)}"${dis}>Выйти из клуба</button></p><p class="mut">Тренер останется с вами.</p>${consent}</div>`;
     }
     return '';
   });
   return parts.join('');
+}
+
+/** DBA-M19-4: the dashboard period (the last N days up to today, local date). @param {number} days @param {Date} [now] */
+export function clubPeriod(days, now = new Date()) {
+  const iso = (/** @type {Date} */ d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const n = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1));
+  return { days: n, from: iso(from), to: iso(now) };
+}
+
+/**
+ * DBA-M19-4: the club dashboard — aggregates only.
+ * @param {any} d get_club_dashboard() or null while loading
+ * @param {{ days?: number, error?: string }} [ui]
+ */
+export function clubDashboardHtml(d, ui = {}) {
+  const days = [7, 30, 90].includes(Number(ui.days)) ? Number(ui.days) : 30;
+  const opt = (/** @type {number} */ n, /** @type {string} */ t) => `<option value="${n}"${n === days ? ' selected' : ''}>${t}</option>`;
+  const head = `<div class="row club-dash-head"><h2>Дашборд</h2><label for="club-period" class="mut">Период</label>
+ <select id="club-period" data-club-period>${opt(7, '7 дней')}${opt(30, '30 дней')}${opt(90, '90 дней')}</select></div>`;
+  if (ui.error) return `<div class="card" data-club-dashboard>${head}<p class="mut">${esc(ui.error)}</p></div>`;
+  if (!d) return `<div class="card" data-club-dashboard>${head}<p class="mut">Загрузка…</p></div>`;
+  const t = d.totals || {}, p = d.packages || {};
+  const pct = (/** @type {any} */ v) => (v === null || v === undefined ? '—' : `${v}%`);
+  const tile = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ value, /** @type {string} */ hint = '') =>
+    `<div class="club-tile" data-club-tile="${key}"><b>${esc(value)}</b><span>${esc(label)}</span>${hint ? `<small class="mut">${esc(hint)}</small>` : ''}</div>`;
+  const trainers = /** @type {any[]} */ (d.trainers || []);
+  const rows = trainers.map((r) => `<tr data-club-dash-trainer="${esc(r.trainer_id)}"><td>${esc(r.full_name || 'Тренер')}</td><td>${esc(r.clients)}</td><td>${esc(r.completed)} из ${esc(r.planned)}</td><td>${pct(r.planned > 0 ? Math.round((r.completed * 100) / r.planned) : null)}</td></tr>`).join('');
+  return `<div class="card" data-club-dashboard>${head}
+ <div class="club-tiles">${tile('clients', 'активных клиентов', t.clients ?? 0)}${tile('trainers', 'тренеров', t.trainers ?? 0)}
+ ${tile('workouts', 'тренировок проведено', `${t.completed ?? 0} из ${t.planned ?? 0}`, `выполнение ${pct(t.adherence_pct)}`)}
+ ${tile('retention', 'удержание', pct(t.retention_pct), `${t.retained_4w ?? 0} занимались 4 недели подряд`)}
+ ${tile('unpaid', 'пакетов не оплачено', p.unpaid ?? 0, `из ${p.active ?? 0} активных`)}${tile('ending', 'пакетов заканчиваются', p.ending ?? 0, '≤ 2 занятий или ≤ 14 дней')}</div>
+ ${rows ? `<table class="club-table"><thead><tr><th>Тренер</th><th>Клиенты</th><th>Тренировки</th><th>Выполнение</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mut">В клубе пока нет активных тренеров.</p>'}
+ <p class="mut">Только сводные цифры по клиентам клуба. Личные тренировки тренеров вне клуба сюда не входят.</p></div>`;
+}
+
+const AUDIT = /** @type {Record<string, string>} */ ({
+  member_invited: 'приглашение в клуб', member_requested: 'заявка в клуб', member_active: 'в клубе',
+  member_declined: 'отклонено участие', member_left: 'вышел(а) из клуба', member_removed: 'убран(а) из клуба',
+  client_proposed: 'предложено тренироваться в клубе', client_joined: 'клиент в клубе', client_left: 'клиент больше не в клубе',
+  consent_granted: 'клиент открыл прогресс клубу', consent_revoked: 'клиент закрыл прогресс от клуба',
+  package_paid: 'оплата отмечена', package_unpaid: 'отметка об оплате снята', reminders_set: 'изменены напоминания клуба',
+  report_exported: 'выгружен отчёт о прогрессе',
+});
+/** @param {string} action */
+export function auditActionLabel(action) {
+  return AUDIT[action] || action;
+}
+
+/**
+ * DBA-M19-4: the club journal (newest first).
+ * @param {Array<{ id: number, created_at: string, action: string, actor_name?: string | null, target_name?: string | null }>} rows
+ */
+export function clubAuditHtml(rows) {
+  const list = (rows || []).slice(0, 50);
+  const when = (/** @type {string} */ iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  return `<div class="card" data-club-audit><h2>Журнал клуба</h2>
+ ${list.length ? `<ul class="club-list club-audit">${list.map((r) => `<li data-club-audit-row="${esc(r.id)}"><span class="mut">${esc(when(r.created_at))}</span> ${esc(auditActionLabel(r.action))}${r.target_name ? ` · <b>${esc(r.target_name)}</b>` : ''}${r.actor_name ? ` <span class="mut">— ${esc(r.actor_name)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="mut">Записей пока нет.</p>'}
+ <p class="mut">Журнал видят владелец и администраторы клуба.</p></div>`;
+}
+
+/**
+ * DBA-M19-4: «Мой клуб видит мой прогресс» — the client's own switch (owner's decision 3).
+ * @param {{ clubId: string, clubName: string, on: boolean, busy?: boolean }} c
+ */
+export function clientConsentHtml(c) {
+  return `<div class="club-consent" data-client-consent-box="${esc(c.clubId)}">
+ <p><b>Мой клуб видит мой прогресс</b> — <span data-client-consent-state>${c.on ? 'включено' : 'выключено'}</span></p>
+ <p class="mut">${c.on
+    ? `Администратор клуба «${esc(c.clubName)}» может сформировать отчёт о ваших тренировках, весе и рабочих весах. Каждая выгрузка видна вам в «Кто выгружал мои отчёты».`
+    : `Если включить, администратор клуба «${esc(c.clubName)}» сможет сформировать отчёт о ваших тренировках, весе и рабочих весах.`}
+ Анкету, медицинские данные, фото и переписку клуб не видит никогда. Выключить можно в любой момент.</p>
+ <button type="button" data-client-consent="${esc(c.clubId)}" data-consent-value="${c.on ? 'false' : 'true'}"${c.busy ? ' disabled' : ''}>${c.on ? 'Закрыть прогресс от клуба' : 'Открыть прогресс клубу'}</button></div>`;
 }
 
 /**
@@ -311,7 +418,8 @@ export function clubDefaultsNoteHtml(defaults, names) {
 /**
  * «Мой клуб» for a club account.
  * @param {{ status: string, error?: string, memberships: Array<any>, overview?: any, clubId?: string,
- *   search?: { q: string, status: string, results: Array<{ id: string, full_name: string }> }, busyId?: string, adminEmail?: string }} s
+ *   search?: { q: string, status: string, results: Array<{ id: string, full_name: string }> }, busyId?: string, adminEmail?: string,
+ *   consents?: string[], dashboard?: any, dashboardError?: string, days?: number, audit?: any[] }} s
  */
 export function clubCabinetHtml(s) {
   if (s.status === 'error') return `<div class="card"><h1>Мой клуб</h1><p class="auth-error" role="alert">${esc(s.error || 'Не удалось загрузить клуб')}</p></div>`;
@@ -363,14 +471,15 @@ export function clubCabinetHtml(s) {
  <button type="button" data-club-invite-admin${busy('admin')}>Пригласить администратора</button>
  <p class="mut">Администратор (менеджер, ресепшн) регистрируется в DBA как «Клуб». Он приглашает тренеров и отмечает оплаты; данные о здоровье и прогрессе клиентов не видит.</p>` : ''}</div>`;
   const clients = /** @type {any[]} */ (ov.clients || []);
+  const open = new Set(Array.isArray(s.consents) ? s.consents : []);
   const clientsCard = `<div class="card" data-club-clients><h2>Клиенты клуба <span class="tag">${clients.length}</span></h2>
- ${clients.length ? `<table class="club-table"><thead><tr><th>Клиент</th><th>Тренер</th><th>С</th><th></th></tr></thead><tbody>${clients.map((c) => `<tr data-club-client="${esc(c.link_id)}"><td>${esc(c.client_name || 'Клиент')}</td><td>${esc(c.trainer_name || '')}</td><td>${esc(clubDay(c.started_at))}</td><td><button type="button" data-club-detach="${esc(c.link_id)}"${busy(c.link_id)}>Убрать из клуба</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Клиентов пока нет. Тренер клуба предлагает клиенту тренироваться в клубе, клиент соглашается — и он появляется здесь.</p>'}
+ ${clients.length ? `<table class="club-table"><thead><tr><th>Клиент</th><th>Тренер</th><th>С</th><th></th></tr></thead><tbody>${clients.map((c) => `<tr data-club-client="${esc(c.link_id)}"><td>${esc(c.client_name || 'Клиент')}</td><td>${esc(c.trainer_name || '')}</td><td>${esc(clubDay(c.started_at))}</td><td>${open.has(c.client_id) ? `<a class="btnlink" data-club-report="${esc(c.client_id)}" href="#/club/report/${encodeURIComponent(c.client_id)}">Отчёт о прогрессе</a> ` : ''}<button type="button" data-club-detach="${esc(c.link_id)}"${busy(c.link_id)}>Убрать из клуба</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Клиентов пока нет. Тренер клуба предлагает клиенту тренироваться в клубе, клиент соглашается — и он появляется здесь.</p>'}
  ${ov.pending_proposals ? `<p class="mut" data-club-proposals>Ждут согласия клиента: ${esc(ov.pending_proposals)}</p>` : ''}
- <p class="mut">Клуб видит имя клиента и его тренера. Анкету, вес, замеры и фото клуб не видит.</p></div>`;
+ <p class="mut">Клуб видит имя клиента и его тренера. Анкету, вес, замеры и фото клуб не видит.${Array.isArray(s.consents) ? ' Отчёт о тренировках и весе — только если клиент сам открыл клубу свой прогресс; анкету и фото — никогда.' : ''}</p></div>`;
   return `<h1>Клуб · ${esc(club.name || '')}</h1>${picker}
 <div class="card"><p>${esc([club.city, club.district].filter(Boolean).join(', '))} · вы ${esc(ROLE[ov.my_role] || ov.my_role)}
  ${verified ? `<span class="tag" data-club-verified>подтверждён</span>` : '<span class="tag" data-club-pending>на проверке</span>'}</p>
  ${verified ? '' : '<p class="mut">Клуб проверяет администратор DBA. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>'}</div>
-${invites}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
-${'reminder_defaults' in ov ? clubRemindersHtml(ov.reminder_defaults, { busy: s.busyId === 'reminders' }) : ''}${adminsCard}`;
+${invites}${s.dashboard !== undefined ? clubDashboardHtml(s.dashboard, { days: s.days, error: s.dashboardError }) : ''}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
+${'reminder_defaults' in ov ? clubRemindersHtml(ov.reminder_defaults, { busy: s.busyId === 'reminders' }) : ''}${adminsCard}${Array.isArray(s.audit) ? clubAuditHtml(s.audit) : ''}`;
 }

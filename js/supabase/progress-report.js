@@ -141,7 +141,7 @@ export function reportFileName(r) {
 
 /**
  * The controls above the sheet: period and sections.
- * @param {{ preset: string, from: string, to: string, sections: ReportSections, busy?: boolean, message?: string, canExport?: boolean, exporting?: boolean }} ui
+ * @param {{ preset: string, from: string, to: string, sections: ReportSections, busy?: boolean, message?: string, canExport?: boolean, exporting?: boolean, noPhotos?: boolean }} ui
  */
 export function reportFormHtml(ui) {
   const opt = (v, t) => `<option value="${v}"${ui.preset === v ? ' selected' : ''}>${t}</option>`;
@@ -154,8 +154,8 @@ export function reportFormHtml(ui) {
   ${ui.preset === 'custom' ? `<label for="report-from">с</label><input id="report-from" name="from" type="date" value="${esc(ui.from)}">
   <label for="report-to">по</label><input id="report-to" name="to" type="date" value="${esc(ui.to)}">` : `<span class="mut" data-report-range>${esc(reportDate(ui.from))} — ${esc(reportDate(ui.to))}</span>`}
  </div>
- <fieldset class="report-sections"><legend>Разделы</legend>${REPORT_SECTIONS.map(box).join('')}</fieldset>
- <p class="mut">Медицинский блок анкеты и переписка в отчёт не попадают. Фото — только если отмечено.</p>
+ <fieldset class="report-sections"><legend>Разделы</legend>${REPORT_SECTIONS.filter((k) => !(ui.noPhotos && k === 'photos')).map(box).join('')}</fieldset>
+ <p class="mut">${ui.noPhotos ? 'Отчёт для клуба: анкета, медицинский блок, фото и переписка в него не попадают.' : 'Медицинский блок анкеты и переписка в отчёт не попадают. Фото — только если отмечено.'}</p>
  <div class="row"><button class="pri" type="submit"${busy}>Сформировать</button>
  ${ui.canExport ? `<button type="button" data-report-download${ui.exporting || ui.busy ? ' disabled' : ''}>Скачать PDF</button>
  <button type="button" data-report-print${ui.exporting || ui.busy ? ' disabled' : ''}>Печать</button>` : ''}</div>

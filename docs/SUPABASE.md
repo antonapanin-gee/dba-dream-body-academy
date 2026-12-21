@@ -31,6 +31,7 @@ supabase/
     20261221100000_club_verification.sql                M19-1: clubs.verified_at/_by, platform admin verifies clubs (list_club_verifications, set_club_verified); unverified clubs hidden and cannot add trainers or clients; private.is_club_staff / is_club_trainer helpers
     20261221110000_club_links.sql                       M19-2: invite_club_member (trainer by id, admin by e-mail — owner only), request_to_join_club, attach_link_to_club / respond_club_link / detach_link_from_club (client consent), get_club_overview (staff: names, no e-mail), trainer leaving clears the club from links
     20261221120000_club_packages_reminders.sql          M19-3: client_packages.club_id (trigger), club staff read and mark club packages paid (set_package_paid), club_reminder_defaults + set_club_reminder_defaults, private.effective_reminders in the reminder queue and e-mail claim, get_club_overview + packages / reminder_defaults
+    20261221130000_club_consents_dashboard.sql          M19-4: club_client_consents + grant/revoke (client only), the club branch of get_progress_report / log_report_export (consent, never photos), get_club_dashboard (aggregates), club_audit_log + triggers + list_club_audit; deleting a club clears client_packages.club_id
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -152,6 +153,21 @@ trainers read it) is used by the reminder queue and the e-mail claim through
 `private.effective_reminders(trainer, client)`: the trainer's own settings if saved, otherwise the
 defaults of the club the link is in, otherwise nothing. When the trainer leaves the club or the
 link leaves it, the club can no longer mark the package and its defaults stop applying.
+
+**Consent, club report, dashboard, journal (DBA-M19-4, `20261221130000`).** The club never reads
+a client's body or health data without the client's own consent (owner's decision 3):
+`club_client_consents` (scope `progress`) is written only by `grant_club_consent` (the client, for a
+club their active link is in) and `revoke_club_consent` (the client), and the link trigger revokes it
+when the link leaves the club or ends. `private.can_view_progress_report` gains the club branch
+`private.club_sees_progress`: the club's owner / admin may build and log the M18 report while the
+consent is in force; for the club the report never carries photos (`photos_hidden`), the questionnaire
+or chat, and `viewer` = `club`. There is no direct club policy on `body_measurements` or photos.
+`get_club_dashboard(club, from, to)` (staff only; default the last 30 days) returns aggregates over
+the club's links only: trainers (club clients, due / done workouts), active clients, adherence,
+retention (a completed workout in each of the last 4 weeks), packages (active / unpaid / ending).
+`club_audit_log` is written by triggers (memberships, club links, club payments, reminder defaults,
+club report exports) and by the consent RPCs; the club's staff and the platform admin read it,
+`list_club_audit` adds the actor's and the target's names (no e-mail).
 
 **Leaked links (token hijack).** A v2 link alone no longer creates or claims an account:
 - without a session, `accept-invite` sends a Supabase Auth e-mail (invite / magic link) to the

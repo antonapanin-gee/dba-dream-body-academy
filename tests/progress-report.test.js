@@ -126,3 +126,11 @@ test('service calls: rpc args and the journal query', async () => {
   assert.deepEqual(await listReportExports(sb2, 'c1'), [{ id: 'e1' }]);
   assert.equal(sb2.calls[0].table, 'report_exports');
 });
+
+test('reportFormHtml: the club report has no photo box and says what it never carries', () => {
+  const ui = { preset: '4', from: '2026-11-24', to: '2026-12-21', sections: { summary: true, weight: true, exercises: true, weeks: true, photos: false, package: false }, noPhotos: true };
+  const html = reportFormHtml(/** @type {any} */ (ui));
+  assert.doesNotMatch(html, /name="sec-photos"/);
+  assert.match(html, /name="sec-weight"/);
+  assert.match(html, /Отчёт для клуба: анкета, медицинский блок, фото и переписка в него не попадают/);
+});

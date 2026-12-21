@@ -2098,6 +2098,90 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// CC. Раунд 3, этап 3 — DBA-M19-4: дашборд клуба, журнал, согласие клиента («Мой клуб видит мой
+// прогресс»), отчёт клуба по клиенту с согласием — без фото.
+{
+  const V = '2026-12-01T00:00:00Z';
+  const overview = {
+    club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V, is_active: true }, my_role: 'owner',
+    members: [{ membership_id: 'm1', user_id: 't1', full_name: 'Тренер Активный', role: 'trainer', status: 'active', joined_at: V }],
+    clients: [
+      { link_id: 'l1', client_id: 'k1', client_name: 'Открытая Клиентка', trainer_id: 't1', trainer_name: 'Тренер Активный', status: 'active', started_at: V },
+      { link_id: 'l2', client_id: 'k2', client_name: 'Закрытый Клиент', trainer_id: 't1', trainer_name: 'Тренер Активный', status: 'active', started_at: V },
+    ],
+    pending_proposals: 0, packages: [], reminder_defaults: null,
+  };
+  const dashboard = { period: { from: '2026-11-22', to: '2026-12-21' },
+    totals: { trainers: 1, clients: 2, planned: 12, completed: 9, adherence_pct: 75, retained_4w: 1, retention_pct: 50 },
+    packages: { active: 2, unpaid: 1, ending: 1 },
+    trainers: [{ trainer_id: 't1', full_name: 'Тренер Активный', clients: 2, planned: 12, completed: 9 }] };
+  const audit = [{ id: 2, created_at: '2026-12-21T09:00:00Z', action: 'consent_granted', actor_name: 'Открытая Клиентка', target_name: 'Открытая Клиентка' },
+    { id: 1, created_at: '2026-12-20T09:00:00Z', action: 'package_paid', actor_name: 'Владелец Студии', target_name: 'Пакет 8' }];
+  const report = { client: { id: 'k1', full_name: 'Открытая Клиентка' }, trainer: { id: 't1', full_name: 'Тренер Активный' },
+    period: { from: '2026-11-24', to: '2026-12-21' }, generated_at: '2026-12-21T10:00:00Z', viewer: 'club',
+    summary: { planned: 3, completed: 2, skipped: 1, adherence_pct: 67, tonnage_kg: 1200, weight_start: 70, weight_end: 69, weight_delta: -1 },
+    weight: [{ measured_at: '2026-11-25T08:00:00Z', weight_kg: 70 }, { measured_at: '2026-12-20T08:00:00Z', weight_kg: 69 }],
+    exercises: [], weeks: [], photos: null, photos_hidden: true, package: null };
+  const ownerState = { hashValid: true, user: { id: 'co9', email: 'co9@example.com', user_metadata: { account_role: 'club' } }, storedSession: true,
+    profile: { id: 'co9', account_role: 'club', full_name: 'Владелец Студии' },
+    tables: { club_memberships: [{ id: 'own', club_id: 'c1', role: 'owner', status: 'active', club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V } }],
+      club_client_consents: [{ client_id: 'k1', granted_at: V }] },
+    rpc: { get_club_overview: { data: overview, error: null }, get_club_dashboard: { data: dashboard, error: null }, list_club_audit: { data: audit, error: null },
+      get_progress_report: { data: report, error: null }, log_report_export: { data: 'ex1', error: null } } };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/club', ownerState);
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-club-dashboard] [data-club-tile]').first().waitFor({ timeout: 8000 });
+    const dash = await page.textContent('[data-club-dashboard]');
+    check(`CC ${width}px owner: the dashboard — clients, workouts, retention, unpaid; no client name`, (await page.textContent('[data-club-tile="clients"] b')).trim() === '2'
+      && dash.includes('9 из 12') && dash.includes('выполнение 75%') && (await page.textContent('[data-club-tile="retention"] b')).trim() === '50%'
+      && (await page.textContent('[data-club-tile="unpaid"] b')).trim() === '1' && !dash.includes('Открытая') && !dash.includes('Закрытый'));
+    check(`CC ${width}px owner: «Отчёт о прогрессе» only for the client who opened it`, await page.locator('[data-club-report="k1"]').count() === 1
+      && await page.locator('[data-club-report="k2"]').count() === 0);
+    check(`CC ${width}px owner: the journal with labels`, (await page.textContent('[data-club-audit]')).includes('клиент открыл прогресс клубу')
+      && (await page.textContent('[data-club-audit]')).includes('оплата отмечена'));
+    check(`CC ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `club-dashboard-${width}.png`), fullPage: true });
+    if (width === 1280) {
+      const before = (await calls(page)).filter(([k]) => k === 'rpc.get_club_dashboard').length;
+      await page.selectOption('[data-club-period]', '7');
+      await page.waitForFunction((n) => window.__stub.calls.filter(([k]) => k === 'rpc.get_club_dashboard').length > n, before, { timeout: 8000 });
+      const last = (await calls(page)).filter(([k]) => k === 'rpc.get_club_dashboard').pop()[1];
+      const days = (Date.parse(last.p_to) - Date.parse(last.p_from)) / 864e5;
+      check('CC owner: «7 дней» → get_club_dashboard(c1, last 7 days)', last.p_club_id === 'c1' && days === 6, JSON.stringify(last));
+      await page.click('[data-club-report="k1"]');
+      await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'rpc.get_progress_report'), null, { timeout: 8000 });
+      await page.locator('form[data-report-form]').waitFor({ timeout: 8000 });
+      const rq = (await calls(page)).find(([k]) => k === 'rpc.get_progress_report')[1];
+      check('CC club report: for the client, photos not asked, no photo box', rq.p_client_id === 'k1' && rq.p_photos === false
+        && await page.locator('input[name="sec-photos"]').count() === 0, JSON.stringify(rq));
+      check('CC club report: title names the client, the club note, back to «Мой клуб»', (await page.textContent('.report-title')).includes('Открытая Клиентка')
+        && (await page.textContent('form[data-report-form]')).includes('Отчёт для клуба') && await page.locator('a[href="#/club"]').count() >= 1);
+    }
+    check(`CC ${width}px owner: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  for (const on of [false, true]) {
+    // the client's switch «Мой клуб видит мой прогресс»
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: { id: 'k1', email: 'k1@example.com', user_metadata: { account_role: 'client' } }, storedSession: true,
+      profile: { id: 'k1', account_role: 'client', full_name: 'Открытая Клиентка', timezone: 'UTC' },
+      tables: { trainer_clients: [{ id: 'l1', status: 'active', started_at: V, club_id: 'c1', club_proposed_id: null, trainer: { id: 't1', full_name: 'Тренер Активный', avatar_url: null } }],
+        clubs: [{ id: 'c1', name: 'Студия' }], client_packages: [], club_client_consents: on ? [{ club_id: 'c1', scope: 'progress', granted_at: V, revoked_at: null }] : [] },
+      rpc: { get_trainee_progress: { data: { client_id: 'k1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null },
+        grant_club_consent: { data: {}, error: null }, revoke_club_consent: { data: {}, error: null } } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-client-consent="c1"]').waitFor({ timeout: 8000 });
+    const box = await page.textContent('[data-client-consent-box="c1"]');
+    check(`CC 390px client (${on ? 'on' : 'off'}): the switch shows the state and what the club never sees`, box.includes(on ? 'включено' : 'выключено')
+      && box.includes('Анкету, медицинские данные, фото и переписку клуб не видит никогда'));
+    await page.click('[data-client-consent="c1"]');
+    const fn = on ? 'revoke_club_consent' : 'grant_club_consent';
+    const a = await page.waitForFunction((f) => window.__stub.calls.find(([k]) => k === 'rpc.' + f)?.[1], fn, { timeout: 8000 }).then((h) => h.jsonValue());
+    check(`CC client: «${on ? 'Закрыть' : 'Открыть'}» → ${fn}(c1, progress)`, a.p_club_id === 'c1' && a.p_scope === 'progress', JSON.stringify(a));
+    check(`CC 390px client (${on ? 'on' : 'off'}): no horizontal overflow, no page errors`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
