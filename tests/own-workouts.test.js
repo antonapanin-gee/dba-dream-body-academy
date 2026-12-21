@@ -90,7 +90,7 @@ test('«Повторить»: the same exercises on a new date, rows gone from t
   const d = repeatDraft(normalizeSessionDetail(RAW), '2026-12-25');
   assert.equal(d.title, 'Моя спина');
   assert.equal(d.scheduledOn, '2026-12-25');
-  assert.deepEqual(d.exercises, [{ name: 'Тяга', sets: '3', reps: '12', weight: '40', note: 'медленно', recommendation: '', exerciseId: 'e1' }]);
+  assert.deepEqual(d.exercises, [{ name: 'Тяга', sets: '3', reps: '12', weight: '40', note: 'медленно', recommendation: '', videoUrl: '', exerciseId: 'e1' }]);
 });
 
 test('workout screens: the source tag; own workout has «Редактировать» and «Повторить»; the trainer sees «создал сам» read-only', () => {

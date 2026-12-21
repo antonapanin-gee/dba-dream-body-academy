@@ -85,6 +85,12 @@ export function createClient() {
       const rows = ((S.tables || {}).exercises || []).filter((e) => (e.big_group ?? null) === filters.big_group);
       return { data: rows, count: rows.length, error: null };
     }
+    // v1.22.0: the owner sets the «Видео-пример» link of an own exercise (.update().eq('id').select().single()).
+    if (table === 'exercises' && op === 'update' && filters.id) {
+      const row = ((S.tables || {}).exercises || []).find((e) => e.id === filters.id && e.owner_id);
+      if (row) Object.assign(row, arg);
+      return { data: row ? { ...row } : null, error: row ? null : { code: 'PGRST116', message: 'no rows' } };
+    }
     // DBA-M21 v1.21.0: the schedule of a check-in reminder (.eq('id', id).maybeSingle()).
     if (table === 'checkin_schedules' && filters.id) {
       return { data: ((S.tables || {}).checkin_schedules || []).find((r) => r.id === filters.id) ?? null, error: null };
@@ -134,7 +140,7 @@ export function createClient() {
       // update_assigned_session rewrites the SAME stored session, like the database.
       const byId = Object.fromEntries(((S.tables || {}).exercises || []).map((e) => [e.id, e]));
       const snapshot = (sid, list) => list.map((e, i) => ({
-        id: `${sid}-se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes, recommendation: e.recommendation ?? null,
+        id: `${sid}-se-${i + 1}`, exercise_id: e.exercise_id, name: e.exercise_id ? (byId[e.exercise_id]?.name || e.exercise_id) : e.name, position: i + 1, notes: e.notes, recommendation: e.recommendation ?? null, video_url: e.video_url ?? null,
         session_sets: Array.from({ length: e.sets }, (_, k) => ({ id: `${sid}-se-${i + 1}-${k + 1}`, set_number: k + 1, target_reps: e.reps, target_weight_kg: e.weight_kg, reps: null, weight_kg: null, is_completed: false })),
       }));
       if (fn === 'update_assigned_session' && S.sessions && S.sessions[args.p_session_id]) {

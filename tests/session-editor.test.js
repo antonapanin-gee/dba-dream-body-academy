@@ -59,13 +59,13 @@ test('sessionToDraft -> sessionPayloadFromDraft round trip', () => {
   const draft = sessionToDraft(normalizeSessionDetail(RAW));
   assert.equal(draft.title, 'TEST ARms day');
   assert.equal(draft.scheduledOn, '2026-12-20');
-  assert.deepEqual(draft.exercises[0], { name: 'Сгибание рук', sets: '4', reps: '10', weight: '32.5', note: 'отдых 90 сек', recommendation: 'Локти прижаты', exerciseId: 'e1' });
+  assert.deepEqual(draft.exercises[0], { name: 'Сгибание рук', sets: '4', reps: '10', weight: '32.5', note: 'отдых 90 сек', recommendation: 'Локти прижаты', videoUrl: '', exerciseId: 'e1' });
   // The trainer adds one exercise from the catalogue.
-  draft.exercises.push({ name: 'Молотки', exerciseId: 'e3', sets: '2', reps: '15', weight: '', note: '', recommendation: '' });
+  draft.exercises.push({ name: 'Молотки', exerciseId: 'e3', sets: '2', reps: '15', weight: '', note: '', recommendation: '', videoUrl: 'https://youtu.be/abcDEF12345' });
   assert.deepEqual(sessionPayloadFromDraft(draft.exercises), [
     { exercise_id: 'e1', sets: 4, reps: 10, weight_kg: 32.5, notes: 'отдых 90 сек', recommendation: 'Локти прижаты' },
     { exercise_id: 'e2', sets: 2, reps: 12, weight_kg: 20, notes: null },
-    { exercise_id: 'e3', sets: 2, reps: 15, weight_kg: null, notes: null },
+    { exercise_id: 'e3', sets: 2, reps: 15, weight_kg: null, notes: null, video_url: 'https://youtu.be/abcDEF12345' },
   ]);
 });
 

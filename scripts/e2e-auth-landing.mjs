@@ -2626,6 +2626,106 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// V. Раунд 4, этап 2, пункт 3 (v1.22.0, флаг exerciseDemoVideo): «Видео-пример» — the trainer sets a link per
+// exercise in the assigned workout; the client sees «▶ Как выполнять» (the workout link, else the catalogue
+// link; other https links open in a new tab); the owner sets a link on an own catalogue exercise.
+{
+  const sets = (n, reps, w, p) => Array.from({ length: n }, (_, k) => ({ id: `${p}${k + 1}`, set_number: k + 1, target_reps: reps, target_weight_kg: w, reps: null, weight_kg: null, is_completed: false }));
+  const exercise = (id, name, owner = null, video = null) => ({ id, name, name_en: '', owner_id: owner, muscle_group: 'Спина', muscle_groups: ['back'], is_archived: false, video_url: video });
+  const session = () => ({ id: 'sv1', title: 'Спина V', scheduled_on: SOON, status: 'planned', client_id: 'cv1', trainer_id: 'tv1', source: 'trainer',
+    session_exercises: [
+      { id: 'sve1', exercise_id: 'va', name: 'Тяга штанги', position: 1, notes: null, recommendation: null, video_url: null, exercises: { video_url: null }, session_sets: sets(3, 8, '50.00', 'a') },
+      { id: 'sve2', exercise_id: 'vb', name: 'Подтягивания', position: 2, notes: null, recommendation: null, video_url: null, exercises: { video_url: 'https://vimeo.com/76979871' }, session_sets: sets(3, 8, null, 'b') },
+      { id: 'sve3', exercise_id: 'vc', name: 'Гиперэкстензия', position: 3, notes: null, recommendation: null, video_url: 'https://example.com/hyper.mp4', exercises: { video_url: null }, session_sets: sets(2, 15, null, 'c') },
+    ] });
+  const tables = { trainer_clients: [{ id: 'lv1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'cv1', full_name: 'Вера' } }],
+    exercises: [exercise('va', 'Тяга штанги'), exercise('vb', 'Подтягивания'), exercise('vc', 'Гиперэкстензия')] };
+  const progress = { data: { client_id: 'cv1', upcoming: [{ id: 'sv1', title: 'Спина V', scheduled_on: SOON, status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  for (const width of [1280, 390]) {
+    const trainer = { id: 'tv1', email: 'tv1@example.com', user_metadata: { account_role: 'trainer' } };
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cv1/sessions/sv1', { hashValid: true, user: trainer, storedSession: true, sessions: { sv1: session() }, tables: structuredClone(tables),
+      profile: { id: 'tv1', account_role: 'trainer', full_name: 'Тренер V', trainer_verified_at: '2026-12-01T00:00:00Z' }, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('button', { name: 'Редактировать тренировку' }).click();
+    await page.waitForSelector('.exBlock [data-ex-field="video"]', { timeout: 8000 });
+    check(`V ${width}px trainer: «Видео-пример (ссылка)» under every exercise, the stored link filled in`, await page.locator('[data-ex-field="video"]').count() === 3
+      && await page.inputValue('.exBlock >> nth=2 >> [data-ex-field="video"]') === 'https://example.com/hyper.mp4');
+    await page.locator('.exBlock').nth(0).getByLabel('Видео-пример (ссылка)').fill('http://youtu.be/abcDEF12345');
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await page.waitForFunction(() => /https:\/\//.test(document.querySelector('#app')?.textContent || ''), null, { timeout: 8000 });
+    check(`V ${width}px trainer: a non-https link — a message with the exercise, nothing sent`, (await page.textContent('#app')).includes('«Тяга штанги»')
+      && !(await calls(page)).some(([k]) => k === 'rpc.update_assigned_session'));
+    await page.locator('.exBlock').nth(0).getByLabel('Видео-пример (ссылка)').fill('https://youtu.be/abcDEF12345');
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'rpc.update_assigned_session'), null, { timeout: 8000 });
+    const sent = (await calls(page)).find(([k]) => k === 'rpc.update_assigned_session')[1].p_exercises;
+    check(`V ${width}px trainer: update_assigned_session — the new link on exercise 1, the kept link on 3, none on 2`,
+      sent[0].video_url === 'https://youtu.be/abcDEF12345' && !('video_url' in sent[1]) && sent[2].video_url === 'https://example.com/hyper.mp4', JSON.stringify(sent.map((e) => e.video_url)));
+    check(`V ${width}px trainer: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  for (const width of [390, 1280]) {
+    const s = session();
+    s.session_exercises[0].video_url = 'https://youtu.be/abcDEF12345';
+    const client = { id: 'cv1', email: 'cv1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client/sessions/sv1/exercises/sve1', { hashValid: true, user: client, storedSession: true, sessions: { sv1: s },
+      profile: { id: 'cv1', account_role: 'client', full_name: 'Вера' },
+      tables: { trainer_clients: [{ id: 'lv1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'tv1', full_name: 'Тренер V', avatar_url: null } }] },
+      rpc: { get_trainee_progress: progress, get_last_exercise_fact: { data: null, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('[data-session-exercise="sve1"] [data-ex-video-toggle]', { timeout: 8000 });
+    const btn = page.locator('[data-ex-video-toggle="sve1"]');
+    const bb = await btn.boundingBox();
+    check(`V ${width}px client: «▶ Как выполнять» (closed, no player), ≥ 44 px`, (await btn.textContent()).includes('Как выполнять') && await btn.getAttribute('aria-expanded') === 'false'
+      && await page.locator('.ex-video-frame iframe').count() === 0 && !!bb && bb.height >= 44);
+    await btn.click();
+    await page.waitForSelector('.ex-video-frame iframe', { timeout: 8000 });
+    check(`V ${width}px client: the player opens in place — youtube-nocookie, sandboxed`,
+      await page.getAttribute('.ex-video-frame iframe', 'src') === 'https://www.youtube-nocookie.com/embed/abcDEF12345?rel=0'
+      && (await page.getAttribute('.ex-video-frame iframe', 'sandbox')).includes('allow-scripts') && await page.getAttribute('[data-ex-video-toggle="sve1"]', 'aria-expanded') === 'true');
+    check(`V ${width}px client: the player fits the screen`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `exercise-video-${width}.png`), fullPage: true });
+    await page.click('[data-ex-video-toggle="sve1"]');
+    await page.waitForFunction(() => !document.querySelector('.ex-video-frame'), null, { timeout: 8000 });
+    check(`V ${width}px client: «✕ Скрыть видео» closes it`, true);
+    await page.click('[data-ex-next]');
+    await page.waitForSelector('[data-session-exercise="sve2"] [data-ex-video-toggle]', { timeout: 8000 });
+    await page.click('[data-ex-video-toggle="sve2"]');
+    await page.waitForSelector('.ex-video-frame iframe', { timeout: 8000 });
+    check(`V ${width}px client: no workout link → the catalogue link (Vimeo)`, (await page.getAttribute('.ex-video-frame iframe', 'src')).startsWith('https://player.vimeo.com/video/76979871'));
+    await page.click('[data-ex-next]');
+    await page.waitForSelector('[data-session-exercise="sve3"]', { timeout: 8000 });
+    check(`V ${width}px client: another https link opens in a new tab`, await page.getAttribute('[data-ex-video="link"] a', 'href') === 'https://example.com/hyper.mp4'
+      && await page.getAttribute('[data-ex-video="link"] a', 'target') === '_blank' && (await page.getAttribute('[data-ex-video="link"] a', 'rel')).includes('noopener'));
+    check(`V ${width}px client: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  for (const width of [1280, 390]) {
+    const user = { id: 'tv2', email: 'tv2@example.com', user_metadata: {} };
+    const { page, ctx, errors } = await open(BASE + '#/catalogue', { hashValid: true, user, storedSession: true,
+      profile: { id: 'tv2', account_role: 'trainer', full_name: 'Тренер V2' },
+      tables: { exercises: [exercise('vo1', 'Моя тяга', 'tv2'), exercise('vg1', 'Общая тяга', null, 'https://vimeo.com/76979871')], muscle_groups: [{ code: 'neck' }] } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('#dba-exercise-cards .dba-card[data-id="vo1"] [data-own-video]', { timeout: 10000 });
+    check(`V ${width}px catalogue: a card with a link shows «▶ Видео-пример»; own card — «Добавить видео-пример»; not on a global one`,
+      await page.getAttribute('.dba-card[data-id="vg1"] [data-card-video]', 'href') === 'https://vimeo.com/76979871'
+      && (await page.textContent('.dba-card[data-id="vo1"] [data-own-video]')).includes('Добавить') && await page.locator('.dba-card[data-id="vg1"] [data-own-video]').count() === 0);
+    await page.click('.dba-card[data-id="vo1"] [data-own-video]');
+    await page.fill('[data-video-edit="vo1"] input', 'ftp://bad');
+    await page.click('[data-video-edit="vo1"] button[type="submit"]');
+    check(`V ${width}px catalogue: a bad link — a message, nothing saved`, (await page.textContent('[data-video-edit="vo1"] [role="alert"]')).includes('https://')
+      && !(await calls(page)).some(([k]) => k === 'exercises.update'));
+    await page.fill('[data-video-edit="vo1"] input', 'https://rutube.ru/video/0123456789abcdef0123456789abcdef/');
+    await page.click('[data-video-edit="vo1"] button[type="submit"]');
+    await page.waitForSelector('.dba-card[data-id="vo1"] [data-card-video]', { timeout: 8000 });
+    const upd = (await calls(page)).find(([k]) => k === 'exercises.update')?.[1];
+    check(`V ${width}px catalogue: saved — exercises.update(video_url), the card shows the link and «Изменить видео-пример»`,
+      upd?.video_url === 'https://rutube.ru/video/0123456789abcdef0123456789abcdef/' && (await page.textContent('.dba-card[data-id="vo1"] [data-own-video]')).includes('Изменить'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `catalogue-video-${width}.png`), fullPage: false });
+    check(`V ${width}px catalogue: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

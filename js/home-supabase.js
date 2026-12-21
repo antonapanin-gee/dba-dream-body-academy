@@ -31,6 +31,7 @@ import * as traineeActivityView from './supabase/trainee-activity.js';
 import * as reviewQueueView from './supabase/review-queue.js';
 import * as reportLinksView from './supabase/report-links.js';
 import * as checkinsView from './supabase/checkins.js';
+import * as exerciseVideoView from './supabase/exercise-video.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -177,7 +178,14 @@ let requestedMuscle = '';
 const validMuscle = (/** @type {string} */ m) => (groupsReady && bigReady ? toBigFilter(m) : '');
 const catalogueMuscleOptions = () => muscleOptionsHtml({ muscle: catalogueMuscle, emptyLabel: 'Все группы мышц', noGroup: isTrainer });
 const canEditGroups = (/** @type {any} */ ex) => groupsReady && isTrainer && !!ex.owner_id && ex.owner_id === myId;
-const cardHtml = (/** @type {any} */ ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id), editGroups: canEditGroups(ex) });
+// Раунд 4, п. 3 (v1.22.0, флаг exerciseDemoVideo): «▶ Видео-пример» on a card with a link; the owner of an
+// own exercise sets / changes it in place (exercises.video_url, RLS: owner only).
+const videoOn = () => featureOn('exerciseDemoVideo');
+const canEditVideo = (/** @type {any} */ ex) => videoOn() && isTrainer && !!ex.owner_id && ex.owner_id === myId;
+const cardExtra = (/** @type {any} */ ex) => !videoOn() ? ''
+  : exerciseVideoView.cardVideoLinkHtml(ex.video_url)
+    + (canEditVideo(ex) ? `<button type="button" class="dba-group-btn" data-own-video="${esc(ex.id)}">${ex.video_url ? 'Изменить видео-пример' : 'Добавить видео-пример'}</button>` : '');
+const cardHtml = (/** @type {any} */ ex) => exerciseCard(ex, { favable: canFav(), favorite: favIds.has(ex.id), editGroups: canEditGroups(ex), extraHtml: cardExtra(ex) });
 /** Rows on screen by id (for the muscle-group editor on own cards). */
 const shownExercises = new Map();
 async function loadExercises(query, reset, seq) {
@@ -395,6 +403,37 @@ function openGroupEditor(id) {
   /** @type {HTMLElement | null} */ (card.querySelector('.dba-group-edit input:not([disabled])'))?.focus();
 }
 
+/** «Добавить видео-пример» on an own card: the link field in the card. @param {string} id */
+function openVideoEditor(id) {
+  const card = document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"]`);
+  const ex = shownExercises.get(id);
+  if (!card || !ex) return;
+  card.querySelector('.dba-video-edit')?.remove();
+  card.querySelector('[data-own-video]')?.insertAdjacentHTML('afterend', exerciseVideoView.videoEditorHtml(ex));
+  /** @type {HTMLElement | null} */ (card.querySelector('[data-own-video]'))?.setAttribute('hidden', '');
+  /** @type {HTMLElement | null} */ (card.querySelector('.dba-video-edit input'))?.focus();
+}
+
+/** @param {HTMLFormElement} form */
+async function onVideoSave(form) {
+  const id = form.dataset.videoEdit || '';
+  const url = String(/** @type {HTMLInputElement} */ (form.elements.namedItem('video_url')).value || '').trim();
+  const msg = form.querySelector('.dba-own-msg');
+  const problem = exerciseVideoView.videoUrlProblem(url);
+  if (problem) { if (msg) msg.textContent = problem; return; }
+  const btn = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
+  btn.disabled = true;
+  try {
+    const ex = await dba.workouts.setOwnExerciseVideo(id, url);
+    replaceCard(ex);
+    document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"] [data-own-video]`)?.focus();
+    notify(url ? `Видео-пример сохранён: «${ex.name}»` : `Видео-пример убран: «${ex.name}»`);
+  } catch (err) {
+    btn.disabled = false;
+    if (msg) msg.textContent = 'Не удалось сохранить: ' + friendlyError(err);
+  }
+}
+
 /** Re-draws one card from a fresh row. @param {any} ex */
 function replaceCard(ex) {
   shownExercises.set(ex.id, ex);
@@ -502,6 +541,15 @@ async function onCatalogueClick(e) {
   }
   if (target.closest('[data-build-cancel]')) { ui.building = false; renderFavBuild(); $('dba-build-btn')?.focus(); return; }
   if (target.closest('[data-fav-clear]')) { ui.picked = []; ui.building = false; renderFavResults(); renderFavBuild(); return; }
+  const videoBtn = /** @type {HTMLElement | null} */ (target.closest('[data-own-video]'));
+  if (videoBtn) { openVideoEditor(videoBtn.dataset.ownVideo || ''); return; }
+  if (target.closest('[data-video-cancel]')) {
+    const id = /** @type {HTMLElement} */ (target.closest('[data-video-edit]')).dataset.videoEdit || '';
+    const ex = shownExercises.get(id);
+    if (ex) replaceCard(ex);
+    document.querySelector(`#dba-exercise-cards .dba-card[data-id="${CSS.escape(id)}"] [data-own-video]`)?.focus();
+    return;
+  }
   const groupBtn = /** @type {HTMLElement | null} */ (target.closest('[data-own-groups]'));
   if (groupBtn) { openGroupEditor(groupBtn.dataset.ownGroups || ''); return; }
   if (target.closest('[data-group-cancel]')) {
@@ -541,6 +589,7 @@ $('dba-catalogue-body').addEventListener('submit', (e) => {
   if (form.id === 'dba-build-form') onBuild(e);
   else if (form.id === 'dba-own-form') onOwnSave(e);
   else if (form.matches('[data-group-edit]')) { e.preventDefault(); onGroupSave(form); }
+  else if (form.matches('[data-video-edit]')) { e.preventDefault(); onVideoSave(form); }
 });
 
 function syncNavigation(event) {

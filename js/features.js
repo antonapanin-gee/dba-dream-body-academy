@@ -67,4 +67,9 @@ window.DBA_FEATURES = Object.freeze({
   // сегодня» on the client's card with the form #/checkin/<schedule>. false = no blocks, no route
   // (the server functions and the stored answers stay).
   checkins: true,
+  // Раунд 4, этап 2 (пункт 3, v1.22.0): «Видео-пример» — a link per exercise in the workout
+  // constructor and on own catalogue exercises; «▶ Как выполнять» on the client's exercise screen
+  // (YouTube via youtube-nocookie, Vimeo, Rutube, Google Drive play in place; other https links open
+  // in a new tab). false = no field, no button (stored links stay).
+  exerciseDemoVideo: true,
 });
