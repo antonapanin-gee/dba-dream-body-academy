@@ -1,5 +1,5 @@
 // Раунд 3, этап 3 — DBA-M19 «Клубный режим»: live check on the deployed site and the hosted project.
-// It grows with every M19 PR: M19-1 (migration 20261221100000), M19-2 (20261221110000), M19-3 (20261221120000), flag clubMode:
+// It grows with every M19 PR: M19-1 (migration 20261221100000), M19-2 (20261221110000), M19-3 (20261221120000), M19-4 (20261221130000), flag clubMode:
 //
 //   1. a club that a club account creates is NOT verified: a stranger does not see it, nobody can be
 //      invited into it or ask to join it, a non-admin cannot call the admin RPCs;
@@ -13,6 +13,10 @@
 //      it paid on «Мой клуб» (390 px) and saves reminder defaults; they apply to the club client of a
 //      trainer without own settings (the trainer sees a note), not to a solo pair; after the trainer
 //      leaves the club can no longer mark the package;
+//   4d. M19-4 (20261221130000): no report without the client's consent; the client opens the
+//      progress (390 px); the admin sees the dashboard and the journal, downloads the club PDF
+//      (no photos); the client sees the export; a club trainer / stranger see neither; revoking
+//      stops the report at once;
 //   5. withdrawing the verification hides the club and blocks a new invitation, the membership stays.
 // Test users dba-e2e-test+club-…@example.com and their club are deleted at the end.
 //
@@ -22,6 +26,7 @@ import { chromium } from 'playwright';
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn } from '../js/supabase/auth.js';
 
@@ -311,6 +316,71 @@ try {
   await npage.locator('[data-club-defaults-note]').waitFor({ timeout: 30000 });
   check('site «Напоминания» (trainer): the note names the club and its defaults', (await npage.textContent('[data-club-defaults-note]')).includes(`Клуб E2E ${run}`));
   await nctx.close();
+
+  // ---------------------------------------------------------------- 4d. M19-4: consent, dashboard, journal, the club's report
+  await sql(`insert into public.workout_sessions (client_id, trainer_id, title, scheduled_on, status, completed_at)
+    values (${lit(clubClientId)}, ${lit(trainerId)}, 'E2E клуб', current_date, 'completed', now())`);
+  await sql(`insert into public.body_measurements (client_id, measured_at, weight_kg) values (${lit(clubClientId)}, now() - interval '1 day', 71.5)`);
+  const repArgs = { p_client_id: clubClientId, p_from: new Date(Date.now() - 27 * 864e5).toISOString().slice(0, 10), p_to: new Date().toISOString().slice(0, 10), p_photos: true, p_package: true };
+  const noConsent = await clubAdmin.rpc('get_progress_report', repArgs);
+  check('without the client\'s consent the club cannot build the report (owner\'s decision 3)', noConsent.error?.code === '42501', noConsent.error?.code || 'built');
+  const c2ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const c2page = await c2ctx.newPage();
+  watch(c2page);
+  await browserSignIn(c2page, mail('clubclient'));
+  await c2page.goto(`${base}#/client`);
+  await c2page.locator('[data-client-consent][data-consent-value="true"]').waitFor({ timeout: 30000 });
+  check('site 390px: «Мой клуб видит мой прогресс» is off by default and says what the club never sees',
+    (await c2page.textContent('[data-client-consent-box]')).includes('выключено') && (await c2page.textContent('[data-client-consent-box]')).includes('фото и переписку клуб не видит никогда'));
+  await c2page.click('[data-client-consent][data-consent-value="true"]');
+  await c2page.locator('[data-client-consent][data-consent-value="false"]').waitFor({ timeout: 30000 });
+  const [cons] = await sql(`select revoked_at is null as open from public.club_client_consents where club_id = ${lit(clubId)} and client_id = ${lit(clubClientId)}`);
+  check('site: the client opens the progress to the club', cons?.open === true, JSON.stringify(cons ?? null));
+  await shot(c2page, 'club-client-consent-390');
+  await c2ctx.close();
+
+  const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const dpage = await dctx.newPage();
+  watch(dpage);
+  await browserSignIn(dpage, mail('clubadmin'));
+  await dpage.goto(`${base}#/club`);
+  await dpage.locator('[data-club-dashboard] [data-club-tile="clients"]').waitFor({ timeout: 30000 });
+  const dashText = await dpage.textContent('[data-club-dashboard]');
+  check('site «Мой клуб»: the dashboard — 1 client, the workout done, no client name',
+    (await dpage.textContent('[data-club-tile="clients"] b')).trim() === '1' && dashText.includes('1 из 1') && !dashText.includes('Клиент Клуба E2E'), dashText.replace(/\s+/g, ' ').slice(0, 200));
+  check('site «Мой клуб»: the journal lists the consent and the payment', (await dpage.textContent('[data-club-audit]')).includes('клиент открыл прогресс клубу')
+    && (await dpage.textContent('[data-club-audit]')).includes('оплата отмечена'));
+  await dpage.click(`[data-club-report="${clubClientId}"]`);
+  await dpage.locator('[data-report-download]').waitFor({ timeout: 30000 });
+  check('site: the club report — no photo box, the club note', await dpage.locator('input[name="sec-photos"]').count() === 0
+    && (await dpage.textContent('form[data-report-form]')).includes('Отчёт для клуба'));
+  const [download] = await Promise.all([dpage.waitForEvent('download', { timeout: 60000 }), dpage.click('[data-report-download]')]);
+  const pdfPath = await download.path();
+  const head = pdfPath ? readFileSync(pdfPath).subarray(0, 5).toString('latin1') : '';
+  check('site: «Скачать PDF» gives a PDF', head === '%PDF-', head);
+  await shot(dpage, 'club-report');
+  await dctx.close();
+  const viaApi = await clubAdmin.rpc('get_progress_report', repArgs);
+  check('the club report: weight in, photos never, viewer = club', viaApi.data?.viewer === 'club' && viaApi.data?.weight?.length === 1
+    && viaApi.data?.photos === null && viaApi.data?.photos_hidden === true, viaApi.error?.message || '');
+  const [exp] = await sql(`select count(*)::int as n from public.report_exports where client_id = ${lit(clubClientId)} and generated_by = ${lit(clubAdminId)}`);
+  const [aud] = await sql(`select count(*)::int as n from public.club_audit_log where club_id = ${lit(clubId)} and action = 'report_exported'`);
+  check('the export is in the client\'s journal and in the club journal', exp?.n === 1 && aud?.n === 1, `${exp?.n} / ${aud?.n}`);
+  const clubClient = await session(mail('clubclient'));
+  const seen = await clubClient.from('report_exports').select('generated_by_name').eq('client_id', clubClientId);
+  check('the client sees that the club admin exported the report', seen.data?.some((r) => r.generated_by_name === 'Админ Клуба E2E'), seen.error?.message || '');
+  const t2dash = await trainer2s.rpc('get_club_dashboard', { p_club_id: clubId });
+  const sDash = await stranger.rpc('get_club_dashboard', { p_club_id: clubId });
+  const t2rep = await trainer2s.rpc('get_progress_report', repArgs);
+  check('a club trainer and a stranger: no dashboard, no report', t2dash.error?.code === '42501' && sDash.error?.code === '42501' && t2rep.error?.code === '42501',
+    `${t2dash.error?.code} / ${sDash.error?.code} / ${t2rep.error?.code}`);
+  const t2audit = await trainer2s.from('club_audit_log').select('id').eq('club_id', clubId);
+  const paAudit = await (await session(adminEmail)).from('club_audit_log').select('id').eq('club_id', clubId);
+  check('the journal: a club trainer reads none, the platform admin reads it', !t2audit.error && t2audit.data.length === 0 && (paAudit.data?.length || 0) > 0,
+    `${t2audit.data?.length} / ${paAudit.data?.length}`);
+  const rv = await clubClient.rpc('revoke_club_consent', { p_club_id: clubId, p_scope: 'progress' });
+  const afterRevoke = await clubAdmin.rpc('get_progress_report', repArgs);
+  check('the client revokes — the club report is refused at once', !rv.error && afterRevoke.error?.code === '42501', rv.error?.message || afterRevoke.error?.code || 'built');
 
   // the trainer leaves the club — the client stays with the trainer (owner's decision 1)
   const [tm] = await sql(`select id from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainerId)}`);

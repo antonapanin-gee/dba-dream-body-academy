@@ -4,7 +4,8 @@ import {
   answerClub, askToJoin, clientClubHtml, clubCabinetHtml, clubDirectoryHtml, clubErrorMessage, clubNames, endMembership,
   getClubOverview, inviteAdmin, inviteTrainer, leaveClubLink, linkClubHtml, listMyLinkClubs, myClubsHtml, proposeClub,
   registerClub, respondMembership, searchTrainers, setClubPackagePaid, setClubReminderDefaults, reminderDefaultsText,
-  clubPackagesHtml, clubRemindersHtml, clubDefaultsNoteHtml,
+  clubPackagesHtml, clubRemindersHtml, clubDefaultsNoteHtml, grantConsent, revokeConsent, listClubConsents, listMyConsents,
+  getClubDashboard, listClubAudit, clubPeriod, clubDashboardHtml, clubAuditHtml, auditActionLabel, clientConsentHtml,
 } from '../js/supabase/club.js';
 
 /** A fake supabase client that records calls. @param {Record<string, any>} [answers] */
@@ -242,4 +243,89 @@ test('clubCabinetHtml shows packages and reminder defaults when the overview has
   assert.match(html, /data-club-packages/);
   assert.match(html, /data-club-reminders/);
   assert.doesNotMatch(clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: overview(), memberships }), /data-club-packages|data-club-reminders/, 'before the migration: nothing');
+});
+
+// DBA-M19-4: consents, the dashboard, the journal
+test('consent, dashboard and journal services', async () => {
+  const sb = fakeSb({ 'from:club_client_consents': { data: [{ client_id: 'k1' }, { client_id: 'k2' }], error: null }, list_club_audit: { data: [{ id: 1 }] } });
+  await grantConsent(sb, 'c1');
+  await revokeConsent(sb, 'c1');
+  assert.deepEqual(await listClubConsents(sb, 'c1'), ['k1', 'k2']);
+  await getClubDashboard(sb, 'c1', { from: '2026-12-01', to: '2026-12-21' });
+  assert.deepEqual(await listClubAudit(sb, 'c1'), [{ id: 1 }]);
+  assert.deepEqual(sb.calls[0], ['grant_club_consent', { p_club_id: 'c1', p_scope: 'progress' }]);
+  assert.deepEqual(sb.calls[1], ['revoke_club_consent', { p_club_id: 'c1', p_scope: 'progress' }]);
+  const q = sb.calls[2][1].map((/** @type {any[]} */ c) => c[0]);
+  assert.deepEqual(q, ['select', 'eq', 'eq', 'is'], 'only open (not revoked) progress consents of the club');
+  assert.deepEqual(sb.calls[3], ['get_club_dashboard', { p_club_id: 'c1', p_from: '2026-12-01', p_to: '2026-12-21' }]);
+  assert.deepEqual(sb.calls[4], ['list_club_audit', { p_club_id: 'c1', p_limit: 50 }]);
+  const mine = fakeSb({ 'from:club_client_consents': { data: [{ club_id: 'c1', revoked_at: null }], error: null } });
+  assert.equal((await listMyConsents(mine)).length, 1);
+  assert.deepEqual(mine.calls[0][1].find((/** @type {any[]} */ c) => c[0] === 'eq'), ['eq', 'client_id', 'me']);
+});
+
+test('clubPeriod: the last N days up to today, unknown N = 30', () => {
+  const now = new Date(2026, 11, 21);
+  assert.deepEqual(clubPeriod(7, now), { days: 7, from: '2026-12-15', to: '2026-12-21' });
+  assert.deepEqual(clubPeriod(30, now), { days: 30, from: '2026-11-22', to: '2026-12-21' });
+  assert.equal(clubPeriod(/** @type {any} */ (5), now).days, 30);
+});
+
+test('clubDashboardHtml: tiles, trainers, period select; loading and error', () => {
+  const html = clubDashboardHtml({
+    totals: { trainers: 2, clients: 3, planned: 10, completed: 7, adherence_pct: 70, retained_4w: 1, retention_pct: 33 },
+    packages: { active: 4, unpaid: 2, ending: 1 },
+    trainers: [{ trainer_id: 't1', full_name: 'Тренер <Т>', clients: 3, planned: 10, completed: 7 }, { trainer_id: 't2', full_name: 'У', clients: 0, planned: 0, completed: 0 }],
+  }, { days: 7 });
+  assert.match(html, /data-club-tile="clients"><b>3<\/b>/);
+  assert.match(html, /7 из 10/);
+  assert.match(html, /выполнение 70%/);
+  assert.match(html, /data-club-tile="retention"><b>33%<\/b>/);
+  assert.match(html, /data-club-tile="unpaid"><b>2<\/b>/);
+  assert.match(html, /Тренер &lt;Т&gt;/);
+  assert.match(html, /data-club-dash-trainer="t2"><td>У<\/td><td>0<\/td><td>0 из 0<\/td><td>—<\/td>/);
+  assert.match(html, /<option value="7" selected>/);
+  assert.match(clubDashboardHtml(null), /Загрузка…/);
+  assert.match(clubDashboardHtml(null, { error: 'Нет доступа' }), /Нет доступа/);
+  assert.match(clubDashboardHtml({ totals: {}, packages: {}, trainers: [] }), /нет активных тренеров/);
+});
+
+test('clubAuditHtml and the action labels', () => {
+  assert.equal(auditActionLabel('package_paid'), 'оплата отмечена');
+  assert.equal(auditActionLabel('unknown_x'), 'unknown_x');
+  const html = clubAuditHtml([{ id: 5, created_at: '2026-12-21T10:00:00Z', action: 'consent_granted', actor_name: 'Анна', target_name: 'Анна' }]);
+  assert.match(html, /data-club-audit-row="5"/);
+  assert.match(html, /клиент открыл прогресс клубу · <b>Анна<\/b>/);
+  assert.match(clubAuditHtml([]), /Записей пока нет/);
+});
+
+test('clientConsentHtml: off by default, the switch, what the club never sees', () => {
+  const off = clientConsentHtml({ clubId: 'c1', clubName: 'Студия', on: false });
+  assert.match(off, /Мой клуб видит мой прогресс/);
+  assert.match(off, /выключено/);
+  assert.match(off, /data-client-consent="c1" data-consent-value="true"[^>]*>Открыть прогресс клубу/);
+  assert.match(off, /Анкету, медицинские данные, фото и переписку клуб не видит никогда/);
+  const on = clientConsentHtml({ clubId: 'c1', clubName: 'Студия', on: true, busy: true });
+  assert.match(on, /data-consent-value="false" disabled>Закрыть прогресс от клуба/);
+  assert.match(on, /Кто выгружал мои отчёты/);
+});
+
+test('clientClubHtml shows the consent only when the consents are known', () => {
+  const links = [{ id: 'l1', club_id: 'c1', trainer: { full_name: 'Тренер' } }];
+  assert.doesNotMatch(clientClubHtml(links, { c1: 'Студия' }), /data-client-consent/);
+  assert.match(clientClubHtml(links, { c1: 'Студия' }, { consents: { c1: true } }), /data-consent-value="false"/);
+  assert.match(clientClubHtml(links, { c1: 'Студия' }, { consents: {} }), /data-consent-value="true"/);
+});
+
+test('clubCabinetHtml: dashboard, a report link for consented clients only, the journal', () => {
+  const memberships = [{ id: 'o', club_id: 'c1', role: 'owner', status: 'active', club: { name: 'Студия' } }];
+  const ov = { ...overview(), clients: [{ link_id: 'l1', client_id: 'k1', client_name: 'А' }, { link_id: 'l2', client_id: 'k2', client_name: 'Б' }] };
+  const html = clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: ov, memberships, consents: ['k2'], dashboard: null, audit: [] });
+  assert.match(html, /data-club-dashboard/);
+  assert.match(html, /data-club-audit/);
+  assert.doesNotMatch(html, /data-club-report="k1"/);
+  assert.match(html, /data-club-report="k2" href="#\/club\/report\/k2"/);
+  assert.match(html, /только если клиент сам открыл клубу свой прогресс/);
+  const before = clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: ov, memberships });
+  assert.doesNotMatch(before, /data-club-dashboard|data-club-audit|data-club-report/, 'before the migration: nothing new');
 });
