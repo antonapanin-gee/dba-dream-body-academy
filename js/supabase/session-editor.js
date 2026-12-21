@@ -11,7 +11,7 @@ import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 // post-workout questionnaire (migration 20261218110000).
 // Раунд 3, этап 2 (M17): scheduled_at — the start time (migration 20261220110000).
 const DETAIL_SELECT = 'id, title, scheduled_on, scheduled_at, status, client_id, trainer_id, source, completed_at, '
-  + 'energy_level, fatigue_level, next_load, client_notes, perceived_effort, '
+  + 'energy_level, fatigue_level, next_load, client_notes, perceived_effort, reviewed_at, '
   + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
   + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, rpe, is_completed))';
 
@@ -22,7 +22,7 @@ const DETAIL_SELECT = 'id, title, scheduled_on, scheduled_at, status, client_id,
  *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, scheduled_at?: string | null, status: string, client_id: string,
  *   trainer_id: string | null, source?: 'trainer' | 'client', exercises: SessionExercise[], completed_at?: string | null,
- *   feedback?: SessionFeedback | null }} SessionDetail
+ *   feedback?: SessionFeedback | null, reviewed_at?: string | null }} SessionDetail
  * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null, effort?: number | null }} SessionFeedback
  */
 
@@ -70,6 +70,8 @@ export function normalizeSessionDetail(row) {
     exercises,
     completed_at: r.completed_at ?? null,
     feedback: normalizeFeedback(r),
+    // раунд 4 (DBA-M20): when the trainer marked the finished workout «Разобрано» (null = not yet).
+    reviewed_at: r.reviewed_at ?? null,
   };
 }
 

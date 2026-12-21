@@ -2248,6 +2248,72 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     && !(await page.locator('[data-activity]').count()) && errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// RQ. Раунд 4, этап 2 (пункт 2, владелец 2026-12-21), DBA-M20: «Ждут разбора (N)» in the trainer's
+// menu, the queue (oldest first, summary, filter by client), «Разобрано» on a card and in the opened workout.
+{
+  const iso = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  const queue = [
+    { kind: 'workout', id: 'rq-s5', client_id: 'rq-b', client_name: 'Борис Долгий', client_avatar_url: null, submitted_at: iso(30), title: 'Спина', scheduled_on: null,
+      summary: { sets_done: 6, sets_planned: 6, effort: 7, energy: 3, fatigue: 4, next_load: 'same', comment: null, progress: [] } },
+    { kind: 'workout', id: 'rq-s1', client_id: 'rq-a', client_name: 'Анна Свежая', client_avatar_url: null, submitted_at: iso(2), title: 'Ноги', scheduled_on: null,
+      summary: { sets_done: 5, sets_planned: 6, effort: 8, energy: 4, fatigue: 3, next_load: 'harder', comment: 'Колено ок', progress: [{ name: 'Присед', was: 60, now: 62.5 }] } },
+  ];
+  const links = [
+    { id: 'l-a', status: 'active', started_at: iso(500), client: { id: 'rq-a', full_name: 'Анна Свежая', avatar_url: null } },
+    { id: 'l-b', status: 'active', started_at: iso(500), client: { id: 'rq-b', full_name: 'Борис Долгий', avatar_url: null } },
+  ];
+  const session = { id: 'rq-s5', title: 'Спина', scheduled_on: '2026-12-20', scheduled_at: null, status: 'completed', client_id: 'rq-b', trainer_id: 'trq', source: 'trainer',
+    completed_at: iso(30), energy_level: 3, fatigue_level: 4, next_load: 'same', client_notes: null, perceived_effort: 7, reviewed_at: null,
+    session_exercises: [{ id: 'rq-se1', exercise_id: 'e1', name: 'Тяга', position: 1, notes: null, recommendation: null,
+      session_sets: [{ id: 'rq-st1', set_number: 1, target_reps: 10, target_weight_kg: 40, reps: 10, weight_kg: 40, rpe: 7, is_completed: true }] }] };
+  const trainer = { id: 'trq', email: 'trq@example.com', user_metadata: { account_role: 'trainer' } };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/review', { hashValid: true, user: trainer, storedSession: true,
+      profile: { id: 'trq', account_role: 'trainer', full_name: 'Тренер RQ', trainer_verified_at: '2026-12-01T00:00:00Z' },
+      tables: { trainer_clients: structuredClone(links), client_invitations: [] }, reviewQueue: structuredClone(queue), sessions: { 'rq-s5': structuredClone(session) } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('[data-review-item]', { timeout: 8000 });
+    const order = await page.$$eval('[data-review-item]', (els) => els.map((e) => e.getAttribute('data-review-item')));
+    check(`RQ ${width}px: the queue — the one waiting longer (30 h) first`, order.join(',') === 'rq-s5,rq-s1', order.join(','));
+    const navItems = await page.$$eval('#nav a', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    const ri = navItems.indexOf('Ждут разбора 2');
+    check(`RQ ${width}px: menu «Ждут разбора 2» right after «Мои подопечные»`, ri > 0 && navItems[ri - 1] === 'Мои подопечные', navItems.join(' | '));
+    const card = (await page.textContent('[data-review-item="rq-s1"]')).replace(/\s+/g, ' ');
+    check(`RQ ${width}px: the card — client, title, sets of plan, RPE, «было → стало», comment, waiting time`, card.includes('Анна Свежая') && card.includes('«Ноги»')
+      && card.includes('Подходов 5 из 6 · RPE 8') && card.includes('Присед: было 60 → стало 62,5 кг') && card.includes('«Колено ок»') && card.includes('ждёт 2 ч'), card);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `review-queue-${width}.png`), fullPage: true });
+    check(`RQ ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (width === 1280) {
+      await page.selectOption('[data-review-filter-client]', 'rq-a');
+      check('RQ: the client filter shows only Анна', (await page.$$eval('[data-review-item]', (els) => els.map((e) => e.getAttribute('data-review-item')))).join(',') === 'rq-s1');
+      await page.selectOption('[data-review-filter-client]', '');
+      await page.click('[data-review-item="rq-s1"] [data-review-done]');
+      await page.waitForFunction(() => !document.querySelector('[data-review-item="rq-s1"]'), null, { timeout: 8000 });
+      const mark = (await calls(page)).find(([k]) => k === 'rpc.mark_reviewed')?.[1];
+      check('RQ: «Разобрано» → mark_reviewed(workout, rq-s1), the card leaves, the badge shows 1', mark?.p_kind === 'workout' && mark?.p_id === 'rq-s1'
+        && await page.locator('[data-review-item]').count() === 1 && (await page.textContent('#review-nav-badge')).trim() === '1', JSON.stringify(mark));
+      // the opened workout: «Разобрано» there too
+      await page.click('[data-review-item="rq-s5"] a.btnlink');
+      await page.waitForSelector('[data-session-review-done]', { timeout: 8000 });
+      await page.click('[data-session-review-done]');
+      await page.waitForSelector('[data-session-reviewed]', { timeout: 8000 });
+      check('RQ: in the opened workout «Разобрано» → «✓ Разобрано <дата>», the badge disappears', (await page.textContent('[data-session-reviewed]')).includes('✓ Разобрано')
+        && await page.locator('#review-nav-badge[hidden]').count() === 1);
+      await page.goto(BASE + '#/review');
+      await page.waitForSelector('[data-review-empty]', { timeout: 8000 });
+      check('RQ: an empty queue says «Всё разобрано»', (await page.textContent('[data-review-empty]')).includes('Всё разобрано'));
+    }
+    check(`RQ ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // A client gets no menu item and the screen says it is for trainers.
+  const { page, ctx, errors } = await open(BASE + '#/review', { hashValid: true, user: { id: 'k-rq', email: 'k@example.com', user_metadata: { account_role: 'client' } }, storedSession: true,
+    profile: { id: 'k-rq', account_role: 'client', full_name: 'Клиент RQ' }, tables: { trainer_clients: [] }, reviewQueue: [] });
+  await page.waitForSelector('#app h1', { timeout: 8000 });
+  check('RQ client: no «Ждут разбора» in the menu, the screen is for trainers', !(await page.textContent('#nav')).includes('Ждут разбора')
+    && (await page.textContent('#app')).includes('Раздел доступен тренеру') && !(await calls(page)).some(([k]) => k === 'rpc.list_review_queue') && errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
