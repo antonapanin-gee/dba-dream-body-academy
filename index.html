@@ -160,6 +160,7 @@ body.menu-open{overflow:hidden}
 .auth-error{color:#9b2c16;font-size:13px;min-height:1em;margin:var(--space-2) 0 0}
 .auth-note{background:#f4fae4;border:1px solid #dfe6d2;border-radius:10px;padding:var(--space-3);margin:var(--space-3) 0}
 .btnlink--ghost{background:#fff;border-color:#d5dcc9}
+.admin-tabs{margin:0 0 var(--space-3)}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 /* DBA-M02 «Анкета клиента»: форма клиента и блок в карточке тренера */
 .intake-page{max-width:680px}
@@ -550,8 +551,9 @@ let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDr
 let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
 // Раунд 3, этап 1: «Проверка тренеров» (администратор платформы).
 let verifyUi={status:'idle',rows:[],busyId:'',error:''};
+let clubVerifyUi={status:'idle',rows:[],busyId:'',error:''}; // DBA-M19-1 «Проверка клубов»
 window.dbaSetPlatformAdmin=admin=>{if(!user)return;const was=!!user.platformAdmin;user.platformAdmin=!!admin;
- if(was!==user.platformAdmin){nav();if(routeFromHash().type==='admin-trainers')render()}};
+ if(was!==user.platformAdmin){nav();if(['admin-trainers','admin-clubs'].includes(routeFromHash().type))render()}};
 function ensureVerifications(force=false){
  const api=window.dbaTrainerVerificationApi;
  if(!api||!user?.platformAdmin||(!force&&verifyUi.status!=='idle'))return;
@@ -564,7 +566,27 @@ function adminTrainersView(){
  if(!user)return `<div class="card"><h1>Проверка тренеров</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
  if(!user.platformAdmin)return `<div class="card"><h1>Проверка тренеров</h1><p>Раздел доступен администратору платформы.</p></div>`;
  ensureVerifications();
- return window.dbaTrainerVerification?window.dbaTrainerVerification.verificationPageHtml(verifyUi):'<div class="card"><p class="mut">Загрузка…</p></div>'}
+ return window.dbaTrainerVerification?window.dbaTrainerVerification.verificationPageHtml({...verifyUi,clubs:uiFlag('clubMode')}):'<div class="card"><p class="mut">Загрузка…</p></div>'}
+function ensureClubVerifications(force=false){
+ const api=window.dbaTrainerVerificationApi;
+ if(!api||!user?.platformAdmin||(!force&&clubVerifyUi.status!=='idle'))return;
+ clubVerifyUi={...clubVerifyUi,status:clubVerifyUi.status==='ready'?'ready':'loading',error:''};
+ api.listClubVerifications().then(rows=>{clubVerifyUi={...clubVerifyUi,status:'ready',rows:Array.isArray(rows)?rows:[]}},
+  err=>{clubVerifyUi={...clubVerifyUi,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().type==='admin-clubs')render()})}
+function adminClubsView(){
+ if(!uiFlag('clubMode'))return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="#/home">Вернуться на главную</a></div>`;
+ if(!user)return `<div class="card"><h1>Проверка клубов</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
+ if(!user.platformAdmin)return `<div class="card"><h1>Проверка клубов</h1><p>Раздел доступен администратору платформы.</p></div>`;
+ ensureClubVerifications();
+ return window.dbaTrainerVerification?window.dbaTrainerVerification.clubVerificationPageHtml(clubVerifyUi):'<div class="card"><p class="mut">Загрузка…</p></div>'}
+async function setClubVerifiedUi(id,value){
+ const api=window.dbaTrainerVerificationApi;if(!api||clubVerifyUi.busyId)return;
+ clubVerifyUi={...clubVerifyUi,busyId:id};render();
+ try{await api.setClubVerified(id,value);toast(value?'Клуб подтверждён':'Подтверждение клуба отозвано');clubVerifyUi={...clubVerifyUi,busyId:''};ensureClubVerifications(true)}
+ catch(err){clubVerifyUi={...clubVerifyUi,busyId:''};toast(err?.message||String(err));render()}}
+document.addEventListener('click',event=>{const b=event.target.closest?.('[data-verify-club]');
+ if(b&&routeFromHash().type==='admin-clubs'){event.preventDefault();setClubVerifiedUi(b.dataset.verifyClub,b.dataset.verifyValue==='true')}});
 async function setTrainerVerifiedUi(id,value){
  const api=window.dbaTrainerVerificationApi;if(!api||verifyUi.busyId)return;
  verifyUi={...verifyUi,busyId:id};render();
@@ -926,6 +948,7 @@ function routeFromHash(){
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
  if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
  if(page==='admin'&&id==='trainers'&&parts.length===2)return{type:'admin-trainers',key:'admin-trainers'};
+ if(page==='admin'&&id==='clubs'&&parts.length===2)return{type:'admin-clubs',key:'admin-clubs'};
  return{type:'not-found',key:'not-found:'+location.hash};
 }
 function navigate(path,replace=false){
@@ -947,6 +970,7 @@ function nav(){
  if(['trainer','client','club'].includes(user?.role))destinations.push(['#/chat','Сообщения <span class="chat-badge" id="chat-nav-badge" hidden></span>']);
  // Раунд 3, этап 1: администратор платформы подтверждает тренеров — за флагом trainerVerification.
  if(user?.platformAdmin&&window.DBA_FEATURES?.trainerVerification)destinations.push(['#/admin/trainers','Проверка тренеров']);
+ if(user?.platformAdmin&&uiFlag('clubMode'))destinations.push(['#/admin/clubs','Проверка клубов']);
  // DBA-M07 правка 4: каталог продуктов (КБЖУ) скрыт флагом js/features.js — в меню «Каталог упражнений».
  destinations.push(['#/catalogue',window.DBA_FEATURES?.foodCatalogue?'Каталоги упражнений и КБЖУ':'Каталог упражнений']);
  const current='#/'+routeFromHash().key.split(':')[0];
@@ -2724,6 +2748,7 @@ function routeContent(route){
   case'trainer-card':return trainerCardView(route.id);
   case'invite':return inviteAcceptance(route.token);
   case'admin-trainers':return adminTrainersView();
+  case'admin-clubs':return adminClubsView();
   case'auth-callback':return authCallbackView();
   case'auth-complete':return authComplete();
   case'not-found':return `<div class="card"><h1>Страница не найдена</h1><a class="btnlink" href="${user?.role==='trainer'?'#/trainer':'#/home'}">Вернуться</a></div>`;

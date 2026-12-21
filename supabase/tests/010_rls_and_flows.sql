@@ -71,6 +71,10 @@ select tests.login('00000000-0000-0000-0000-000000000001');
 insert into public.clubs (id, name, slug, city, country)
   values ('c0000000-0000-0000-0000-000000000001', 'GEE GYM', 'gee-gym', 'Hallandale Beach', 'США');
 select tests.ok(private.is_club_admin('c0000000-0000-0000-0000-000000000001'), 'creator becomes owner');
+-- DBA-M19-1 (20261221100000): a club invites only once a platform admin verified it.
+reset role;
+update public.clubs set verified_at = now() where id = 'c0000000-0000-0000-0000-000000000001';
+select tests.login('00000000-0000-0000-0000-000000000001');
 -- invite trainer 2
 insert into public.club_memberships (club_id, user_id, role, status, invited_by)
   values ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'trainer', 'invited', '00000000-0000-0000-0000-000000000001');

@@ -1799,6 +1799,69 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     check('SV admin: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+  // CV. DBA-M19-1: the platform admin verifies clubs (flag clubMode); tabs between the two admin pages.
+  const cvUser = { id: 'ta1', email: 'admin@example.com', email_confirmed_at: '2026-12-20T10:00:00Z', user_metadata: { account_role: 'trainer', registration_completed_at: 'x' } };
+  const cvState = { hashValid: true, user: cvUser, storedSession: true,
+    profile: { id: 'ta1', account_role: 'trainer', full_name: 'Админ', trainer_verified_at: '2026-12-01T00:00:00Z' },
+    rpc: { is_platform_admin: { data: true, error: null }, list_trainer_verifications: { data: [], error: null },
+      list_club_verifications: { data: [
+        { club_id: 'cp1', name: 'Новый <Клуб>', city: 'Казань', owner_id: 'o1', owner_name: 'Ольга Клубная', owner_email: 'club@example.com', created_at: '2026-12-20T09:00:00Z', verified_at: null, is_active: true },
+        { club_id: 'cok', name: 'Давний Клуб', city: null, owner_id: 'o2', owner_name: 'Олег', owner_email: 'old-club@example.com', created_at: '2026-12-01T09:00:00Z', verified_at: '2026-12-02T09:00:00Z', is_active: true },
+      ], error: null },
+      set_club_verified: { data: '2026-12-21T12:00:00Z', error: null } } };
+  {
+    const { page, ctx, errors } = await open(BASE + '#/trainees', cvState);
+    await page.waitForFunction(() => [...document.querySelectorAll('#nav a')].some((a) => a.getAttribute('href') === '#/admin/clubs'), null, { timeout: 8000 });
+    check('CV platform admin: «Проверка клубов» in the menu', true);
+    await page.goto(BASE + '#/admin/trainers');
+    await page.locator('.admin-tabs').waitFor({ timeout: 8000 });
+    check('CV trainers page: tabs, «Тренеры» current', (await page.getAttribute('.admin-tabs a[aria-current="page"]', 'href')) === '#/admin/trainers');
+    await page.click('.admin-tabs a[href="#/admin/clubs"]');
+    await page.locator('[data-verify-club-row="cp1"]').waitFor({ timeout: 8000 });
+    check('CV clubs page: heading and one pending club', (await page.textContent('#app h1')).trim() === 'Проверка клубов'
+      && (await page.textContent('[data-verify-club-pending-count]')).trim() === '1');
+    const row = await page.textContent('[data-verify-club-row="cp1"]');
+    check('CV clubs page: name escaped, city, owner name + e-mail', row.includes('Новый <Клуб>') && row.includes('Казань') && row.includes('Ольга Клубная') && row.includes('club@example.com'));
+    check('CV clubs page: the verified club offers «Отозвать»', (await page.textContent('[data-verify-club="cok"]')).trim() === 'Отозвать');
+    await page.click('[data-verify-club="cp1"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.set_club_verified' && a.p_club_id === 'cp1' && a.p_verified === true), null, { timeout: 8000 });
+    check('CV admin: «Подтвердить» calls set_club_verified(cp1, true)', true);
+    await page.waitForFunction(() => window.__stub.calls.filter(([k]) => k === 'rpc.list_club_verifications').length >= 2, null, { timeout: 8000 });
+    check('CV admin: the list is reloaded after the change', true);
+    check('CV admin: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // not a platform admin: no menu item, the page says so, the list is not asked for
+    const { page, ctx, errors } = await open(BASE + '#/admin/clubs', { ...cvState, rpc: { ...cvState.rpc, is_platform_admin: { data: false, error: null } } });
+    await page.getByText('Раздел доступен администратору платформы').waitFor({ timeout: 8000 });
+    check('CV non-admin: the page refuses', true);
+    check('CV non-admin: no menu item, no list call', !(await page.$$eval('#nav a', (a) => a.some((x) => x.getAttribute('href') === '#/admin/clubs')))
+      && !(await calls(page)).some(([k]) => k === 'rpc.list_club_verifications'));
+    check('CV non-admin: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // flag clubMode off: no menu item, no tabs on the trainers page, the route is «not found», nothing is asked
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const features = (await readFile(path.join(root, 'js/features.js'), 'utf8')).replace('clubMode: true', 'clubMode: false');
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: features }));
+    await page.addInitScript((st) => { window.__stub = st; }, cvState);
+    await page.goto(BASE + '#/admin/trainers');
+    await page.getByRole('heading', { name: 'Проверка тренеров' }).waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('#nav a')].some((a) => a.getAttribute('href') === '#/admin/trainers'), null, { timeout: 8000 });
+    check('CV flag off: no tabs, no «Проверка клубов» in the menu', await page.locator('.admin-tabs').count() === 0
+      && !(await page.$$eval('#nav a', (a) => a.some((x) => x.getAttribute('href') === '#/admin/clubs'))));
+    await page.goto(BASE + '#/admin/clubs');
+    await page.getByRole('heading', { name: 'Страница не найдена' }).waitFor({ timeout: 8000 });
+    check('CV flag off: #/admin/clubs is not found, the list is not asked for', !(await page.evaluate(() => window.__stub.calls)).some(([k]) => k === 'rpc.list_club_verifications'));
+    check('CV flag off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
   {
     // The flag off: the old form (password required); a non-admin opening the page is told so.
     const ctx = await browser.newContext();

@@ -27,6 +27,8 @@ supabase/
     20261220100000_client_packages.sql                  M16 round 3 stage 2: client_packages (one active per pair, RLS read-only, RPCs create/update/paid/adjust/close by a verified trainer), workout_sessions.package_id (trigger uses one session when an assigned workout is completed)
     20261220110000_workout_reminders.sql                M17 round 3 stage 2: workout_sessions.scheduled_at (set_session_time), trainer_reminder_settings, notifications kind workout_reminder (day/hour, unique), queue_workout_reminders + pg_cron dba-workout-reminders, claim/release_reminder_email for notify-unread
     20261220120000_client_packages_delete_fix.sql       M16 fix (live check): deleting a package or its trainer clears workout_sessions.package_id (trigger lets the «set null» through; FK check deferred to commit); dangling references cleared
+    20261221090000_progress_report.sql                  M18 round 3 stage 3: get_progress_report (client or active trainer, photos/package only when asked), report_exports + log_report_export
+    20261221100000_club_verification.sql                M19-1: clubs.verified_at/_by, platform admin verifies clubs (list_club_verifications, set_club_verified); unverified clubs hidden and cannot add trainers or clients; private.is_club_staff / is_club_trainer helpers
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -113,6 +115,15 @@ SQL editor:
 ```sql
 insert into private.platform_admins (user_id) select id from auth.users where email = '<owner e-mail>';
 ```
+
+**Club verification (DBA-M19-1, `20261221100000`).** A club account is self-declared too, so a new
+club is *pending* until a platform admin sets `clubs.verified_at` (`set_club_verified`, page
+`#/admin/clubs`, flag `clubMode`; the admin sees the owner's name and e-mail through
+`list_club_verifications`). A pending club is visible only to its own members, its creator and the
+platform admin, and nobody can be invited into it or ask to join it (`club_memberships` insert
+policy), nor can it be the club of a new trainer–client link. Withdrawing the verification hides the
+club and stops new members; existing memberships and links stay. Solo trainers (no club) are not
+affected at all (`supabase/tests/260_solo_trainer_unchanged.sql`).
 
 **Leaked links (token hijack).** A v2 link alone no longer creates or claims an account:
 - without a session, `accept-invite` sends a Supabase Auth e-mail (invite / magic link) to the

@@ -40,7 +40,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'avatarFileProblem', 'cropSquare', 'dragView', 'initials', 'avatarTone', 'safeAvatarUrl', 'avatarHtml', 'avatarPathFromUrl', 'avatarErrorMessage',
   'angleLabel', 'localDay', 'photoDateText', 'photoFileProblem', 'photoMetaProblem', 'fitWithin', 'groupByDate', 'sortPhotos', 'weightOn', 'measuresOn',
   'captionFor', 'reminderState', 'tileSummary', 'defaultCompare', 'photoChatText', 'photoErrorMessage', 'photoNotificationText',
-  'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml',
+  'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml', 'adminTabsHtml', 'clubVerificationPageHtml',
   'reportPeriod', 'reportDefaultSections', 'reportSectionList', 'reportPeriodProblem', 'reportErrorMessage', 'reportDate', 'reportDeltaText', 'reportFileName', 'reportFormHtml', 'reportSheetHtml', 'reportExportsHtml', 'reportShortDate', 'reportNumber', 'reportWorkoutsWord',
   'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
