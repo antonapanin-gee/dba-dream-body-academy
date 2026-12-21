@@ -4,6 +4,7 @@
 // recommendation, «В прошлый раз», fact per set, rest timer) and the
 // questionnaire. No I/O; index.html wires the handlers. All values escaped.
 import { esc } from './catalogue-cards.js';
+import { demoVideoHtml, exerciseVideoUrl } from './exercise-video.js';
 import { sourceTagHtml } from './own-workouts-view.js';
 import { exercisePlanText, feedbackHtml, repsWeightText, sessionDateText, sessionStatusText, setCompareHtml } from './session-view.js';
 
@@ -187,11 +188,12 @@ export function restTimerHtml(rest) {
  * @param {import('./session-editor.js').SessionDetail} detail
  * @param {string} exerciseId
  * @param {{ last: LastState, rest: RestView, inputs?: Record<string, { reps?: string, weight?: string, rpe?: string }>,
- *   busySetId?: string, message?: string, rpe?: boolean, compare?: boolean }} opts
+ *   busySetId?: string, message?: string, rpe?: boolean, compare?: boolean, video?: boolean, videoOpen?: boolean }} opts
+ *   video — раунд 4, п. 3 (флаг exerciseDemoVideo): «▶ Как выполнять» from the workout's link, else the catalogue's.
  *   rpe — раунд 4 (флаг rpeInput): an RPE choice per set; compare — раунд 4 (флаг setCompare):
  *   «Было …» under every set and plan → fact with ↑ / ↓ / = for a done set.
  */
-export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '', rpe = false, compare = false }) {
+export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '', rpe = false, compare = false, video = false, videoOpen = false }) {
   const back = `#/client/sessions/${encodeURIComponent(detail.id)}`;
   const nb = exerciseNeighbours(detail, exerciseId);
   const ex = detail.exercises[nb.index];
@@ -250,6 +252,7 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
     <div class="ex-plan-box" data-ex-plan><span class="mut">План тренера</span><b>${esc(plan || 'без плана')}</b></div>
     ${ex.notes ? `<p class="mut ex-notes">${esc(ex.notes)}</p>` : ''}
     ${ex.recommendation ? `<div class="session-ex-rec" data-ex-rec><b>Рекомендация тренера:</b> ${esc(ex.recommendation)}</div>` : ''}
+    ${video ? demoVideoHtml(exerciseVideoUrl(ex), { open: videoOpen, id: ex.id }) : ''}
     ${lastFactHtml(last)}
     <section class="ex-sets"><h2>Подходы <span class="mut">· сделано ${ep.done} из ${ep.total}</span></h2>
       ${runnable ? '<p class="mut">Впишите, сколько сделали, и нажмите «✓ Подход». Пустое поле = как в плане.</p>' : ''}

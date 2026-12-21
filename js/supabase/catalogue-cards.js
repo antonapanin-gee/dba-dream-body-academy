@@ -73,8 +73,9 @@ export function groupEditorHtml(ex, picked, p = {}) {
  * @param {{ id: string, name: string, name_en?: string | null, owner_id?: string | null,
  *           default_sets?: number | null, default_reps?: number | null, default_notes?: string | null, muscle_group?: string | null,
  *           muscle_groups?: string[] | null, equipment?: string | null, description?: string | null, source?: string | null }} ex
- * @param {{ favable?: boolean, favorite?: boolean, editGroups?: boolean }} [opts]  favable: show the ★ (favourites) button;
- *   editGroups: the viewer owns the exercise and may set its muscle groups
+ * @param {{ favable?: boolean, favorite?: boolean, editGroups?: boolean, extraHtml?: string }} [opts]  favable: show the ★ (favourites) button;
+ *   editGroups: the viewer owns the exercise and may set its muscle groups; extraHtml: trusted markup added
+ *   before the ★ (раунд 4, п. 3: «▶ Видео-пример» built by exercise-video.js, values escaped there)
  */
 export function exerciseCard(ex, opts = {}) {
   const favable = typeof opts === 'object' && !!opts.favable;
@@ -95,6 +96,7 @@ export function exerciseCard(ex, opts = {}) {
     + (own && opts.editGroups && !hasGroups ? '<div class="mut dba-nogroup">Без группы мышц — не видно в фильтрах по группам.</div>' : '')
     + groupBtn
     + (ex.description ? `<div class="mut dba-desc">${esc(ex.description)}</div>` : '')
+    + (typeof opts === 'object' && opts.extraHtml ? opts.extraHtml : '')
     + (favable ? favStarButton(ex, !!opts.favorite) : '')
     + '</article>';
 }

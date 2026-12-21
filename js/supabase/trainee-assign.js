@@ -2,6 +2,7 @@
 // DBA-M05 assignment flow from the client card (step C): the trainer picks
 // one of their saved templates and a date; the assignment itself is the
 // existing create_session_from_template snapshot mechanism (assignWorkout).
+import { videoUrlProblem } from './exercise-video.js';
 import { assignWorkout, listMyTemplates } from './workouts.js';
 
 /**
@@ -40,8 +41,8 @@ export async function assignTemplate(sb, { templateId, clientId, scheduledOn }) 
  * must come from the catalogue (exerciseId): a template row cannot exist
  * without a catalogue exercise, so a hand-typed exercise is refused with a
  * message the trainer can act on.
- * @param {Array<{ exerciseId?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string }>} draft
- * @returns {Array<{ exercise_id: string, target_sets: number, target_reps: number | null, target_weight_kg: number | null, notes: string | null, recommendation?: string }>}
+ * @param {Array<{ exerciseId?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string, videoUrl?: string }>} draft
+ * @returns {Array<{ exercise_id: string, target_sets: number, target_reps: number | null, target_weight_kg: number | null, notes: string | null, recommendation?: string, video_url?: string }>}
  */
 export function templatePayloadFromDraftExercises(draft) {
   const items = (draft || []).filter((e) => (e.name || '').trim());
@@ -57,6 +58,10 @@ export function templatePayloadFromDraftExercises(draft) {
     // filled, so the payload stays valid for older databases.
     const recommendation = (e.recommendation || '').trim();
     if (recommendation.length > 1000) throw new Error(`Рекомендация к «${(e.name || '').trim()}» — не больше 1000 символов`);
+    // Раунд 4, п. 3 (v1.22.0): «Видео-пример» — sent only when filled, like the recommendation.
+    const videoUrl = (e.videoUrl || '').trim();
+    const videoProblem = videoUrlProblem(videoUrl);
+    if (videoProblem) throw new Error(`${videoProblem} (упражнение «${(e.name || '').trim()}»)`);
     return {
       exercise_id: e.exerciseId,
       target_sets: sets,
@@ -64,6 +69,7 @@ export function templatePayloadFromDraftExercises(draft) {
       target_weight_kg: weight,
       notes: (e.note || '').trim() || null,
       ...(recommendation ? { recommendation } : {}),
+      ...(videoUrl ? { video_url: videoUrl } : {}),
     };
   });
 }

@@ -201,6 +201,17 @@ export async function setOwnExerciseGroups(sb, exerciseId, groups) {
 }
 
 /**
+ * Раунд 4, п. 3 (v1.22.0): sets / clears the «Видео-пример» link of one of the caller's own exercises
+ * (RLS: owner only; the server keeps https and 500 characters). Returns the updated row.
+ * @param {any} sb @param {string} exerciseId @param {string} url
+ */
+export async function setOwnExerciseVideo(sb, exerciseId, url) {
+  const v = String(url || '').trim() || null;
+  return unwrap(await sb.from('exercises').update({ video_url: v }).eq('id', exerciseId)
+    .not('owner_id', 'is', null).select().single());
+}
+
+/**
  * Adds an exercise to the caller's draft workout (created on first use).
  * Adding an exercise that is already there is a no-op (added = false).
  * @param {any} sb @param {string} exerciseId

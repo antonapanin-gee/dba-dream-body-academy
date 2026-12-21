@@ -546,6 +546,11 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .report-link-made{margin-top:var(--space-3);padding:var(--space-3);border-radius:12px;background:#f3f8e8}.report-link-made input{width:100%;font-size:13px}.report-link-actions{display:flex;gap:var(--space-2);margin-top:var(--space-2)}
 .report-links{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-2)}.report-links li{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);overflow-wrap:anywhere}.report-links li[data-state="active"]{border-color:#c9e08a}
 .tag-link-active{background:#e3f0c8}.tag-link-expired,.tag-link-revoked{background:#efefec;color:#5b5f55}
+/* Раунд 4, этап 2, п. 3 (v1.22.0): «▶ Как выполнять» — видео-пример */
+.ex-video{margin:var(--space-3) 0}.ex-video-btn{min-height:44px}
+.ex-video-frame{position:relative;width:100%;aspect-ratio:16/9;margin-top:var(--space-2);border-radius:12px;overflow:hidden;background:#111}
+.ex-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.ex-video-src{margin:6px 0 0;font-size:.85rem}
+.dba-video-link{display:inline-block;margin:6px 0;font-weight:600}.dba-video-edit label{display:block}.dba-video-edit input{width:100%}
 /* Раунд 4, этап 2, п. 4 (DBA-M21): чек-ины */
 .checkin-strip{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}.checkin-cell{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:8px;font-weight:700;font-size:.9rem;background:#efefec;color:#7a7e73}
 .checkin-cell.is-done{background:#e3f0c8;color:#3d5a0c}.checkin-cell.is-missed{background:#f7dcd6;color:#7a2a1c}.checkin-cell.is-due{background:#fff1c7;color:#6b5300}.checkin-strip-note{margin:0 0 var(--space-3)}
@@ -1197,7 +1202,7 @@ if(!S.packageDrafts||typeof S.packageDrafts!=='object'||Array.isArray(S.packageD
 // DBA-M05: упражнение — структурированный блок конструктора, а не строка «название | план».
 // Старые записи вида ['Приседания','4×10 · 60 кг'] разбираются в поля при загрузке.
 function parseExercise(e){
- if(e&&!Array.isArray(e)&&typeof e==='object')return{name:e.name||'',sets:e.sets??'',reps:e.reps??'',weight:e.weight??'',note:e.note??e.rest??'',recommendation:e.recommendation??'',...(e.exerciseId?{exerciseId:e.exerciseId}:{})};
+ if(e&&!Array.isArray(e)&&typeof e==='object')return{name:e.name||'',sets:e.sets??'',reps:e.reps??'',weight:e.weight??'',note:e.note??e.rest??'',recommendation:e.recommendation??'',videoUrl:e.videoUrl??'',...(e.exerciseId?{exerciseId:e.exerciseId}:{})};
  const name=Array.isArray(e)?(e[0]||''):'', plan=Array.isArray(e)?String(e[1]||''):'';
  const m=plan.match(/^\s*(\d+)\s*[×xх]\s*([^\s·]+(?:\s*сек)?)\s*(?:·\s*(.+))?$/i);
  if(!m)return{name,sets:'',reps:'',weight:'',note:plan};
@@ -1654,7 +1659,7 @@ function saveProfile(){const pr={photo:$('prPhoto')?$('prPhoto').value.trim():''
    toast(localPhoto?'Профиль сохранён. Фото из файла клиенты не увидят — укажите ссылку на фото':'Профиль сохранён — клиенты видят его в карточке тренера')})
   .catch(err=>{myTrainerProfile.saving=false;toast('Не удалось сохранить профиль: '+(err?.message||String(err)))})}
 // DBA-M05: конструктор тренировки — тренировка собирается из блоков-упражнений.
-function blankExercise(){return{name:'',sets:'',reps:'',weight:'',note:'',recommendation:''}}
+function blankExercise(){return{name:'',sets:'',reps:'',weight:'',note:'',recommendation:'',videoUrl:''}}
 function openCreateWorkout(){workoutMode='create';editWorkoutId=null;
  workoutDraft={title:'',exercises:[blankExercise()]};navigate('/workouts/new');window.scrollTo(0,0)}
 function openWorkout(id){const w=S.trainerWorkouts.find(x=>x.id===id);if(!w)return;
@@ -1707,6 +1712,7 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
  </div>
  <label>Отдых / заметка<input value="${esc(e.note)}" placeholder="Например, отдых 90 сек" oninput="updEx(${i},'note',this.value)"></label>
  ${constructorForClient?'':`<label>Рекомендация клиенту<textarea rows="2" maxlength="1000" data-ex-field="recommendation" placeholder="Техника, темп, на что обратить внимание — клиент увидит это на экране упражнения" oninput="updEx(${i},'recommendation',this.value)">${esc(e.recommendation||'')}</textarea></label>`}
+ ${constructorForClient||!uiFlag('exerciseDemoVideo')?'':`<label>Видео-пример (ссылка)<input type="url" inputmode="url" maxlength="500" data-ex-field="video" value="${esc(e.videoUrl||'')}" placeholder="https://youtu.be/… — YouTube, Vimeo, Rutube, Google Диск" oninput="updEx(${i},'videoUrl',this.value)"></label>`}
  <div class="exTools">
  <button onclick="moveExerciseBlock(${i},-1)" ${i===0?'disabled':''}>↑ Вверх</button>
  <button onclick="moveExerciseBlock(${i},1)" ${i===total-1?'disabled':''}>↓ Вниз</button>
@@ -1727,7 +1733,7 @@ function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',bac
  <button class="pri" onclick="${saveFn}()" style="padding:var(--space-4) var(--space-5);font-size:16px">${saveLabel}</button></div>`}
 function draftExercises(){return workoutDraft.exercises
  .map(e=>({name:String(e.name||'').trim(),sets:String(e.sets||'').trim(),reps:String(e.reps||'').trim(),
-  weight:String(e.weight||'').trim(),note:String(e.note||'').trim(),recommendation:String(e.recommendation||'').trim(),...(e.exerciseId?{exerciseId:e.exerciseId}:{}),...(e.keptName?{keptName:e.keptName}:{})}))
+  weight:String(e.weight||'').trim(),note:String(e.note||'').trim(),recommendation:String(e.recommendation||'').trim(),videoUrl:String(e.videoUrl||'').trim(),...(e.exerciseId?{exerciseId:e.exerciseId}:{}),...(e.keptName?{keptName:e.keptName}:{})}))
  .filter(e=>e.name)}
 function trainerWorkouts(){
  if(workoutMode==='create'&&workoutDraft)
@@ -2789,7 +2795,11 @@ function mySessionExerciseView(sid,eid){
  if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,'← К тренировке');
  ensureLastFact(eid);
  return window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
-  busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare')})}
+  busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare'),
+  video:uiFlag('exerciseDemoVideo'),videoOpen:exVideoOpen===eid})}
+// Раунд 4, п. 3 (v1.22.0): «▶ Как выполнять» — плеер открывается на месте; одно открытое видео за раз.
+let exVideoOpen='';
+function toggleExVideo(eid){exVideoOpen=exVideoOpen===eid?'':eid;render();document.querySelector(`[data-ex-video-toggle="${CSS.escape(eid)}"]`)?.focus()}
 function findRunSet(setId){
  for(const e of sessionUi.detail?.exercises||[])for(const st of e.sets)if(st.id===setId)return st;
  return null}

@@ -12,14 +12,14 @@ import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 // Раунд 3, этап 2 (M17): scheduled_at — the start time (migration 20261220110000).
 const DETAIL_SELECT = 'id, title, scheduled_on, scheduled_at, status, client_id, trainer_id, source, completed_at, '
   + 'energy_level, fatigue_level, next_load, client_notes, perceived_effort, reviewed_at, '
-  + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
+  + 'session_exercises(id, exercise_id, name, position, notes, recommendation, video_url, exercises(video_url), '
   + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, rpe, is_completed))';
 
 /**
  * @typedef {{ id?: string, set_number: number, target_reps: number | null, target_weight_kg: number | string | null,
  *   reps: number | null, weight_kg: number | string | null, rpe?: number | null, is_completed: boolean }} SessionSet
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
- *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
+ *   recommendation: string | null, video_url?: string | null, catalogue_video_url?: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, scheduled_at?: string | null, status: string, client_id: string,
  *   trainer_id: string | null, source?: 'trainer' | 'client', exercises: SessionExercise[], completed_at?: string | null,
  *   feedback?: SessionFeedback | null, reviewed_at?: string | null }} SessionDetail
@@ -42,6 +42,8 @@ export function normalizeSessionDetail(row) {
       position: Number(e.position) || 0,
       notes: e.notes ?? null,
       recommendation: e.recommendation ?? null,
+      video_url: e.video_url ?? null,
+      catalogue_video_url: e.exercises?.video_url ?? null,
       sets: (Array.isArray(e.session_sets) ? e.session_sets : [])
         .map((/** @type {any} */ s) => ({
           ...(s.id ? { id: String(s.id) } : {}),
@@ -127,7 +129,7 @@ const numText = (v) => (v === null || v === undefined || v === '' ? '' : String(
 export function sessionToDraft(detail) {
   const exercises = detail.exercises.map((e) => {
     const first = e.sets[0];
-    /** @type {{ name: string, sets: string, reps: string, weight: string, note: string, recommendation: string, exerciseId?: string, keptName?: string }} */
+    /** @type {{ name: string, sets: string, reps: string, weight: string, note: string, recommendation: string, videoUrl: string, exerciseId?: string, keptName?: string }} */
     const block = {
       name: e.name,
       sets: e.sets.length ? String(e.sets.length) : '',
@@ -135,6 +137,7 @@ export function sessionToDraft(detail) {
       weight: first ? numText(first.target_weight_kg) : '',
       note: e.notes || '',
       recommendation: e.recommendation || '',
+      videoUrl: e.video_url || '',
     };
     if (e.exercise_id) block.exerciseId = e.exercise_id;
     else block.keptName = e.name;
@@ -147,7 +150,7 @@ export function sessionToDraft(detail) {
  * Constructor draft -> update_assigned_session exercises. Catalogue
  * exercises only (same rule and message as the assign flow), except an
  * unchanged row whose catalogue exercise was deleted.
- * @param {Array<{ exerciseId?: string, keptName?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string }>} draft
+ * @param {Array<{ exerciseId?: string, keptName?: string, name?: string, sets?: string, reps?: string, weight?: string, note?: string, recommendation?: string, videoUrl?: string }>} draft
  */
 export function sessionPayloadFromDraft(draft) {
   const items = (draft || []).filter((e) => (e.name || '').trim());
@@ -164,6 +167,7 @@ export function sessionPayloadFromDraft(draft) {
       weight_kg: row.target_weight_kg,
       notes: row.notes,
       ...(row.recommendation ? { recommendation: row.recommendation } : {}),
+      ...(row.video_url ? { video_url: row.video_url } : {}),
     };
     return kept ? { ...payload, name } : payload;
   });
