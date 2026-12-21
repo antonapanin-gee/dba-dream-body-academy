@@ -28,6 +28,7 @@ import * as clubView from './supabase/club.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 import * as traineeActivityView from './supabase/trainee-activity.js';
+import * as reviewQueueView from './supabase/review-queue.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -571,6 +572,11 @@ win().dbaListTrainerData = () => Promise.all([
 // Раунд 4 (пункт 5): the last activity of every active client — sort and «Неактивен» (null = no RPC yet).
 win().dbaListClientsActivity = () => dba.traineeActivity.listMyClientsActivity();
 win().dbaTraineeActivity = traineeActivityView;
+// Раунд 4, этап 2 (DBA-M20): «Ждут разбора» — the queue, its count for the menu and «Разобрано».
+win().dbaListReviewQueue = (opts) => dba.reviewQueue.listReviewQueue(opts);
+win().dbaReviewQueueCount = () => dba.reviewQueue.reviewQueueCount();
+win().dbaMarkReviewed = (id, kind) => dba.reviewQueue.markReviewed(id, kind);
+win().dbaReviewQueue = reviewQueueView;
 win().dbaCopyClientInviteLink = (invitationId) => dba.accounts.getClientInviteLink(invitationId);
 win().dbaAcceptClientInvite = async (invitation) => {
   const result = await dba.accounts.acceptClientInvite(invitation);

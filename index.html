@@ -154,6 +154,19 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .trainee-link-activity .tag{margin:0}
 .tag-inactive{background:#fbe3df;color:#8a1c12;font-weight:600}
 .trainee-link[data-inactive="true"]{border-color:#efc3bb}
+.review-filter{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-3)}
+.review-filter label{display:flex;flex-direction:column;gap:4px;font-size:14px;min-width:180px}
+.review-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.review-item{border:1px solid #dfe8cf;border-radius:14px;padding:var(--space-3);display:grid;gap:var(--space-2);background:#fff}
+.review-item-head{display:flex;align-items:center;gap:var(--space-3)}
+.review-item-who{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.review-item-body p{margin:2px 0}
+.review-facts{font-weight:600}
+.review-item-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.review-item-actions .btnlink,.review-item-actions button{margin:0}
+.review-empty{padding:var(--space-3);border-radius:12px;background:#f3f8e8}
+.session-review,.session-reviewed{margin-top:var(--space-3)}
+.session-reviewed{color:#3d6b00;font-weight:600}
 .trainee-inactive-summary{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:10px;background:#fdf2ef;color:#8a1c12}
 .name-with-avatar{display:flex;align-items:center;gap:var(--space-3)}.name-with-avatar>span:last-child{min-width:0;overflow-wrap:anywhere}
 .client-head-name{display:flex;align-items:center;gap:var(--space-3)}
@@ -582,6 +595,8 @@ let trainerData={status:'idle',clients:[],invitations:[],error:'',activity:null}
 // Раунд 3, этап 1: «Проверка тренеров» (администратор платформы).
 let verifyUi={status:'idle',rows:[],busyId:'',error:''};
 let clubVerifyUi={status:'idle',rows:[],busyId:'',error:''}; // DBA-M19-1 «Проверка клубов»
+// Раунд 4, этап 2 (DBA-M20): «Ждут разбора» — очередь тренера и счётчик в меню.
+let reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''},reviewCount=0;
 window.dbaSetPlatformAdmin=admin=>{if(!user)return;const was=!!user.platformAdmin;user.platformAdmin=!!admin;
  if(was!==user.platformAdmin){nav();if(['admin-trainers','admin-clubs'].includes(routeFromHash().type))render()}};
 function ensureVerifications(force=false){
@@ -1064,6 +1079,8 @@ function routeFromHash(){
  // DBA-M04: публичная карточка тренера — клиент открывает её из шапки своей карточки.
  if(page==='trainers'&&id&&parts.length===2)return{type:'trainer-card',id,key:'trainer-card:'+id};
  if(page==='trainees'&&parts.length===1)return{type:'trainees',key:'trainees'};
+ // Раунд 4, этап 2 (DBA-M20): очередь тренера «Ждут разбора».
+ if(page==='review'&&parts.length===1)return{type:'review',key:'review'};
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
  // раунд 2, правка 7: фото прогресса — у клиента #/photos и #/photos/<id> (по этой же ссылке открывает фото тренер), у тренера #/trainees/<id>/photos.
  if(page==='trainees'&&id&&sub==='photos'&&parts.length===3)return{type:'trainee-photos',id,key:'trainee-photos:'+id};
@@ -1110,7 +1127,10 @@ function roleHome(role){return role==='trainer'?'/trainer':role==='client'?'/cli
 function goTrainer(pg){navigate(({profile:'/trainer',clients:'/trainees',workouts:'/workouts',packages:'/packages'})[pg]||'/trainer')}
 function nav(){
  const destinations=[['#/home','О приложении'],['#/clubs','Каталог клубов']];
- if(user?.role==='trainer')destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные'],['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения']);
+ if(user?.role==='trainer'){destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные']);
+  // Раунд 4, этап 2 (DBA-M20): «Ждут разбора (N)» — за флагом reviewQueue.
+  if(window.DBA_FEATURES?.reviewQueue){const n=typeof reviewCount==='number'?reviewCount:0;destinations.push(['#/review',`Ждут разбора <span class="chat-badge" id="review-nav-badge"${n?'':' hidden'}>${n||''}</span>`])}
+  destinations.push(['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения'])}
  if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
  // Раунд 2, правка 7: «Мои фотографии» (фото прогресса) — за флагом progressPhotos.
  if(user?.role==='client'&&window.DBA_FEATURES?.progressPhotos)destinations.push(['#/photos','Мои фотографии']);
@@ -1263,6 +1283,52 @@ function scheduleCooldownRefresh(){
  if(!user||user.role!=='trainer'||routeFromHash().type!=='trainees'||trainerData.status!=='ready')return;
  const waits=trainerData.invitations.map(inviteCooldown).filter(ms=>ms>0);
  if(waits.length)cooldownTimer=setTimeout(()=>{updateInviteCooldownLabels();scheduleCooldownRefresh()},Math.min(60000,...waits))}
+// ---------------------------------------------------------------------------
+// Раунд 4, этап 2, пункт 2 (владелец 2026-12-21), DBA-M20: «Ждут разбора». Завершённые клиентами
+// назначенные тренировки, которые тренер ещё не отметил «Разобрано», — сначала те, кто ждёт дольше.
+function reviewOn(){return uiFlag('reviewQueue')&&user?.role==='trainer'&&typeof window.dbaListReviewQueue==='function'}
+function setReviewCount(n){
+ reviewCount=Math.max(0,Number(n)||0);
+ const badge=$('review-nav-badge');if(badge){badge.hidden=!reviewCount;badge.textContent=reviewCount?String(reviewCount):''}}
+function updateReviewBadge(){
+ if(!reviewOn()||typeof window.dbaReviewQueueCount!=='function')return;
+ window.dbaReviewQueueCount().then(setReviewCount).catch(()=>{})}
+function loadReviewQueue(){
+ if(!reviewOn())return;
+ reviewUi={...reviewUi,status:'loading',error:''};
+ window.dbaListReviewQueue({}).then(items=>{
+  reviewUi={...reviewUi,status:items===null?'unavailable':'ready',items:items||[],error:''};
+  setReviewCount(items&&items.length?items[0].total_count:0);
+ }).catch(err=>{reviewUi={...reviewUi,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().type==='review')render()})}
+function reloadReviewQueue(){reviewUi={...reviewUi,status:'idle',busyId:''};render()}
+function setReviewFilter(which,value){if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;render()}
+function reviewView(){
+ if(!uiFlag('reviewQueue'))return '<div class="card"><h1>Ждут разбора</h1><p class="mut">Раздел пока недоступен.</p></div>';
+ if(reviewUi.status==='idle')loadReviewQueue();
+ const R=window.dbaReviewQueue;
+ return `<h1>Ждут разбора</h1><div class="card review-card" data-review-screen><p class="mut">Тренировки, которые клиенты выполнили и вы ещё не разобрали. Отметка «Разобрано» убирает тренировку из списка.</p>
+  ${R?R.reviewQueueHtml(reviewUi,{avatarHtml}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
+async function markReviewItem(id){
+ if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
+ reviewUi={...reviewUi,busyId:id};render();
+ try{
+  await window.dbaMarkReviewed(id,'workout');
+  reviewUi={...reviewUi,busyId:'',items:reviewUi.items.filter(i=>i.id!==id)};
+  setReviewCount(reviewCount-1);toast('Тренировка разобрана');updateReviewBadge();
+ }catch(err){reviewUi={...reviewUi,busyId:''};toast(err?.message||String(err))}
+ render()}
+async function markSessionReviewed(){
+ const d=sessionUi.detail;
+ if(!d||sessionUi.reviewBusy||typeof window.dbaMarkReviewed!=='function')return;
+ sessionUi={...sessionUi,reviewBusy:true,message:''};render();
+ try{
+  const at=await window.dbaMarkReviewed(d.id,'workout');
+  if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,detail:{...sessionUi.detail,reviewed_at:at}};
+  reviewUi={...reviewUi,items:reviewUi.items.filter(i=>i.id!==d.id)};
+  toast('Тренировка разобрана');updateReviewBadge();
+ }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,message:err?.message||String(err)}}
+ render()}
 // «Мои подопечные»: строка клиента. Раунд 4 (пункт 5, флаг traineeActivity): сначала самые активные,
 // «Активность: …» под именем и пометка «Неактивен N дн.» после 7 дней без активности.
 function traineeRowsHtml(){
@@ -2421,7 +2487,8 @@ function traineeSessionView(cid,sid){
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
  return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
-  link.status==='active'&&detail.source!=='client'&&detail.status==='planned')}
+  link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
+  +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
 // экран упражнения: план и рекомендация тренера, «В прошлый раз», факт по подходам, таймер отдыха
 // 60/90/120 с. «Завершить тренировку» → опросник → complete_my_session, тренер получает уведомление.
@@ -2624,7 +2691,7 @@ function updateChatBadge(){
  }).catch(()=>{});
 }
 function startChatWatch(){
- updateChatBadge();
+ updateChatBadge();updateReviewBadge();
  if(notifUnsubscribe||typeof window.dbaSubscribeNotifications!=='function')return;
  try{
   notifUnsubscribe=window.dbaSubscribeNotifications(async n=>{
@@ -2634,7 +2701,8 @@ function startChatWatch(){
    if(n.kind==='workout_completed'){
     let text='Клиент выполнил тренировку';
     try{if(typeof window.dbaWorkoutNotificationText==='function')text=await window.dbaWorkoutNotificationText(n)}catch{/* текст по умолчанию */}
-    toast(text);
+    toast(text);updateReviewBadge();
+    if(route.type==='review'){reloadReviewQueue();return}
     if(route.type==='trainee-session'&&route.sessionId===n.workout_session_id&&sessionUi.mode!=='edit'){sessionUi={...NO_SESSION_UI};render()}
     else if(route.type==='trainee'){traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};render()}
     return}
@@ -2664,6 +2732,7 @@ function stopChatWatch(){
  notifUnsubscribe=null;
  teardownChatThread();
  const badge=$('chat-nav-badge');if(badge){badge.hidden=true;badge.textContent=''}
+ setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
 }
 async function openChatWith(userId){
  if(typeof window.dbaStartChatWith!=='function')return toast('Чат пока недоступен');
@@ -2874,7 +2943,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','review','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -2890,6 +2959,7 @@ function routeContent(route){
   case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
   case'trainees':return `<h1>Мои подопечные</h1>${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
+  case'review':return reviewView();
   case'trainee-assign':return traineeAssignView(route.id);
   case'trainee-session':return traineeSessionView(route.id,route.sessionId);
   case'trainee-photos':return traineePhotosView(route.id);
@@ -2951,6 +3021,7 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(next!=='my-session-exercise')lastFact={id:'',status:'idle',fact:null};
  if(next!=='my-workout-new'&&ownNew.key){ownNew={...NO_OWN_NEW};if(workoutMode==='list'&&sessionUi.mode!=='edit')workoutDraft=null}
  if(next==='my-workout-new'&&nextRoute.key!==ownNew.key)ownNew={...NO_OWN_NEW};
+ if(next==='review')reviewUi={...reviewUi,status:'idle',busyId:''};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
  if(next!=='chat-thread')teardownChatThread();
  if(next==='chat')loadChatInbox();

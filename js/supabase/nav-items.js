@@ -31,14 +31,16 @@ export const catalogueLabel = (foods) => (foods ? 'Каталоги упражн
  * App destinations (hash routes of index.html) for a role; '' / unknown = signed out.
  * «Аккаунт» and «Выйти» are added by each page itself.
  * @param {string | null | undefined} role
- * @param {{ foodCatalogue?: boolean, progressPhotos?: boolean }} [opts] defaults to the js/features.js flags
+ * @param {{ foodCatalogue?: boolean, progressPhotos?: boolean, reviewQueue?: boolean }} [opts] defaults to the js/features.js flags
  * @returns {NavItem[]}
  */
-export function navDestinations(role, { foodCatalogue = featureOn('foodCatalogue'), progressPhotos = featureOn('progressPhotos') } = {}) {
+export function navDestinations(role, { foodCatalogue = featureOn('foodCatalogue'), progressPhotos = featureOn('progressPhotos'), reviewQueue = featureOn('reviewQueue') } = {}) {
   const r = role || '';
   /** @type {NavItem[]} */
   const items = [{ href: '#/home', label: 'О приложении' }, { href: '#/clubs', label: 'Каталог клубов' }];
   items.push(...(BY_ROLE[r] || []));
+  // Раунд 4, этап 2 (DBA-M20): «Ждут разбора» right after «Мои подопечные», behind the reviewQueue flag.
+  if (r === 'trainer' && reviewQueue) items.splice(items.findIndex((i) => i.href === '#/trainees') + 1, 0, { href: '#/review', label: 'Ждут разбора' });
   // Раунд 2, правка 7: «Мои фотографии» (progress photos) behind the progressPhotos flag.
   if (r === 'client' && progressPhotos) items.push({ href: '#/photos', label: 'Мои фотографии' });
   if (BY_ROLE[r]) items.push({ href: '#/chat', label: 'Сообщения' });

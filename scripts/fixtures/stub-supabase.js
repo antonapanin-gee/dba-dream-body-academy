@@ -156,6 +156,17 @@ export function createClient() {
           perceived_effort: args.p_effort ?? null });
         return { data: { session_id: sess.id, completed_sets: done }, error: null };
       }
+      // раунд 4, этап 2 (DBA-M20): «Ждут разбора» from S.reviewQueue; «Разобрано» takes the item out.
+      if (fn === 'list_review_queue' && S.reviewQueue) {
+        const rows = S.reviewQueue.filter((r) => !args.p_kind || r.kind === args.p_kind);
+        return { data: rows.slice(0, args.p_limit || 50).map((r) => ({ ...r, total_count: rows.length })), error: null };
+      }
+      if (fn === 'mark_reviewed' && S.reviewQueue) {
+        const at = new Date().toISOString();
+        S.reviewQueue = S.reviewQueue.filter((r) => r.id !== args.p_id);
+        if (S.sessions && S.sessions[args.p_id]) S.sessions[args.p_id].reviewed_at = S.sessions[args.p_id].reviewed_at || at;
+        return { data: at, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },

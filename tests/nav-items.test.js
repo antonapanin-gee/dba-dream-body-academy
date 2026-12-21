@@ -17,10 +17,10 @@ function extract(name) {
   throw new Error(name);
 }
 /** index.html nav() for a role: [href, plain label] without «Аккаунт». @param {string} role */
-function indexNav(role, foodCatalogue = false, progressPhotos = false) {
+function indexNav(role, foodCatalogue = false, progressPhotos = false, reviewQueue = false) {
   const el = { innerHTML: '' };
   new Function('user', '$', 'routeFromHash', 'window', `${extract('nav')}\nnav();`)(
-    role ? { role } : null, () => el, () => ({ key: 'home' }), { DBA_FEATURES: { foodCatalogue, progressPhotos } });
+    role ? { role } : null, () => el, () => ({ key: 'home' }), { DBA_FEATURES: { foodCatalogue, progressPhotos, reviewQueue } });
   return [...el.innerHTML.matchAll(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/g)]
     .map(([, href, label]) => ({ href, label: label.replace(/<[^>]+>/g, '').trim() }))
     .filter((i) => i.label !== 'Аккаунт');
@@ -30,8 +30,10 @@ test('index.html nav() and navDestinations() list the same items for every role'
   for (const role of ['trainer', 'client', 'club', '']) {
     for (const foodCatalogue of [false, true]) {
       for (const progressPhotos of [false, true]) {
-        assert.deepEqual(indexNav(role, foodCatalogue, progressPhotos), navDestinations(role, { foodCatalogue, progressPhotos }),
-          `${role || 'signed out'} foods=${foodCatalogue} photos=${progressPhotos}`);
+        for (const reviewQueue of [false, true]) {
+          assert.deepEqual(indexNav(role, foodCatalogue, progressPhotos, reviewQueue), navDestinations(role, { foodCatalogue, progressPhotos, reviewQueue }),
+            `${role || 'signed out'} foods=${foodCatalogue} photos=${progressPhotos} review=${reviewQueue}`);
+        }
       }
     }
   }

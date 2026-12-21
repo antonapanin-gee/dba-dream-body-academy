@@ -53,4 +53,8 @@ window.DBA_FEATURES = Object.freeze({
   // activity (INACTIVE_DAYS in js/supabase/trainee-activity.js). false = the v1.15.0 list (newest
   // link first, no activity lines).
   traineeActivity: true,
+  // Раунд 4, этап 2 (пункт 2, DBA-M20): «Ждут разбора (N)» in the trainer's menu, the queue screen
+  // #/review (finished assigned workouts of active clients, oldest first) and «Разобрано» there and
+  // in the opened workout. false = no menu item, no screen, no button (the server functions stay).
+  reviewQueue: true,
 });
