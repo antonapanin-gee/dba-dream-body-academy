@@ -31,6 +31,7 @@ import * as club from './club.js';
 import * as traineeActivity from './trainee-activity.js';
 import * as reviewQueue from './review-queue.js';
 import * as reportLinks from './report-links.js';
+import * as checkins from './checkins.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -50,6 +51,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'clubDay', 'clubErrorMessage', 'reminderDefaultsText', 'clubPackagesHtml', 'clubRemindersHtml', 'clubDefaultsNoteHtml', 'clubPeriod', 'clubDashboardHtml', 'auditActionLabel', 'clubAuditHtml', 'clientConsentHtml', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
   'activityState', 'sortByActivity', 'activityLineHtml', 'inactiveSummaryHtml',
   'linkSections', 'sectionsFromList', 'reportLinkUrl', 'tokenFromHash', 'linkState', 'linkExpiryText', 'viewsText', 'reportLinkErrorMessage', 'reportLinkFormHtml', 'reportLinksHtml',
+  'dayIso', 'newQuestion', 'normalizeQuestions', 'questionsProblem', 'frequencyText', 'answersFromForm', 'answerText', 'checkinErrorMessage', 'shortDay', 'answerLinesHtml', 'checkinBuilderHtml', 'trainerCheckinsHtml', 'clientCheckinCardHtml', 'checkinFormHtml',
   'normalizeReviewItem', 'waitingText', 'reviewSummaryLines', 'reviewItemHtml', 'reviewQueueHtml', 'sessionReviewHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
@@ -84,4 +86,5 @@ export const dba = {
   traineeActivity: bind(traineeActivity),
   reviewQueue: bind(reviewQueue),
   reportLinks: bind(reportLinks),
+  checkins: bind(checkins),
 };

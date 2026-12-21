@@ -546,6 +546,25 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .report-link-made{margin-top:var(--space-3);padding:var(--space-3);border-radius:12px;background:#f3f8e8}.report-link-made input{width:100%;font-size:13px}.report-link-actions{display:flex;gap:var(--space-2);margin-top:var(--space-2)}
 .report-links{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-2)}.report-links li{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);overflow-wrap:anywhere}.report-links li[data-state="active"]{border-color:#c9e08a}
 .tag-link-active{background:#e3f0c8}.tag-link-expired,.tag-link-revoked{background:#efefec;color:#5b5f55}
+/* Раунд 4, этап 2, п. 4 (DBA-M21): чек-ины */
+.checkin-builder{display:grid;gap:var(--space-3);margin-top:var(--space-3)}.checkin-builder>label{display:flex;flex-direction:column;gap:4px}
+.checkin-when{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);align-items:center}
+.checkin-when legend{font-weight:600;padding:0 4px}.checkin-days{display:flex;flex-wrap:wrap;gap:var(--space-2);flex-basis:100%}
+.checkin-day,.checkin-req{display:inline-flex;align-items:center;gap:4px}
+.checkin-qs{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-2)}
+.checkin-q{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2)}
+.checkin-q input[type=text]{flex:1 1 180px;min-width:0}.checkin-q select{width:auto;max-width:100%}.checkin-q-del{margin-left:auto}
+.checkin-schedules,.checkin-done,.checkin-today{list-style:none;padding:0;margin:0 0 var(--space-3);display:grid;gap:var(--space-2)}
+.checkin-schedules li,.checkin-done li,.checkin-today li{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.checkin-done li{display:block}.checkin-answers{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:2px var(--space-3);margin:var(--space-2) 0 0}
+.checkin-answers dt{color:#5b5f55}.checkin-answers dd{margin:0;overflow-wrap:anywhere}
+.checkin-history{display:flex;flex-wrap:wrap;gap:6px}.tag-checkin-done{background:#e3f0c8}.tag-checkin-missed{background:#f7dcd6;color:#7a2a1c}.tag-checkin-due{background:#fff1c7}
+.checkin-form{display:grid;gap:var(--space-3)}.checkin-field{display:flex;flex-direction:column;gap:6px;border:0;padding:0;margin:0}
+.checkin-field legend{padding:0;margin-bottom:6px}.checkin-scale{display:flex;flex-wrap:wrap;gap:6px}
+.checkin-scale-opt{position:relative}.checkin-scale-opt input{position:absolute;opacity:0;inset:0}
+.checkin-scale-opt span{display:inline-flex;min-width:44px;min-height:44px;align-items:center;justify-content:center;border:1px solid #cfd6c4;border-radius:10px;font-weight:600}
+.checkin-scale-opt input:checked+span{background:#b8e04a;border-color:#8fb52a}.checkin-scale-opt input:focus-visible+span{outline:2px solid #4c6b12;outline-offset:2px}
+.checkin-num{display:flex;gap:var(--space-2);align-items:center}.checkin-num input{max-width:12rem}
 .report-foot{margin-top:var(--space-4);border-top:1px solid #e2e6dc;padding-top:var(--space-2);font-size:12px;color:#5b5f55}.report-exports{padding-left:18px}
 @media (max-width:600px){.report-sheet{padding:18px 14px}.report-kpis{grid-template-columns:1fr 1fr}.report-table{font-size:12px}.report-table th,.report-table td{padding:4px}}
 @media print{@page{size:A4;margin:14mm}body>*:not(#app){display:none!important}#app{padding:0!important;margin:0!important;max-width:none!important}
@@ -1007,6 +1026,130 @@ document.addEventListener('click',event=>{const t=event.target;
  else if(t.closest?.('[data-report-link-share]')){event.preventDefault();shareReportLink()}
  else{const r=t.closest?.('[data-report-link-revoke]');if(r&&!r.disabled){event.preventDefault();revokeReportLinkNow(r.getAttribute('data-report-link-revoke'))}}});
 document.addEventListener('change',event=>{const s=event.target?.closest?.('[data-report-link-days]');if(s)reportLinkUi={...reportLinkUi,days:Number(s.value)||14}});
+// Раунд 4, этап 2, пункт 4 (DBA-M21 v1.20.0): чек-ины. Тренер — «Чек-ины» в карточке клиента (конструктор
+// вопросов, расписание, свои шаблоны, ответы); клиент — «Чек-ин на сегодня» и форма #/checkin/<id>.
+function checkinsOn(){return uiFlag('checkins')&&!!window.dbaCheckins&&!!window.dbaCheckinsApi}
+const NO_CHECKIN_CARD={clientId:'',status:'idle',schedules:[],rows:[],templates:[],error:'',builder:null,busyId:'',message:''};
+let checkinCard={...NO_CHECKIN_CARD};
+let myCheckins={userId:'',status:'idle',rows:[],error:''};
+const NO_CHECKIN_FORM={id:'',values:{},files:{},photoIds:{},busy:false,message:''};
+let checkinForm={...NO_CHECKIN_FORM};
+let checkinFiles={};
+function loadCheckinCard(clientId){
+ const C=window.dbaCheckins,api=window.dbaCheckinsApi,now=new Date();
+ checkinCard={...NO_CHECKIN_CARD,clientId,status:'loading',builder:checkinCard.clientId===clientId?checkinCard.builder:null};
+ Promise.all([api.listCheckinSchedules(clientId),api.listCheckins({clientId,from:C.dayIso(now,-14),to:C.dayIso(now,0)}),api.listCheckinTemplates()])
+  .then(([schedules,rows,templates])=>{if(checkinCard.clientId!==clientId)return;
+   checkinCard={...checkinCard,status:schedules===null||rows===null?'unavailable':'ready',schedules:schedules||[],rows:rows||[],templates:templates||[]}})
+  .catch(err=>{if(checkinCard.clientId===clientId)checkinCard={...checkinCard,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().type==='trainee')render()})}
+function traineeCheckinBlock(clientId,active){
+ if(!checkinsOn()||user?.role!=='trainer'||!active)return '';
+ if(checkinCard.clientId!==clientId||checkinCard.status==='idle')loadCheckinCard(clientId);
+ if(checkinCard.status==='unavailable')return '';
+ if(checkinCard.status==='loading')return '<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2><p class="mut">Загрузка…</p></section>';
+ if(checkinCard.status==='error')return `<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2><p class="mut">Не удалось загрузить чек-ины: ${esc(checkinCard.error)}</p></section>`;
+ return window.dbaCheckins.trainerCheckinsHtml({schedules:checkinCard.schedules.filter(s=>s.trainer_id===user.id),rows:checkinCard.rows,active,
+  builder:checkinCard.builder?{...checkinCard.builder,templates:checkinCard.templates}:null,busyId:checkinCard.busyId,message:checkinCard.message})}
+function newCheckinBuilder(){const C=window.dbaCheckins;
+ return{title:'',frequency:'daily',weekdays:[1],remindAt:'09:00',startsOn:C.dayIso(new Date()),questions:[C.newQuestion('scale5',1)],templateId:'',saveTemplate:false,busy:false,message:''}}
+function setCheckinBuilder(patch,redraw=true){if(!checkinCard.builder)return;checkinCard={...checkinCard,builder:{...checkinCard.builder,...patch}};if(redraw)render()}
+function setCheckinQuestion(i,patch,redraw=true){const qs=[...(checkinCard.builder?.questions||[])];if(!qs[i])return;qs[i]={...qs[i],...patch};setCheckinBuilder({questions:qs},redraw)}
+async function createCheckinNow(){
+ const C=window.dbaCheckins,api=window.dbaCheckinsApi,b=checkinCard.builder,clientId=checkinCard.clientId;if(!b||b.busy)return;
+ const questions=C.normalizeQuestions(b.questions);
+ const problem=!b.title.trim()?'Укажите название чек-ина.':C.questionsProblem(questions)||(b.frequency==='weekly'&&!b.weekdays.length?'Выберите дни недели.':'')||(!b.startsOn?'Укажите, с какого дня начать.':'');
+ if(problem){setCheckinBuilder({message:problem});return}
+ setCheckinBuilder({busy:true,message:''});
+ try{
+  if(b.saveTemplate){await api.saveCheckinTemplate({title:b.title.trim(),questions});setCheckinBuilder({saveTemplate:false},false)}
+  await api.createCheckinSchedule({clientId,title:b.title.trim(),questions,frequency:b.frequency,weekdays:b.weekdays,remindAt:b.remindAt,startsOn:b.startsOn,templateId:b.templateId||null});
+  checkinCard={...checkinCard,status:'idle',builder:null,message:''};toast('Чек-ин назначен');render();
+ }catch(err){setCheckinBuilder({busy:false,message:C.checkinErrorMessage(err)})}}
+async function stopCheckinNow(id){
+ const C=window.dbaCheckins;if(checkinCard.busyId)return;
+ checkinCard={...checkinCard,busyId:id,message:''};render();
+ try{await window.dbaCheckinsApi.stopCheckinSchedule(id);checkinCard={...checkinCard,busyId:'',status:'idle'};toast('Чек-ин остановлен')}
+ catch(err){checkinCard={...checkinCard,busyId:'',message:C.checkinErrorMessage(err)}}
+ render()}
+function loadMyCheckins(){
+ const C=window.dbaCheckins,api=window.dbaCheckinsApi,uid=user.id,now=new Date();
+ myCheckins={userId:uid,status:'loading',rows:myCheckins.userId===uid?myCheckins.rows:[],error:''};
+ api.listCheckins({clientId:uid,from:C.dayIso(now,-8),to:C.dayIso(now,1)})
+  .then(rows=>{if(myCheckins.userId===uid)myCheckins={userId:uid,status:rows===null?'unavailable':'ready',rows:rows||[],error:''}})
+  .catch(err=>{if(myCheckins.userId===uid)myCheckins={userId:uid,status:'error',rows:[],error:err?.message||String(err)}})
+  .finally(()=>{const t=routeFromHash().type;if(t==='client'||t==='checkin')render()})}
+function myCheckinsState(){
+ if(!checkinsOn()||user?.role!=='client')return 'off';
+ if(myCheckins.userId!==user.id||myCheckins.status==='idle')loadMyCheckins();
+ return myCheckins.status}
+function myCheckinToday(){return myCheckins.rows.find(r=>r.status==='due')?.due_on||window.dbaCheckins.dayIso(new Date())}
+function clientCheckinBlock(){return myCheckinsState()==='ready'?window.dbaCheckins.clientCheckinCardHtml(myCheckins.rows,myCheckinToday()):''}
+function myCheckinView(scheduleId){
+ const back='<p><a class="btnlink btnlink--ghost" href="#/client">← Мои тренировки</a></p>';
+ if(user?.role!=='client')return `<div class="card"><h1>Чек-ин</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
+ const st=myCheckinsState();
+ if(st==='off'||st==='unavailable')return back+'<div class="card"><h1>Чек-ин</h1><p class="mut">Раздел пока недоступен.</p></div>';
+ if(st==='error')return back+`<div class="card"><h1>Чек-ин</h1><p>Не удалось загрузить чек-ин: ${esc(myCheckins.error)}</p></div>`;
+ if(st!=='ready')return back+'<div class="card"><h1>Чек-ин</h1><p class="mut">Загрузка…</p></div>';
+ const C=window.dbaCheckins,today=myCheckinToday();
+ const row=myCheckins.rows.find(r=>r.schedule_id===scheduleId&&r.due_on===today&&(r.status==='due'||r.status==='done'));
+ if(!row)return back+'<div class="card" data-checkin-not-due><h1>Чек-ин</h1><p class="mut">Сегодня этот чек-ин не ожидается.</p></div>';
+ if(row.status==='done')return back+`<h1>${esc(row.title)}</h1><div class="card" data-checkin-sent><p>✓ Чек-ин за сегодня отправлен.</p>${C.answerLinesHtml(row)}</div>`;
+ if(checkinForm.id!==scheduleId){checkinForm={...NO_CHECKIN_FORM,id:scheduleId};checkinFiles={}}
+ return back+`<h1>${esc(row.title)}</h1>`+C.checkinFormHtml(row,checkinForm)}
+async function submitCheckinNow(){
+ const C=window.dbaCheckins,today=myCheckinToday();
+ const row=myCheckins.rows.find(r=>r.schedule_id===checkinForm.id&&r.due_on===today&&r.status==='due');if(!row||checkinForm.busy)return;
+ const values={...checkinForm.values};
+ for(const q of row.questions)if(q.type==='photo'&&(checkinFiles[q.id]||checkinForm.photoIds[q.id]))values[q.id]=checkinForm.photoIds[q.id]||'pending';
+ const {answers,problem}=C.answersFromForm(row.questions,values);
+ if(problem){checkinForm={...checkinForm,message:problem};render();return}
+ checkinForm={...checkinForm,busy:true,message:''};render();
+ try{
+  for(const q of row.questions){
+   if(q.type!=='photo'||!checkinFiles[q.id]||checkinForm.photoIds[q.id])continue;
+   const shrunk=await window.dbaShrinkPhoto(checkinFiles[q.id]);
+   const ph=await window.dbaPhotoApi.uploadProgressPhoto(shrunk.blob,{takenOn:row.due_on,angle:q.angle||'front',width:shrunk.width,height:shrunk.height});
+   checkinForm={...checkinForm,photoIds:{...checkinForm.photoIds,[q.id]:ph.id}}}
+  for(const [k,v] of Object.entries(checkinForm.photoIds))answers[k]=v;
+  await window.dbaCheckinsApi.submitCheckin({scheduleId:row.schedule_id,dueOn:row.due_on,answers});
+  myCheckins={...myCheckins,status:'idle'};checkinForm={...NO_CHECKIN_FORM};checkinFiles={};photosData={...NO_PHOTOS};
+  toast('Чек-ин отправлен');reloadMyCard();navigate('/client');
+ }catch(err){checkinForm={...checkinForm,busy:false,message:C.checkinErrorMessage(err)};render()}}
+document.addEventListener('click',event=>{const t=event.target;if(!t.closest?.('[data-checkin-block],[data-checkin-form]'))return;
+ const at=(sel)=>t.closest(sel);let b;
+ if(at('[data-checkin-new]')){event.preventDefault();checkinCard={...checkinCard,builder:newCheckinBuilder(),message:''};render()}
+ else if(at('[data-checkin-cancel]')){event.preventDefault();checkinCard={...checkinCard,builder:null};render()}
+ else if(at('[data-checkin-q-add]')){event.preventDefault();const qs=checkinCard.builder?.questions||[];if(qs.length<20)setCheckinBuilder({questions:[...qs,window.dbaCheckins.newQuestion('scale5',qs.length+1)]})}
+ else if((b=at('[data-checkin-q-del]'))){event.preventDefault();const i=Number(b.getAttribute('data-checkin-q-del'));setCheckinBuilder({questions:(checkinCard.builder?.questions||[]).filter((_,k)=>k!==i)})}
+ else if(at('[data-checkin-create]')){event.preventDefault();createCheckinNow()}
+ else if((b=at('[data-checkin-stop]'))){event.preventDefault();if(!b.disabled)stopCheckinNow(b.getAttribute('data-checkin-stop'))}
+ else if(at('[data-checkin-submit]')){event.preventDefault();submitCheckinNow()}});
+document.addEventListener('input',event=>{const t=event.target;let v;
+ if(t.matches?.('[data-checkin-title]'))setCheckinBuilder({title:t.value},false);
+ else if((v=t.getAttribute?.('data-checkin-q-label'))!==null&&v!==undefined)setCheckinQuestion(Number(v),{label:t.value},false);
+ else if((v=t.getAttribute?.('data-checkin-q-unit'))!==null&&v!==undefined)setCheckinQuestion(Number(v),{unit:t.value},false);
+ else if((v=t.getAttribute?.('data-checkin-answer'))&&t.type!=='radio')checkinForm={...checkinForm,values:{...checkinForm.values,[v]:t.value}}});
+document.addEventListener('change',event=>{const t=event.target,C=window.dbaCheckins;if(!C)return;let v;
+ if(t.matches?.('[data-checkin-frequency]'))setCheckinBuilder({frequency:t.value});
+ else if((v=t.getAttribute?.('data-checkin-weekday'))){const d=Number(v),cur=checkinCard.builder?.weekdays||[];setCheckinBuilder({weekdays:t.checked?[...new Set([...cur,d])].sort():cur.filter(x=>x!==d)},false)}
+ else if(t.matches?.('[data-checkin-starts]'))setCheckinBuilder({startsOn:t.value},false);
+ else if(t.matches?.('[data-checkin-remind]'))setCheckinBuilder({remindAt:t.value},false);
+ else if(t.matches?.('[data-checkin-save-template]'))setCheckinBuilder({saveTemplate:t.checked},false);
+ else if(t.matches?.('[data-checkin-template]')){const tpl=(checkinCard.templates||[]).find(x=>x.id===t.value);
+  setCheckinBuilder(tpl?{templateId:tpl.id,questions:tpl.questions.map(q=>({...q})),title:checkinCard.builder?.title||tpl.title}:{templateId:''})}
+ else if((v=t.getAttribute?.('data-checkin-q-type'))){const i=Number(v),old=checkinCard.builder?.questions?.[i],q=C.newQuestion(t.value,i+1);
+  if(old?.label&&!['measure','photo'].includes(t.value)&&!['measure','photo'].includes(old.type))q.label=old.label;setCheckinQuestion(i,{...q,unit:undefined,measure:q.measure,angle:q.angle})}
+ else if((v=t.getAttribute?.('data-checkin-q-measure'))){const i=Number(v),old=checkinCard.builder?.questions?.[i];
+  setCheckinQuestion(i,{measure:t.value,label:!old?.label||old.label===C.MEASURES[old.measure]?.label?C.MEASURES[t.value].label:old.label})}
+ else if((v=t.getAttribute?.('data-checkin-q-angle'))){const i=Number(v),old=checkinCard.builder?.questions?.[i];
+  setCheckinQuestion(i,{angle:t.value,label:!old?.label||old.label==='Фото '+C.ANGLES[old.angle]?'Фото '+C.ANGLES[t.value]:old.label})}
+ else if((v=t.getAttribute?.('data-checkin-q-required')))setCheckinQuestion(Number(v),{required:t.checked},false);
+ else if((v=t.getAttribute?.('data-checkin-answer'))&&t.type==='radio')checkinForm={...checkinForm,values:{...checkinForm.values,[v]:t.value}};
+ else if((v=t.getAttribute?.('data-checkin-photo'))){const f=t.files?.[0];const problem=f&&window.dbaPhotos?.photoFileProblem(f);
+  if(problem){t.value='';checkinForm={...checkinForm,message:problem};render();return}
+  if(f){checkinFiles[v]=f;const ids={...checkinForm.photoIds};delete ids[v];checkinForm={...checkinForm,files:{...checkinForm.files,[v]:f.name},photoIds:ids,message:''}}}});
 document.addEventListener('click',event=>{const b=event.target.closest?.('[data-report-print]');if(b){event.preventDefault();if(!b.disabled)printReport()}
  const d=event.target.closest?.('[data-report-download]');if(d){event.preventDefault();if(!d.disabled)downloadReport()}});
 document.addEventListener('submit',event=>{const f=event.target;if(f.matches?.('form[data-report-form]')){event.preventDefault();submitReportForm(f)}});
@@ -1162,6 +1305,7 @@ function routeFromHash(){
  if(page==='client'&&id==='sessions'&&sub&&extra==='exercises'&&detail&&parts.length===5)return{type:'my-session-exercise',sessionId:sub,exerciseId:detail,key:'my-session-exercise:'+sub+':'+detail};
  if(page==='club'&&parts[1]==='report'&&parts[2]&&parts.length===3)return{type:'club-report',id:parts[2],key:'club-report:'+parts[2]};
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
+ if(page==='checkin'&&id&&parts.length===2)return{type:'checkin',id,key:'checkin:'+id};
  if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
  if(page==='admin'&&id==='trainers'&&parts.length===2)return{type:'admin-trainers',key:'admin-trainers'};
  if(page==='admin'&&id==='clubs'&&parts.length===2)return{type:'admin-clubs',key:'admin-clubs'};
@@ -1439,7 +1583,7 @@ function trainerClientDetail(id){
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${traineeCheckinBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
@@ -2027,7 +2171,7 @@ function client(route){
  const nothing=!p.upcoming.length&&!p.recent.length;
  const sessions=clientSessionsCardHtml(p,route?.query||'');
  const reportLink=uiFlag('progressReports')&&(!nothing||p.weight?.length)?'<p><a class="btnlink btnlink--ghost" data-report-link href="#/client/report">Отчёт о прогрессе</a></p>':'';
- return header+intakeReminder()+photoReminder()+clientClubBlock()+myPackageBlock()+reportLink+(nothing?sessions
+ return header+intakeReminder()+clientCheckinBlock()+photoReminder()+clientClubBlock()+myPackageBlock()+reportLink+(nothing?sessions
   :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
@@ -3016,6 +3160,7 @@ function routeContent(route){
   case'trainee-photos':return traineePhotosView(route.id);
   case'trainee-report':return traineeReportView(route.id);
   case'club-report':return clubReportView(route.id);
+  case'checkin':return myCheckinView(route.id);
   case'my-report':return user?.role==='client'?myReportView():`<div class="card"><h1>Отчёт о прогрессе</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'photos':return user?.role==='client'?myPhotosView():`<div class="card"><h1>Мои фотографии</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'photo':return photoView(route.id);
@@ -3062,6 +3207,7 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  // M16/M17: свежие пакет и время начала на каждом входе в экран (клиент мог выполнить тренировку).
  if(next==='trainee-report'||next==='my-report'||next==='club-report')reportUi=null;
  if(next==='my-report')reportLinkUi={...NO_REPORT_LINK};
+ if(next==='trainee')checkinCard={...NO_CHECKIN_CARD};if(next==='client'||next==='checkin')myCheckins={...myCheckins,status:'idle'};
  if(next==='trainee')pkgCard={...NO_PKG_CARD};if(next==='trainees')loadPackageList();if(next==='client')myPkg={userId:'',status:'idle',items:[]};
  if(next==='trainee-session'||next==='my-session')sessionTimeUi={id:'',busy:false,message:''};
  if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};traineeIntakeOpen=''}

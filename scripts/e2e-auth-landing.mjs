@@ -2427,6 +2427,114 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// CI. Раунд 4, этап 2, пункт 4 (DBA-M21 v1.20.0, флаг checkins): тренер назначает чек-ин, клиент отвечает на сегодняшний.
+{
+  const ld = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const Q = [{ id: 'q1', type: 'scale5', label: 'Сон', required: true }, { id: 'q2', type: 'measure', measure: 'weight', label: 'Вес', required: false },
+    { id: 'q3', type: 'text', label: 'Комментарий', required: false }];
+  const trainer = { id: 'tc1', email: 'tc1@example.com', user_metadata: {} };
+  const tProfile = { id: 'tc1', account_role: 'trainer', full_name: 'Тренер Ч', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  const links = [{ id: 'lc1', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cc1', full_name: 'Катя' } }];
+  const progress = { data: { client_id: 'cc1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  for (const width of [1280, 390]) {
+    const rows = [{ schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(-1), status: 'done', response_id: 'r1',
+      submitted_at: new Date().toISOString(), answers: { q1: 4, q2: 70.2, q3: 'Норм' }, questions: Q, reviewed_at: null }];
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cc1', { hashValid: true, user: trainer, storedSession: true, profile: tProfile,
+      tables: { trainer_clients: links, client_packages: [], checkin_templates: [{ id: 'tpl1', title: 'Мой утренний', questions: Q, created_at: '2026-12-01T10:00:00Z' }],
+        checkin_schedules: [{ id: 'sch1', client_id: 'cc1', trainer_id: 'tc1', template_id: null, title: 'Утро', questions_snapshot: Q, frequency: 'daily', weekdays: null,
+          remind_at: '09:00', starts_on: ld(-10), ends_on: null, is_active: true, created_at: '2026-12-10T10:00:00Z' }] },
+      checkinRows: rows, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-checkin-schedules]').waitFor({ timeout: 8000 });
+    check(`CI ${width}px trainer: «Чек-ины» — the schedule «Утро · каждый день» with «Остановить», yesterday's answers`,
+      (await page.textContent('[data-checkin-schedule="sch1"]')).includes('каждый день') && await page.locator('[data-checkin-stop="sch1"]').count() === 1
+      && (await page.textContent('[data-checkin-response="r1"]')).includes('4 из 5') && (await page.textContent('[data-checkin-response="r1"]')).includes('70,2 кг'));
+    if (width === 1280) {
+      await page.click('[data-checkin-new]');
+      await page.locator('[data-checkin-builder]').waitFor({ timeout: 8000 });
+      await page.click('[data-checkin-create]');
+      check('CI trainer: no title → a message, nothing sent', (await page.textContent('[data-checkin-builder] [role="alert"]')).includes('название')
+        && !(await calls(page)).some(([k]) => k === 'rpc.create_checkin_schedule'));
+      await page.fill('[data-checkin-title]', 'Неделя');
+      await page.check('input[data-checkin-frequency][value="weekly"]');
+      await page.locator('[data-checkin-weekday="4"]').waitFor({ timeout: 8000 });
+      await page.check('[data-checkin-weekday="4"]');
+      await page.fill('[data-checkin-q-label="0"]', 'Самочувствие');
+      await page.click('[data-checkin-q-add]');
+      await page.selectOption('[data-checkin-q-type="1"]', 'measure');
+      await page.selectOption('[data-checkin-q-measure="1"]', 'waist');
+      await page.click('[data-checkin-q-add]');
+      await page.selectOption('[data-checkin-q-type="2"]', 'number');
+      await page.fill('[data-checkin-q-label="2"]', 'Шаги');
+      await page.fill('[data-checkin-q-unit="2"]', 'шагов');
+      await page.uncheck('[data-checkin-q-required="2"]');
+      await page.check('[data-checkin-save-template]');
+      await page.click('[data-checkin-create]');
+      await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'rpc.create_checkin_schedule'), null, { timeout: 8000 });
+      await page.locator('[data-checkin-schedule="sch-new-1"]').waitFor({ timeout: 8000 });
+      const made = (await calls(page)).find(([k]) => k === 'rpc.create_checkin_schedule')[1];
+      const tpl = (await calls(page)).find(([k]) => k === 'rpc.save_checkin_template')?.[1];
+      check('CI trainer: create_checkin_schedule — weekly Mon + Thu, 3 questions (scale, waist, steps), the template saved too',
+        made.p_client_id === 'cc1' && made.p_title === 'Неделя' && made.p_frequency === 'weekly' && JSON.stringify(made.p_weekdays) === '[1,4]'
+        && JSON.stringify(made.p_questions) === JSON.stringify([{ id: 'q1', type: 'scale5', label: 'Самочувствие', required: true },
+          { id: 'q2', type: 'measure', label: 'Талия', required: true, measure: 'waist' }, { id: 'q3', type: 'number', label: 'Шаги', required: false, unit: 'шагов' }])
+        && tpl?.p_title === 'Неделя', JSON.stringify(made));
+      check('CI trainer: the new schedule reads «по пн, чт»', (await page.textContent('[data-checkin-schedule="sch-new-1"]')).includes('по пн, чт'));
+      await page.click('[data-checkin-stop="sch1"]');
+      await page.waitForFunction(() => !document.querySelector('[data-checkin-schedule="sch1"]'), null, { timeout: 8000 });
+      check('CI trainer: «Остановить» → stop_checkin_schedule(sch1), it leaves the list',
+        (await calls(page)).find(([k]) => k === 'rpc.stop_checkin_schedule')?.[1]?.p_id === 'sch1');
+    }
+    check(`CI ${width}px trainer: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `checkin-trainer-${width}.png`), fullPage: true });
+    check(`CI ${width}px trainer: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The client: «Чек-ин на сегодня» → the form → submit.
+  for (const width of [390, 1280]) {
+    const rows = [
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(0), status: 'due', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null },
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(-1), status: 'missed', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null },
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(-2), status: 'done', response_id: 'r0', submitted_at: null, answers: { q1: 3 }, questions: Q, reviewed_at: null },
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(1), status: 'upcoming', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null }];
+    const client = { id: 'cc1', email: 'cc1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cc1', account_role: 'client', full_name: 'Катя' }, tables: { trainer_clients: [{ id: 'lc1', started_at: '2026-12-01T10:00:00Z', trainer: { id: 'tc1', full_name: 'Тренер Ч', avatar_url: null } }] },
+      checkinRows: rows, rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-checkin-client]').waitFor({ timeout: 8000 });
+    check(`CI ${width}px client: «Чек-ин на сегодня» — «Утро» with «Заполнить»; history: yesterday missed, the day before sent`,
+      await page.getAttribute('[data-checkin-today="sch1"] a', 'href') === '#/checkin/sch1'
+      && (await page.textContent(`[data-checkin-day="${ld(-1)}"]`)).includes('пропущен') && (await page.textContent(`[data-checkin-day="${ld(-2)}"]`)).includes('отправлен')
+      && await page.locator(`[data-checkin-day="${ld(1)}"]`).count() === 0);
+    await page.click('[data-checkin-today="sch1"] a');
+    await page.locator('[data-checkin-form="sch1"]').waitFor({ timeout: 8000 });
+    check(`CI ${width}px client: the form — 3 fields, scale 1–5, kg`, await page.locator('[data-checkin-field]').count() === 3
+      && await page.locator('input[name="q1"]').count() === 5 && (await page.textContent('[data-checkin-field="q2"]')).includes('кг'));
+    if (width === 390) {
+      await page.click('[data-checkin-submit]');
+      check('CI client: «Сон» is required — a message, nothing sent', (await page.textContent('[data-checkin-form] [role="alert"]')).includes('Сон')
+        && !(await calls(page)).some(([k]) => k === 'rpc.submit_checkin'));
+      await page.click('.checkin-scale-opt:has(input[value="4"])');
+      await page.fill('[data-checkin-answer="q2"]', '69,6');
+      await page.fill('[data-checkin-answer="q3"]', 'Выспалась');
+      await page.click('[data-checkin-submit]');
+      await page.waitForFunction(() => location.hash === '#/client', null, { timeout: 8000 });
+      const sent = (await calls(page)).find(([k]) => k === 'rpc.submit_checkin')?.[1];
+      check('CI client: submit_checkin(sch1, today, {q1: 4, q2: 69.6, q3}) → back to the card', sent?.p_schedule_id === 'sch1' && sent?.p_due_on === ld(0)
+        && JSON.stringify(sent?.p_answers) === JSON.stringify({ q1: 4, q2: 69.6, q3: 'Выспалась' }), JSON.stringify(sent));
+      await page.locator('[data-checkin-today="sch1"][data-status="done"]').waitFor({ timeout: 8000 });
+      check('CI client: today reads «✓ Отправлен»', (await page.textContent('[data-checkin-today="sch1"]')).includes('Отправлен'));
+      await page.goto(BASE + '#/checkin/sch1');
+      await page.locator('[data-checkin-sent]').waitFor({ timeout: 8000 });
+      check('CI client: reopening shows the sent answers', (await page.textContent('[data-checkin-sent]')).includes('69,6 кг'));
+    }
+    check(`CI ${width}px client: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `checkin-client-${width}.png`), fullPage: true });
+    check(`CI ${width}px client: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
