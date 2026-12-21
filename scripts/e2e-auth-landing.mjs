@@ -2201,6 +2201,53 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// TA. Раунд 4, этап 1 (пункт 5, владелец 2026-12-21): «Мои подопечные» — most recently active first,
+// «Активность: …» under every client, «Неактивен N дн.» after 7 days, clients without activity last;
+// the list keeps working (old order) when the activity call fails.
+{
+  const iso = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const links = [
+    { id: 'l-old', status: 'active', started_at: iso(60), client: { id: 'c-old', full_name: 'Олег Давно', avatar_url: null } },
+    { id: 'l-new', status: 'active', started_at: iso(2), client: { id: 'c-new', full_name: 'Нина Новая', avatar_url: null } },
+    { id: 'l-fresh', status: 'active', started_at: iso(40), client: { id: 'c-fresh', full_name: 'Фёдор Сегодня', avatar_url: null } },
+    { id: 'l-idle', status: 'active', started_at: iso(30), client: { id: 'c-idle', full_name: 'Ирина Молчит', avatar_url: null } },
+  ];
+  const activity = [{ client_id: 'c-old', last_activity_at: iso(12) }, { client_id: 'c-fresh', last_activity_at: iso(0.1) },
+    { client_id: 'c-new', last_activity_at: null }, { client_id: 'c-idle', last_activity_at: null }];
+  const trainer = { id: 'tav', email: 'tav@example.com', user_metadata: { account_role: 'trainer' } };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user: trainer, storedSession: true,
+      profile: { id: 'tav', account_role: 'trainer', full_name: 'Тренер AV', trainer_verified_at: '2026-12-01T00:00:00Z' },
+      tables: { trainer_clients: structuredClone(links), client_invitations: [] }, rpc: { list_my_clients_activity: { data: activity, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('[data-trainee-row] [data-activity]', { timeout: 8000 });
+    const order = await page.$$eval('[data-trainee-row]', (els) => els.map((e) => e.getAttribute('data-trainee-row')));
+    check(`TA ${width}px: sorted by activity — today, 12 days ago, then no activity (newest link first)`,
+      order.join(',') === 'c-fresh,c-old,c-new,c-idle', order.join(','));
+    const text = async (id) => (await page.textContent(`[data-trainee-row="${id}"]`)).replace(/\s+/g, ' ');
+    check(`TA ${width}px: «Активность: сегодня», no mark for the active client`, (await text('c-fresh')).includes('Активность: сегодня')
+      && !(await page.locator('[data-trainee-row="c-fresh"] [data-inactive-tag]').count()));
+    check(`TA ${width}px: «Неактивен 12 дн.» (red) for 12 days without activity`, (await text('c-old')).includes('Неактивен 12 дн.')
+      && await page.getAttribute('[data-trainee-row="c-old"]', 'data-inactive') === 'true');
+    check(`TA ${width}px: a link of 30 days without workouts = «Нет активности»; a new client (2 days) is not marked`,
+      (await text('c-idle')).includes('Нет активности') && (await text('c-new')).includes('Тренировок ещё не было')
+      && !(await page.locator('[data-trainee-row="c-new"] [data-inactive-tag]').count()));
+    check(`TA ${width}px: summary «Неактивны больше 7 дней: 2»`, (await page.textContent('[data-inactive-summary]')).replace(/\s+/g, ' ').includes('Неактивны больше 7 дней: 2'));
+    check(`TA ${width}px: one activity call`, (await calls(page)).filter(([k]) => k === 'rpc.list_my_clients_activity').length >= 1);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `trainees-activity-${width}.png`), fullPage: true });
+    check(`TA ${width}px: no horizontal overflow, no page errors`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // The activity call fails: the list still shows every client (old order), no activity lines.
+  const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user: trainer, storedSession: true,
+    profile: { id: 'tav', account_role: 'trainer', full_name: 'Тренер AV', trainer_verified_at: '2026-12-01T00:00:00Z' },
+    tables: { trainer_clients: structuredClone(links), client_invitations: [] },
+    rpc: { list_my_clients_activity: { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } } } });
+  await page.waitForSelector('[data-trainee-row]', { timeout: 8000 });
+  check('TA: without the activity function the list stays (4 clients, no activity lines, no errors)', await page.locator('[data-trainee-row]').count() === 4
+    && !(await page.locator('[data-activity]').count()) && errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

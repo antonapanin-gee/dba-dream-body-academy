@@ -85,6 +85,18 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **[ASSUMPTION]** When a club admin pairs a trainer with a client, the client confirms (the trainer is assumed to agree as club staff).
 - **The client's own card `#/client` (bug fix, owner-approved 2026-12-17):** always about the signed-in user (`auth.uid()`), never seed data. Header: the client's name (not «Клиент · <имя>»), «Тренер: <имя>» from the **active** `trainer_clients` link, linking to the trainer card `#/trainers/<id>`, and «Написать тренеру» (opens the direct dialog, DBA-M09/M10); without an active trainer — «Тренер пока не назначен». Body: workouts and progress from `get_trainee_progress(auth.uid())` (DBA-M08); until the trainer assigns anything — «Тренер пока ничего не назначил» (no package, workouts or progress). Package and KBJU blocks return when assignments for them are in Supabase (DBA-M13/M07). Code: `js/supabase/my-trainer.js`, `js/supabase/client-card-view.js`; tests `tests/client-card.test.js`, `supabase/tests/130_client_card.sql`, browser scenario M in `scripts/e2e-auth-landing.mjs`, live `scripts/e2e-client-card.mjs` (workflow «Supabase app check» → `client-card-e2e`).
 - **Trainee card, task 3 (owner-approved 2026-12-17):** on `#/trainees/<id>` the questionnaire (DBA-M02) is **collapsed by default** — one full-width «Анкета» row button with its status («заполнена» / «заполнена частично» / «не заполнена»), `aria-expanded`; a press opens the answers, a second press closes them; another client's card opens collapsed again (state `traineeIntakeOpen`, not `<details>`, because the page re-renders). Every workout under «Тренировки» (upcoming and finished, on the trainer's and the client's own card) is a row-link that opens the workout itself (DBA-M06 below).
+- **«Мои подопечные» по активности (раунд 4, этап 1, v1.17.0, owner-approved 2026-12-21; флаг `traineeActivity`):**
+  - **Order:** the active clients are sorted by the last activity, most recent first; clients without activity go last, newest link first.
+  - **Activity line:** under every name — «Активность: сегодня / вчера / N дн. назад / 12 дек.».
+  - **Marks:**
+    - more than **7 days** without activity (`INACTIVE_DAYS` in `js/supabase/trainee-activity.js`) → red tag «Неактивен N дн.»;
+    - never trained and linked more than 7 days ago → «Нет активности»;
+    - a new client (linked less than 7 days ago) is not marked.
+  - **Summary** above the list: «Неактивны больше 7 дней: N».
+  - **Data:** one RPC `list_my_clients_activity()` (migration `20261221150000`, SECURITY INVOKER; only the caller's active links).
+    - Last activity = the latest of «finished / started a workout» (as «Последняя активность» on the card) and «ticked a set».
+    - Without the RPC (older database) the list keeps the old order.
+  - SQL test `267_clients_activity.sql`; live check `trainees-activity-e2e`.
 
 ## DBA-M05 — Workout programs & templates
 - **Purpose:** Exercise catalogue, trainer's reusable workouts ("constructor" blocks), multi-week programs.

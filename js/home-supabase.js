@@ -27,6 +27,7 @@ import * as progressReportView from './supabase/progress-report.js';
 import * as clubView from './supabase/club.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
+import * as traineeActivityView from './supabase/trainee-activity.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -567,6 +568,9 @@ win().dbaListTrainerData = () => Promise.all([
   dba.accounts.listMyClients(),
   dba.accounts.listMyClientInvitations(),
 ]);
+// Раунд 4 (пункт 5): the last activity of every active client — sort and «Неактивен» (null = no RPC yet).
+win().dbaListClientsActivity = () => dba.traineeActivity.listMyClientsActivity();
+win().dbaTraineeActivity = traineeActivityView;
 win().dbaCopyClientInviteLink = (invitationId) => dba.accounts.getClientInviteLink(invitationId);
 win().dbaAcceptClientInvite = async (invitation) => {
   const result = await dba.accounts.acceptClientInvite(invitation);

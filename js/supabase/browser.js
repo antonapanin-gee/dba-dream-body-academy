@@ -28,6 +28,7 @@ import * as packages from './packages.js';
 import * as reminders from './reminders.js';
 import * as progressReport from './progress-report.js';
 import * as club from './club.js';
+import * as traineeActivity from './trainee-activity.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -45,6 +46,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'reportPeriod', 'reportDefaultSections', 'reportSectionList', 'reportPeriodProblem', 'reportErrorMessage', 'reportDate', 'reportDeltaText', 'reportFileName', 'reportFormHtml', 'reportSheetHtml', 'reportExportsHtml', 'reportShortDate', 'reportNumber', 'reportWorkoutsWord',
   'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
   'clubDay', 'clubErrorMessage', 'reminderDefaultsText', 'clubPackagesHtml', 'clubRemindersHtml', 'clubDefaultsNoteHtml', 'clubPeriod', 'clubDashboardHtml', 'auditActionLabel', 'clubAuditHtml', 'clientConsentHtml', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
+  'activityState', 'sortByActivity', 'activityLineHtml', 'inactiveSummaryHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
 /** @param {Record<string, any>} mod */
@@ -75,4 +77,5 @@ export const dba = {
   reminders: bind(reminders),
   progressReport: bind(progressReport),
   club: bind(club),
+  traineeActivity: bind(traineeActivity),
 };
