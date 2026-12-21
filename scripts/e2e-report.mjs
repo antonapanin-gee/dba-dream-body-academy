@@ -3,8 +3,10 @@
 //   tonnage, the weight change, working weights) has NO photos and NO package; ticking «Фото» brings the
 //   first / last photo through signed links, ticking «Пакет» the package; «Печать / сохранить PDF» writes
 //   the export to the journal (who, period, sections) and prints; the print layout is rendered to a
-//   real PDF (Chromium page.pdf) that holds only the sheet. The client opens their own report (390 px)
-//   and sees the trainer's export in report_exports. When the client hides photos from the trainer, the
+//   real PDF (Chromium page.pdf) that holds only the sheet. M18-2 «Скачать PDF» downloads a file built
+//   in the browser; pdfjs reads it back (text in Cyrillic, page numbers, the 2 ticked photos, nothing
+//   from the questionnaire). The client opens their own report (390 px) and «Кто выгружал мои отчёты».
+//   A former trainer (the link ended) is refused. When the client hides photos from the trainer, the
 //   trainer's report says so and carries none. A stranger gets 42501 and sees no journal rows.
 // Temporary users are created and deleted with the admin key (the photos are removed from Storage);
 // everything the app does uses the public key. No e-mail is sent (…@example.com).
@@ -13,11 +15,11 @@
 import { chromium } from 'playwright';
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createDbaClient } from '../js/supabase/client.js';
 import { signIn } from '../js/supabase/auth.js';
-import { requestTrainerClient, respondTrainerClient } from '../js/supabase/accounts.js';
+import { endTrainerClient, requestTrainerClient, respondTrainerClient } from '../js/supabase/accounts.js';
 import { createWorkoutTemplate, listExercises } from '../js/supabase/workouts.js';
 import { assignTemplate } from '../js/supabase/trainee-assign.js';
 import { getSessionDetail } from '../js/supabase/session-editor.js';
@@ -164,6 +166,25 @@ try {
   const tExports = await listReportExports(trainerApi, clientId);
   check('journal: one export — trainer, period, the shown sections', tExports.length === 1 && tExports[0].generated_by === trainerId && tExports[0].generated_by_name === 'Тренер Отчётов'
     && JSON.stringify(tExports[0].sections) === JSON.stringify(['summary', 'weight', 'exercises', 'photos', 'package']), JSON.stringify(tExports.map((x) => x.sections)));
+  // M18-2 «Скачать PDF»: a real file built in the browser — read back with pdfjs
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-report-download]')]);
+  const file = new Uint8Array(await readFile(await download.path()));
+  if (shotDir) await writeFile(path.join(shotDir, 'report-download.pdf'), file);
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: file.slice(), useSystemFonts: false }).promise;
+  let pdfText = '', images = 0;
+  for (let n = 1; n <= doc.numPages; n++) {
+    const pg = await doc.getPage(n);
+    pdfText += ` ${(await pg.getTextContent()).items.map((i) => i.str).join(' ')}`;
+    images += (await pg.getOperatorList()).fnArray.filter((f) => f === pdfjs.OPS.paintImageXObject).length;
+  }
+  check(`«Скачать PDF»: «${download.suggestedFilename()}», a real PDF of ${doc.numPages} page(s)`, Buffer.from(file.subarray(0, 5)).toString() === '%PDF-'
+    && /^DBA-otchet-Klient-Otchetov-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.pdf$/.test(download.suggestedFilename()) && doc.numPages >= 1 && doc.numPages <= 4);
+  check('PDF text: «Отчёт о прогрессе», the client, the trainer, «стр. 1 из», Cyrillic as text', pdfText.includes('Отчёт о прогрессе') && pdfText.includes('Клиент Отчётов')
+    && pdfText.includes('Тренер Отчётов') && pdfText.includes('стр. 1 из') && pdfText.includes('−1,5 кг'), pdfText.slice(0, 160));
+  check('PDF: the two ticked photos are in the file, nothing from the questionnaire', images === 2 && !/анкет|PAR-Q|давлен|травм/i.test(pdfText), `images ${images}`);
+  const tExports2 = await listReportExports(trainerApi, clientId);
+  check('journal: the download is the second export', tExports2.length === 2 && (await page.textContent('.report-message')).includes('PDF скачан'));
   // the print layout as a real PDF: only the sheet
   await page.emulateMedia({ media: 'print' });
   check('print layout: only the sheet is visible', await page.isVisible('[data-report-sheet]') && !(await page.isVisible('form[data-report-form]')) && !(await page.isVisible('.report-back')));
@@ -192,7 +213,10 @@ try {
   check('client 390px: no horizontal overflow', await cpage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   if (shotDir) await cpage.screenshot({ path: path.join(shotDir, 'report-client-390.png'), fullPage: true });
   const cExports = await listReportExports(clientApi, clientId);
-  check('client: sees who exported their report (the trainer)', cExports.length === 1 && cExports[0].generated_by_name === 'Тренер Отчётов');
+  check('client: sees who exported their report (the trainer)', cExports.length === 2 && cExports.every((x) => x.generated_by_name === 'Тренер Отчётов'));
+  await cpage.waitForSelector('[data-report-journal] [data-report-exports]', { timeout: 30000 });
+  check('client 390px: «Кто выгружал мои отчёты» lists the trainer twice', (await cpage.locator('[data-report-exports] li').count()) === 2
+    && (await cpage.textContent('[data-report-journal]')).includes('Тренер Отчётов'));
   check('client: no page errors', cerrors.length === 0, cerrors.join('; '));
 
   // ---- the client hides photos: the trainer's report carries none
@@ -202,6 +226,12 @@ try {
   const own = await getProgressReport(clientApi, { clientId, from: utcDay(daysAgo(27)), to: utcDay(new Date()), photos: true });
   check('the client still gets their own photos', own.photos?.count === 2);
   check('the report carries nothing from the questionnaire', !/intake|medical|injur|pressure/i.test(JSON.stringify(own)));
+
+  // ---- a former trainer: the link ends, the report is refused, their own journal stays
+  await endTrainerClient(trainerApi, link.id);
+  const former = await getProgressReport(trainerApi, { clientId, from: utcDay(daysAgo(27)), to: utcDay(new Date()) }).then(() => 'allowed', (e) => e?.code || String(e?.message || e));
+  check('former trainer: get_progress_report refused (42501)', former === '42501' || /only the client or their active trainer/.test(former), former);
+  check('former trainer: still sees the exports they made', (await listReportExports(trainerApi, clientId)).length === 2);
 
   // ---- a stranger
   const strangerReport = await getProgressReport(otherApi, { clientId, from: utcDay(daysAgo(27)), to: utcDay(new Date()) }).then(() => 'allowed', (e) => e?.code || String(e?.message || e));

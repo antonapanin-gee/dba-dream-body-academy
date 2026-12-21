@@ -53,7 +53,9 @@ test('reportDate / reportDeltaText / reportFileName', () => {
   assert.equal(reportDeltaText(1), '+1 кг');
   assert.equal(reportDeltaText(0), 'без изменений');
   assert.equal(reportDeltaText(null), '—');
-  assert.equal(reportFileName(report()), 'DBA-отчёт-Анна-Петрова-2026-11-24-2026-12-21.pdf');
+  assert.equal(reportFileName(report()), 'DBA-otchet-Anna-Petrova-2026-11-24-2026-12-21.pdf');
+  assert.equal(reportFileName(/** @type {any} */ ({ client: { full_name: 'Щукина Юлия-Ёлка' }, period: { from: 'a', to: 'b' } })), 'DBA-otchet-Shchukina-Yuliya-Elka-a-b.pdf');
+  assert.equal(reportFileName(/** @type {any} */ ({ client: null, period: { from: 'a', to: 'b' } })), 'DBA-otchet-client-a-b.pdf');
 });
 
 test('reportFormHtml: presets, custom dates, disabled summary, print only when ready', () => {
@@ -63,11 +65,12 @@ test('reportFormHtml: presets, custom dates, disabled summary, print only when r
   assert.match(html, /<option value="4" selected>/);
   assert.match(html, /name="sec-summary" checked disabled/);
   assert.doesNotMatch(html, /name="sec-photos" checked/);
-  assert.doesNotMatch(html, /data-report-print/);
+  assert.doesNotMatch(html, /data-report-(print|download)/);
   assert.doesNotMatch(html, /id="report-from"/);
   const custom = reportFormHtml({ ...ui, preset: 'custom', canExport: true, message: 'Готово <ok>' });
   assert.match(custom, /id="report-from"[^>]*value="2026-11-24"/);
-  assert.match(custom, /data-report-print/);
+  assert.match(custom, /data-report-download[^>]*>Скачать PDF/);
+  assert.match(custom, /data-report-print[^>]*>Печать</);
   assert.match(custom, /Готово &lt;ok&gt;/);
 });
 

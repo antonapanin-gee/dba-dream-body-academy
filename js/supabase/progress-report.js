@@ -104,27 +104,39 @@ export function reportDate(day) {
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : '';
 }
 /** «20.12» @param {string} day */
-const shortDate = (day) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(day || ''); return m ? `${m[2]}.${m[1]}` : ''; };
+export const reportShortDate = (day) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(day || ''); return m ? `${m[2]}.${m[1]}` : ''; };
 /** @param {number | null | undefined} n @param {number} [digits] */
-const num = (n, digits = 1) => (n === null || n === undefined || Number.isNaN(Number(n)) ? '—'
+export const reportNumber = (n, digits = 1) => (n === null || n === undefined || Number.isNaN(Number(n)) ? '—'
   : Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits }));
 /** «−2,5 кг» / «+1 кг» / «без изменений» @param {number | null | undefined} d */
 export function reportDeltaText(d) {
   if (d === null || d === undefined) return '—';
   if (Number(d) === 0) return 'без изменений';
-  return `${Number(d) > 0 ? '+' : '−'}${num(Math.abs(Number(d)))} кг`;
+  return `${Number(d) > 0 ? '+' : '−'}${reportNumber(Math.abs(Number(d)))} кг`;
 }
 /** @param {number} n */
-const workoutsWord = (n) => {
+export const reportWorkoutsWord = (n) => {
   const t = Math.abs(n) % 100; const o = t % 10;
   if (t > 10 && t < 20) return 'тренировок';
   return o === 1 ? 'тренировка' : o >= 2 && o <= 4 ? 'тренировки' : 'тренировок';
 };
 
-/** The file / document name. @param {ProgressReport} r */
+const TRANSLIT = /** @type {Record<string, string>} */ ({
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p',
+  р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+});
+/**
+ * The file name, ASCII only (a non-ASCII download name falls back to «download» in some browsers):
+ * «DBA-otchet-Anna-Petrova-2026-11-24-2026-12-21.pdf». @param {ProgressReport} r
+ */
 export function reportFileName(r) {
-  const name = String(r?.client?.full_name || 'клиент').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'клиент';
-  return `DBA-отчёт-${name}-${r?.period?.from || ''}-${r?.period?.to || ''}.pdf`;
+  const latin = [...String(r?.client?.full_name || '')].map((c) => {
+    const low = c.toLowerCase(), t = TRANSLIT[low];
+    if (t === undefined) return c;
+    return c !== low && t ? t[0].toUpperCase() + t.slice(1) : t;
+  }).join('');
+  const name = latin.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'client';
+  return `DBA-otchet-${name}-${r?.period?.from || ''}-${r?.period?.to || ''}.pdf`;
 }
 
 /**
@@ -145,7 +157,8 @@ export function reportFormHtml(ui) {
  <fieldset class="report-sections"><legend>Разделы</legend>${REPORT_SECTIONS.map(box).join('')}</fieldset>
  <p class="mut">Медицинский блок анкеты и переписка в отчёт не попадают. Фото — только если отмечено.</p>
  <div class="row"><button class="pri" type="submit"${busy}>Сформировать</button>
- ${ui.canExport ? `<button type="button" data-report-print${ui.exporting || ui.busy ? ' disabled' : ''}>Печать / сохранить PDF</button>` : ''}</div>
+ ${ui.canExport ? `<button type="button" data-report-download${ui.exporting || ui.busy ? ' disabled' : ''}>Скачать PDF</button>
+ <button type="button" data-report-print${ui.exporting || ui.busy ? ' disabled' : ''}>Печать</button>` : ''}</div>
  ${ui.message ? `<p class="mut report-message" role="status">${esc(ui.message)}</p>` : ''}
 </form>`;
 }
@@ -161,7 +174,7 @@ function weightSvg(points) {
   return `<svg class="report-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Вес за период">
   <path d="${path}" fill="none" stroke="#5f8f1c" stroke-width="2.5"/>
   ${xy.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#5f8f1c"/>`).join('')}
-  <text x="${pad}" y="14" font-size="11" fill="#5b5f55">${esc(num(max))} кг</text><text x="${pad}" y="${h - 6}" font-size="11" fill="#5b5f55">${esc(num(min))} кг</text>
+  <text x="${pad}" y="14" font-size="11" fill="#5b5f55">${esc(reportNumber(max))} кг</text><text x="${pad}" y="${h - 6}" font-size="11" fill="#5b5f55">${esc(reportNumber(min))} кг</text>
  </svg>`;
 }
 
@@ -176,13 +189,13 @@ function weeksSvg(weeks) {
     const ph = (Number(x.planned) / max) * (h - 2 * pad), dh = (Number(x.completed) / max) * (h - 2 * pad);
     return `<rect x="${cx.toFixed(1)}" y="${(h - pad - ph).toFixed(1)}" width="${bw.toFixed(1)}" height="${ph.toFixed(1)}" fill="#e2e6dc"/>
   <rect x="${cx.toFixed(1)}" y="${(h - pad - dh).toFixed(1)}" width="${bw.toFixed(1)}" height="${dh.toFixed(1)}" fill="#9fc92e"/>
-  <text x="${cx.toFixed(1)}" y="${h - 5}" font-size="10" fill="#5b5f55">${esc(shortDate(x.week_start))}</text>`;
+  <text x="${cx.toFixed(1)}" y="${h - 5}" font-size="10" fill="#5b5f55">${esc(reportShortDate(x.week_start))}</text>`;
   }).join('')}
  </svg>`;
 }
 
 /** @param {ReportExec | null | undefined} e */
-const execText = (e) => (e ? `${esc(num(e.top_weight))} кг × ${esc(e.top_reps ?? '—')} · ${esc(e.sets)} подх. <span class="mut">${esc(shortDate(e.on))}</span>` : '—');
+const execText = (e) => (e ? `${esc(reportNumber(e.top_weight))} кг × ${esc(e.top_reps ?? '—')} · ${esc(e.sets)} подх. <span class="mut">${esc(reportShortDate(e.on))}</span>` : '—');
 
 /**
  * The report as an A4 sheet (screen preview and print).
@@ -198,27 +211,27 @@ export function reportSheetHtml(r, { sections, photoUrls = {}, generatedOn = '' 
   <p class="report-who"><b data-report-client>${esc(r.client?.full_name || 'Клиент')}</b>${r.trainer?.full_name ? ` · тренер ${esc(r.trainer.full_name)}` : ''}</p>
   <p class="mut">Период: ${esc(reportDate(r.period?.from))} — ${esc(reportDate(r.period?.to))}</p></header>`);
   parts.push(`<section class="report-sec" data-report-sec="summary"><h3>Сводка</h3><div class="report-kpis">
-  <div><b data-report-done>${esc(s.completed ?? 0)}</b><span>из ${esc(s.planned ?? 0)} ${workoutsWord(Number(s.planned ?? 0))}</span></div>
+  <div><b data-report-done>${esc(s.completed ?? 0)}</b><span>из ${esc(s.planned ?? 0)} ${reportWorkoutsWord(Number(s.planned ?? 0))}</span></div>
   <div><b>${s.adherence_pct === null || s.adherence_pct === undefined ? '—' : esc(s.adherence_pct) + ' %'}</b><span>выполнено</span></div>
-  <div><b>${esc(num(s.tonnage_kg, 0))} кг</b><span>тоннаж</span></div>
-  <div><b data-report-delta>${esc(reportDeltaText(s.weight_delta))}</b><span>вес${s.weight_start !== null && s.weight_start !== undefined ? ` ${esc(num(s.weight_start))} → ${esc(num(s.weight_end))} кг` : ''}</span></div>
+  <div><b>${esc(reportNumber(s.tonnage_kg, 0))} кг</b><span>тоннаж</span></div>
+  <div><b data-report-delta>${esc(reportDeltaText(s.weight_delta))}</b><span>вес${s.weight_start !== null && s.weight_start !== undefined ? ` ${esc(reportNumber(s.weight_start))} → ${esc(reportNumber(s.weight_end))} кг` : ''}</span></div>
  </div>${s.skipped ? `<p class="mut">Пропущено: ${esc(s.skipped)}</p>` : ''}</section>`);
   if (sections.weight) {
     parts.push(`<section class="report-sec" data-report-sec="weight"><h3>Вес</h3>${r.weight?.length
-      ? `${weightSvg(r.weight)}<table class="report-table"><tr><th>Дата</th><th>Вес</th></tr>${r.weight.map((p) => `<tr><td>${esc(reportDate(String(p.measured_at).slice(0, 10)))}</td><td>${esc(num(p.weight_kg))} кг</td></tr>`).join('')}</table>`
+      ? `${weightSvg(r.weight)}<table class="report-table"><tr><th>Дата</th><th>Вес</th></tr>${r.weight.map((p) => `<tr><td>${esc(reportDate(String(p.measured_at).slice(0, 10)))}</td><td>${esc(reportNumber(p.weight_kg))} кг</td></tr>`).join('')}</table>`
       : '<p class="mut">За период замеров веса нет.</p>'}</section>`);
   }
   if (sections.exercises) {
     parts.push(`<section class="report-sec" data-report-sec="exercises"><h3>Рабочие веса</h3>${r.exercises?.length
       ? `<table class="report-table"><tr><th>Упражнение</th><th>Раз</th><th>В начале</th><th>В конце</th><th>План</th><th>Лучший</th></tr>${r.exercises.map((x) => `<tr data-report-exercise>
    <td>${esc(x.name)}</td><td>${esc(x.times)}</td><td>${execText(x.first)}</td><td>${execText(x.last)}</td>
-   <td>${x.last?.plan_weight === null || x.last?.plan_weight === undefined ? '—' : esc(num(x.last.plan_weight)) + ' кг'}</td>
-   <td>${x.best?.weight === null || x.best?.weight === undefined ? '—' : `${esc(num(x.best.weight))} кг × ${esc(x.best.reps ?? '—')}`}</td></tr>`).join('')}</table>`
+   <td>${x.last?.plan_weight === null || x.last?.plan_weight === undefined ? '—' : esc(reportNumber(x.last.plan_weight)) + ' кг'}</td>
+   <td>${x.best?.weight === null || x.best?.weight === undefined ? '—' : `${esc(reportNumber(x.best.weight))} кг × ${esc(x.best.reps ?? '—')}`}</td></tr>`).join('')}</table>`
       : '<p class="mut">За период выполненных упражнений нет.</p>'}</section>`);
   }
   if (sections.weeks) {
     parts.push(`<section class="report-sec" data-report-sec="weeks"><h3>Недели</h3>${weeksSvg(r.weeks)}
-  <table class="report-table"><tr><th>Неделя с</th><th>Выполнено / план</th><th>Тоннаж</th></tr>${(r.weeks || []).map((w) => `<tr><td>${esc(reportDate(w.week_start))}</td><td>${esc(w.completed)} / ${esc(w.planned)}</td><td>${esc(num(w.tonnage_kg, 0))} кг</td></tr>`).join('')}</table></section>`);
+  <table class="report-table"><tr><th>Неделя с</th><th>Выполнено / план</th><th>Тоннаж</th></tr>${(r.weeks || []).map((w) => `<tr><td>${esc(reportDate(w.week_start))}</td><td>${esc(w.completed)} / ${esc(w.planned)}</td><td>${esc(reportNumber(w.tonnage_kg, 0))} кг</td></tr>`).join('')}</table></section>`);
   }
   if (sections.photos) {
     const ph = r.photos;
