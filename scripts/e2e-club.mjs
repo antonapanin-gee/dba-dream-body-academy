@@ -44,7 +44,7 @@ async function sql(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
   });
-  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status} ${(await res.text()).slice(0, 160)}`);
   return res.json();
 }
 const lit = (v) => `'${String(v).replaceAll("'", "''")}'`;
@@ -100,7 +100,7 @@ try {
   const soloId = await createUser(mail('solo'), 'trainer', 'Одиночный Тренер E2E');
   const soloClientId = await createUser(mail('soloclient'), 'client', 'Клиент Одиночки E2E');
   await sql(`update public.profiles set trainer_verified_at = now() where id in (${[trainerId, trainer2Id, soloId].map(lit).join(', ')})`);
-  await sql(`insert into public.trainer_clients (trainer_id, client_id, status, requested_by) values (${lit(soloId)}, ${lit(soloClientId)}, 'active', ${lit(soloId)})`);
+  await sql(`insert into public.trainer_clients (trainer_id, client_id, status, requested_by, started_at) values (${lit(soloId)}, ${lit(soloClientId)}, 'active', ${lit(soloId)}, now())`);
   check('temporary club owner, platform admin, stranger, 2 club trainers, a solo trainer with a client', created.length === 7);
 
   // ---------------------------------------------------------------- 1. a new club is pending
