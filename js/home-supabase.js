@@ -32,6 +32,7 @@ import * as reviewQueueView from './supabase/review-queue.js';
 import * as reportLinksView from './supabase/report-links.js';
 import * as checkinsView from './supabase/checkins.js';
 import * as exerciseVideoView from './supabase/exercise-video.js';
+import * as trainerWeekView from './supabase/trainer-week.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -697,6 +698,9 @@ win().dbaReportLinksApi = dba.reportLinks;
 // Раунд 4, этап 2 (п. 4, DBA-M21): check-ins — constructor, schedules, the client's form.
 win().dbaCheckins = checkinsView;
 win().dbaCheckinsApi = dba.checkins;
+// Раунд 4, этап 2 (п. 7, DBA-M11): the trainer's week calendar «Календарь».
+win().dbaTrainerWeek = trainerWeekView;
+win().dbaTrainerWeekApi = dba.trainerWeek;
 // Раунд 3, этап 3: M19-2 club mode (pure views + bound services).
 win().dbaClub = clubView;
 win().dbaClubApi = dba.club;
