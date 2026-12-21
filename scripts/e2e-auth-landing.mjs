@@ -2033,6 +2033,71 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     }
   }
 }
+// CP. Раунд 3, этап 3 — DBA-M19-3: пакеты клиентов клуба, касса отмечает оплату (решение 4),
+// напоминания клуба по умолчанию, заметка у тренера без своих настроек.
+{
+  const V = '2026-12-01T00:00:00Z';
+  const overview = {
+    club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V, is_active: true }, my_role: 'admin',
+    members: [{ membership_id: 'm1', user_id: 't1', full_name: 'Тренер Активный', role: 'trainer', status: 'active', joined_at: V }],
+    clients: [{ link_id: 'l1', client_id: 'k1', client_name: 'Клиент Клуба', trainer_id: 't1', trainer_name: 'Тренер Активный', status: 'active', started_at: V }],
+    pending_proposals: 0,
+    packages: [
+      { id: 'p1', client_id: 'k1', client_name: 'Клиент Клуба', trainer_name: 'Тренер Активный', title: 'Пакет 8', sessions_total: 8, sessions_used: 3, ends_on: '2027-01-20', paid_at: null },
+      { id: 'p2', client_id: 'k2', client_name: 'Вторая Клиентка', trainer_name: 'Тренер Активный', title: 'Пакет 4', sessions_total: 4, sessions_used: 1, paid_at: '2026-12-20T10:00:00Z', paid_by_name: 'Тренер Активный' },
+    ],
+    reminder_defaults: null,
+  };
+  const adminState = { hashValid: true, user: { id: 'ca9', email: 'ca9@example.com', user_metadata: { account_role: 'club' } }, storedSession: true,
+    profile: { id: 'ca9', account_role: 'club', full_name: 'Касса Студии' },
+    tables: { club_memberships: [{ id: 'ad', club_id: 'c1', role: 'admin', status: 'active', club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V } }] },
+    rpc: { get_club_overview: { data: overview, error: null }, set_package_paid: { data: {}, error: null }, set_club_reminder_defaults: { data: {}, error: null } } };
+  const rpcCall = (page, fn) => page.waitForFunction((f) => window.__stub.calls.find(([k]) => k === 'rpc.' + f)?.[1], fn, { timeout: 8000 }).then((h) => h.jsonValue());
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/club', adminState);
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-club-packages]').waitFor({ timeout: 8000 });
+    const box = await page.textContent('[data-club-packages]');
+    check(`CP ${width}px admin: packages — unpaid count, who marked the paid one`, (await page.textContent('[data-club-unpaid-count]')).includes('1')
+      && box.includes('Пакет 8') && box.includes('осталось 5 из 8') && box.includes('Вторая Клиентка') && !box.includes('@'));
+    check(`CP ${width}px admin: reminder defaults shown as off`, (await page.textContent('[data-club-reminders]')).includes('Сейчас: выключены'));
+    check(`CP ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `club-packages-${width}.png`), fullPage: true });
+    if (width === 390) { check('CP 390px admin: no page errors', errors.length === 0, errors.join('; ')); await ctx.close(); continue; }
+    await page.click('[data-club-paid="p1"]');
+    const paid = await rpcCall(page, 'set_package_paid');
+    check('CP admin: «Отметить оплату» → set_package_paid(p1, true)', paid.p_id === 'p1' && paid.p_paid === true, JSON.stringify(paid));
+    await page.waitForFunction(() => window.__stub.calls.filter(([k]) => k === 'rpc.get_club_overview').length >= 2, null, { timeout: 8000 });
+    await page.locator('[data-club-paid="p1"]:not([disabled])').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(300);
+    check('CP admin: no defaults yet → the form suggests all three', await page.isChecked('[data-club-rem="day"]') && await page.isChecked('[data-club-rem="hour"]') && await page.isChecked('[data-club-rem="email"]'));
+    await page.uncheck('[data-club-rem="hour"]');
+    await page.click('[data-club-rem-save]');
+    const rem = await rpcCall(page, 'set_club_reminder_defaults');
+    check('CP admin: save defaults → set_club_reminder_defaults(c1, day, no hour, e-mail)', rem.p_club_id === 'c1' && rem.p_day_before === true && rem.p_hour_before === false && rem.p_email === true, JSON.stringify(rem));
+    check('CP 1280px admin: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  for (const own of [false, true]) {
+    // the trainer's «Напоминания»: the club's defaults note only while the trainer has no own settings
+    const tables = { club_memberships: [{ id: 'ma', club_id: 'c1', role: 'trainer', status: 'active', club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V } }],
+      club_reminder_defaults: [{ club_id: 'c1', day_before: true, hour_before: false, email: true }] };
+    if (own) tables.trainer_reminder_settings = { day_before: false, hour_before: true, email: false };
+    const { page, ctx, errors } = await open(BASE + '#/trainer', { hashValid: true, user: { id: 'tc9', email: 'tc9@example.com', user_metadata: { account_role: 'trainer' } }, storedSession: true,
+      profile: { id: 'tc9', account_role: 'trainer', full_name: 'Тренер Клуба', trainer_verified_at: V }, tables });
+    await page.locator('#app h1').waitFor({ timeout: 8000 });
+    if (!own) {
+      await page.locator('[data-club-defaults-note]').waitFor({ timeout: 8000 });
+      check('CP trainer without own settings: the note names the club and its defaults', (await page.textContent('[data-club-defaults-note]')).includes('Студия')
+        && (await page.textContent('[data-club-defaults-note]')).includes('за день, в приложении и по e-mail'));
+    } else {
+      await page.waitForTimeout(800);
+      check('CP trainer with own settings: no club note', await page.locator('[data-club-defaults-note]').count() === 0);
+    }
+    check(`CP trainer (own=${own}): no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

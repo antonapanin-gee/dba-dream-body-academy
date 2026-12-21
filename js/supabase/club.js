@@ -113,6 +113,23 @@ export async function clubNames(sb, ids) {
   return Object.fromEntries(rows.map((/** @type {any} */ r) => [r.id, r.name]));
 }
 
+/** DBA-M19-3: the club cash desk marks payment (the same RPC as the trainer). @param {any} sb @param {string} packageId @param {boolean} paid */
+export async function setClubPackagePaid(sb, packageId, paid) {
+  return unwrap(await sb.rpc('set_package_paid', { p_id: packageId, p_paid: Boolean(paid) }));
+}
+
+/** DBA-M19-3: the club's reminder defaults. @param {any} sb @param {string} clubId @param {{ day_before: boolean, hour_before: boolean, email: boolean }} d */
+export async function setClubReminderDefaults(sb, clubId, d) {
+  return unwrap(await sb.rpc('set_club_reminder_defaults', {
+    p_club_id: clubId, p_day_before: Boolean(d.day_before), p_hour_before: Boolean(d.hour_before), p_email: Boolean(d.email),
+  }));
+}
+
+/** DBA-M19-3: the reminder defaults of the clubs I train in. @param {any} sb */
+export async function listClubReminderDefaults(sb) {
+  return unwrap(await sb.from('club_reminder_defaults').select('club_id, day_before, hour_before, email')) || [];
+}
+
 // ------------------------------------------------------------------ pure
 
 /** @param {string | null | undefined} iso */
@@ -236,6 +253,61 @@ export function clubDirectoryHtml(s) {
   return `${head}${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="card"><p class="mut">Клубов пока нет.</p></div>'}`;
 }
 
+/** @param {{ day_before?: boolean, hour_before?: boolean, email?: boolean } | null | undefined} d */
+export function reminderDefaultsText(d) {
+  if (!d || !(d.day_before || d.hour_before)) return 'выключены';
+  const when = [d.day_before ? 'за день' : '', d.hour_before ? 'за час' : ''].filter(Boolean).join(' и ');
+  return `${when}${d.email ? ', в приложении и по e-mail' : ', только в приложении'}`;
+}
+
+/**
+ * DBA-M19-3 «Пакеты и оплаты» of the club: the cash desk marks payment like the trainer.
+ * @param {Array<{ id: string, client_name?: string, trainer_name?: string, title: string, sessions_total: number, sessions_used: number, ends_on?: string | null, paid_at?: string | null, paid_by_name?: string | null }>} packages
+ * @param {{ busyId?: string }} [ui]
+ */
+export function clubPackagesHtml(packages, ui = {}) {
+  const list = packages || [];
+  const unpaid = list.filter((p) => !p.paid_at).length;
+  const row = (/** @type {any} */ p) => {
+    const dis = ui.busyId === p.id ? ' disabled' : '';
+    const left = Math.max(0, Number(p.sessions_total) - Number(p.sessions_used));
+    const paid = p.paid_at
+      ? `<span class="tag">оплачен</span> <span class="mut">${esc(clubDay(p.paid_at))}${p.paid_by_name ? ` · ${esc(p.paid_by_name)}` : ''}</span> <button type="button" data-club-paid="${esc(p.id)}" data-club-paid-value="false"${dis}>Снять отметку</button>`
+      : `<span class="tag" data-club-unpaid>не оплачен</span> <button type="button" class="pri" data-club-paid="${esc(p.id)}" data-club-paid-value="true"${dis}>Отметить оплату</button>`;
+    return `<tr data-club-package="${esc(p.id)}"><td>${esc(p.client_name || 'Клиент')}<div class="mut">${esc(p.trainer_name || '')}</div></td>
+ <td>${esc(p.title)}<div class="mut">осталось ${left} из ${esc(p.sessions_total)}${p.ends_on ? ` · до ${esc(clubDay(p.ends_on))}` : ''}</div></td><td>${paid}</td></tr>`;
+  };
+  return `<div class="card" data-club-packages><h2>Пакеты и оплаты <span class="tag">${list.length}</span>${unpaid ? ` <span class="tag" data-club-unpaid-count>не оплачено: ${unpaid}</span>` : ''}</h2>
+ ${list.length ? `<table class="club-table"><thead><tr><th>Клиент</th><th>Пакет</th><th>Оплата</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>` : '<p class="mut">Активных пакетов у клиентов клуба нет. Пакет создаёт тренер в карточке клиента.</p>'}
+ <p class="mut">Касса клуба отмечает оплату наравне с тренером. Сам пакет (занятия, сроки) ведёт тренер.</p></div>`;
+}
+
+/**
+ * DBA-M19-3 «Напоминания клиентам клуба»: defaults for trainers without own settings.
+ * @param {{ day_before: boolean, hour_before: boolean, email: boolean } | null | undefined} d
+ * @param {{ busy?: boolean }} [ui]
+ */
+export function clubRemindersHtml(d, ui = {}) {
+  const box = (/** @type {string} */ key, /** @type {string} */ label, /** @type {boolean} */ on) => `<label class="row"><input type="checkbox" data-club-rem="${key}"${on ? ' checked' : ''}> ${label}</label>`;
+  return `<div class="card" data-club-reminders><h2>Напоминания клиентам клуба</h2>
+ <p class="mut">Сейчас: ${esc(reminderDefaultsText(d))}. Действуют для клиентов клуба, пока тренер не выбрал свои настройки.</p>
+ ${box('day', 'За день до тренировки', d ? d.day_before : true)}${box('hour', 'За час (если указано время)', d ? d.hour_before : true)}${box('email', 'Дублировать по e-mail', d ? d.email : true)}
+ <button type="button" data-club-rem-save${ui.busy ? ' disabled' : ''}>Сохранить</button></div>`;
+}
+
+/**
+ * DBA-M19-3: on the trainer's reminder settings — which club defaults apply while the trainer has none.
+ * @param {Array<{ club_id: string, day_before: boolean, hour_before: boolean, email: boolean }>} defaults
+ * @param {Record<string, string>} names
+ */
+export function clubDefaultsNoteHtml(defaults, names) {
+  const list = (defaults || []).filter((d) => d.day_before || d.hour_before);
+  if (!list.length) return '';
+  return `<div class="card" data-club-defaults-note><p>Пока вы не сохранили свои настройки, клиентам клуба приходят напоминания клуба:</p>
+ <ul>${list.map((d) => `<li><b>${esc(names[d.club_id] || 'Клуб')}</b> — ${esc(reminderDefaultsText(d))}</li>`).join('')}</ul>
+ <p class="mut">Ваши настройки, как только вы их сохраните, действуют для всех ваших клиентов.</p></div>`;
+}
+
 /**
  * «Мой клуб» for a club account.
  * @param {{ status: string, error?: string, memberships: Array<any>, overview?: any, clubId?: string,
@@ -299,5 +371,6 @@ export function clubCabinetHtml(s) {
 <div class="card"><p>${esc([club.city, club.district].filter(Boolean).join(', '))} · вы ${esc(ROLE[ov.my_role] || ov.my_role)}
  ${verified ? `<span class="tag" data-club-verified>подтверждён</span>` : '<span class="tag" data-club-pending>на проверке</span>'}</p>
  ${verified ? '' : '<p class="mut">Клуб проверяет администратор DBA. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>'}</div>
-${invites}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${adminsCard}`;
+${invites}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
+${'reminder_defaults' in ov ? clubRemindersHtml(ov.reminder_defaults, { busy: s.busyId === 'reminders' }) : ''}${adminsCard}`;
 }

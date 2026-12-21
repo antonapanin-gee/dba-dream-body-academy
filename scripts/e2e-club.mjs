@@ -1,5 +1,5 @@
 // Раунд 3, этап 3 — DBA-M19 «Клубный режим»: live check on the deployed site and the hosted project.
-// It grows with every M19 PR: M19-1 (migration 20261221100000) and M19-2 (20261221110000), flag clubMode:
+// It grows with every M19 PR: M19-1 (migration 20261221100000), M19-2 (20261221110000), M19-3 (20261221120000), flag clubMode:
 //
 //   1. a club that a club account creates is NOT verified: a stranger does not see it, nobody can be
 //      invited into it or ask to join it, a non-admin cannot call the admin RPCs;
@@ -9,6 +9,10 @@
 //   4b. M19-2 on the site: the owner's «Мой клуб», a trainer found by name and invited, an admin
 //      invited by e-mail, the trainer accepts on «Мои подопечные» (390 px), proposes a client, the
 //      client agrees (390 px), the club sees name + trainer only; the trainer leaves — keeps the client;
+//   4c. M19-3 (20261221120000): a package of a club client belongs to the club; the club admin marks
+//      it paid on «Мой клуб» (390 px) and saves reminder defaults; they apply to the club client of a
+//      trainer without own settings (the trainer sees a note), not to a solo pair; after the trainer
+//      leaves the club can no longer mark the package;
 //   5. withdrawing the verification hides the club and blocks a new invitation, the membership stays.
 // Test users dba-e2e-test+club-…@example.com and their club are deleted at the end.
 //
@@ -257,11 +261,66 @@ try {
   check('the club does not read the client\'s questionnaire (the trainer does)', !peek.error && peek.data.length === 0 && own.data?.length === 1, `${peek.data?.length} / ${own.data?.length}`);
   await octx.close();
 
+  // ---------------------------------------------------------------- 4c. M19-3: club packages, the cash desk, reminder defaults
+  const pkg = await trainer.rpc('create_client_package', { p_client_id: clubClientId, p_title: 'Пакет E2E', p_sessions_total: 8, p_starts_on: null, p_ends_on: null, p_paid: false, p_note: null });
+  const pkgId = pkg.data?.id || '';
+  const [pk] = pkgId ? await sql(`select club_id = ${lit(clubId)} as club from public.client_packages where id = ${lit(pkgId)}`) : [];
+  check('a package the trainer makes for a club client belongs to the club', pk?.club === true, pkg.error?.message || JSON.stringify(pk ?? null));
+  const trainer2s = await session(mail('trainer2'));
+  const notStaff = await trainer2s.rpc('set_package_paid', { p_id: pkgId, p_paid: true });
+  const notMember = await stranger.rpc('set_package_paid', { p_id: pkgId, p_paid: true });
+  const t2peek = await trainer2s.from('client_packages').select('id').eq('id', pkgId);
+  check('another club trainer and a stranger can neither mark it paid nor read it', notStaff.error?.code === '42501' && notMember.error?.code === '42501'
+    && !t2peek.error && t2peek.data.length === 0, `${notStaff.error?.code} / ${notMember.error?.code} / ${t2peek.data?.length}`);
+  const kctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const kpage = await kctx.newPage();
+  watch(kpage);
+  await browserSignIn(kpage, mail('clubadmin'));
+  await kpage.goto(`${base}#/club`);
+  await kpage.locator(`[data-club-paid="${pkgId}"][data-club-paid-value="true"]`).waitFor({ timeout: 30000 });
+  const pkgText = await kpage.textContent('[data-club-packages]');
+  check('site 390px «Мой клуб» (admin): the unpaid package with client and trainer, no e-mail',
+    pkgText.includes('Пакет E2E') && pkgText.includes('Клиент Клуба E2E') && pkgText.includes('Тренер Клуба E2E') && !pkgText.includes('@'));
+  await kpage.click(`[data-club-paid="${pkgId}"]`);
+  await kpage.locator(`[data-club-paid="${pkgId}"][data-club-paid-value="false"]`).waitFor({ timeout: 30000 });
+  const [paidRow] = await sql(`select paid_at is not null as paid, paid_marked_by = ${lit(clubAdminId)} as by_admin from public.client_packages where id = ${lit(pkgId)}`);
+  check('site: the club admin marks the payment (owner\'s decision 4), recorded as the admin', paidRow?.paid === true && paidRow?.by_admin === true, JSON.stringify(paidRow ?? null));
+  check('site: «Мой клуб» shows who marked it', (await kpage.textContent('[data-club-packages]')).includes('Админ Клуба E2E'));
+  const tPaid = await trainer.from('client_packages').select('paid_at').eq('id', pkgId).single();
+  check('the trainer sees the payment the club marked', !!tPaid.data?.paid_at, tPaid.error?.message || '');
+  await kpage.locator('[data-club-rem="day"]').waitFor({ timeout: 30000 });
+  await kpage.check('[data-club-rem="day"]');
+  await kpage.uncheck('[data-club-rem="hour"]');
+  await kpage.uncheck('[data-club-rem="email"]');
+  await kpage.click('[data-club-rem-save]');
+  await kpage.waitForFunction(() => /Сейчас: за день, только в приложении/.test(document.querySelector('[data-club-reminders]')?.textContent || ''), null, { timeout: 30000 });
+  const [defs] = await sql(`select day_before, hour_before, email, updated_by = ${lit(clubAdminId)} as by_admin from public.club_reminder_defaults where club_id = ${lit(clubId)}`);
+  check('site: the club saves reminder defaults (day before, in the app only)', defs?.day_before === true && defs?.hour_before === false && defs?.email === false && defs?.by_admin === true, JSON.stringify(defs ?? null));
+  check('site 390px: «Мой клуб» (admin) without horizontal overflow', await kpage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await shot(kpage, 'club-admin-packages-390');
+  await kctx.close();
+  const eff = await sql(`select * from private.effective_reminders(${lit(trainerId)}, ${lit(clubClientId)})`);
+  const effSolo = await sql(`select * from private.effective_reminders(${lit(soloId)}, ${lit(soloClientId)})`);
+  check('the club defaults apply to the club client of a trainer without own settings; the solo pair stays off',
+    eff.length === 1 && eff[0].day_before === true && eff[0].hour_before === false && effSolo.length === 0, `${JSON.stringify(eff)} / ${effSolo.length}`);
+  const nctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const npage = await nctx.newPage();
+  watch(npage);
+  await browserSignIn(npage, mail('trainer'));
+  await npage.goto(`${base}#/trainer`);
+  await npage.locator('[data-club-defaults-note]').waitFor({ timeout: 30000 });
+  check('site «Напоминания» (trainer): the note names the club and its defaults', (await npage.textContent('[data-club-defaults-note]')).includes(`Клуб E2E ${run}`));
+  await nctx.close();
+
   // the trainer leaves the club — the client stays with the trainer (owner's decision 1)
   const [tm] = await sql(`select id from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainerId)}`);
   const left = await trainer.rpc('end_club_membership', { p_membership_id: tm?.id });
   const [after] = await sql(`select club_id is null as solo, status from public.trainer_clients where trainer_id = ${lit(trainerId)} and client_id = ${lit(clubClientId)}`);
   check('the trainer leaves the club: the client stays with the trainer, no longer the club\'s', !left.error && after?.solo === true && after?.status === 'active', JSON.stringify(after ?? null));
+  const lateMark = await clubAdmin.rpc('set_package_paid', { p_id: pkgId, p_paid: false });
+  const effAfter = await sql(`select * from private.effective_reminders(${lit(trainerId)}, ${lit(clubClientId)})`);
+  check('after the trainer leaves: the club can no longer mark the package, its defaults no longer apply',
+    lateMark.error?.code === '42501' && effAfter.length === 0, `${lateMark.error?.code || 'marked'} / ${effAfter.length}`);
   const back = await trainer.rpc('request_to_join_club', { p_club_id: clubId });
   check('the trainer may ask to join again', back.data?.status === 'requested', back.error?.message || '');
 

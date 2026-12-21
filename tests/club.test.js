@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   answerClub, askToJoin, clientClubHtml, clubCabinetHtml, clubDirectoryHtml, clubErrorMessage, clubNames, endMembership,
   getClubOverview, inviteAdmin, inviteTrainer, leaveClubLink, linkClubHtml, listMyLinkClubs, myClubsHtml, proposeClub,
-  registerClub, respondMembership, searchTrainers,
+  registerClub, respondMembership, searchTrainers, setClubPackagePaid, setClubReminderDefaults, reminderDefaultsText,
+  clubPackagesHtml, clubRemindersHtml, clubDefaultsNoteHtml,
 } from '../js/supabase/club.js';
 
 /** A fake supabase client that records calls. @param {Record<string, any>} [answers] */
@@ -190,4 +191,55 @@ test('clubCabinetHtml: an admin cannot invite admins; a pending club cannot invi
   assert.doesNotMatch(pending, /data-club-trainer-q/);
   assert.match(pending, /откроются после подтверждения/);
   assert.match(clubCabinetHtml({ status: 'error', memberships: [], error: 'нет <доступа>' }), /нет &lt;доступа&gt;/);
+});
+
+// DBA-M19-3: club packages, the cash desk, reminder defaults
+test('cash desk and defaults RPCs', async () => {
+  const sb = fakeSb();
+  await setClubPackagePaid(sb, 'p1', true);
+  await setClubReminderDefaults(sb, 'c1', { day_before: true, hour_before: false, email: true });
+  assert.deepEqual(sb.calls[0], ['set_package_paid', { p_id: 'p1', p_paid: true }]);
+  assert.deepEqual(sb.calls[1], ['set_club_reminder_defaults', { p_club_id: 'c1', p_day_before: true, p_hour_before: false, p_email: true }]);
+});
+
+test('reminderDefaultsText', () => {
+  assert.equal(reminderDefaultsText(null), 'выключены');
+  assert.equal(reminderDefaultsText({ day_before: false, hour_before: false, email: true }), 'выключены');
+  assert.equal(reminderDefaultsText({ day_before: true, hour_before: true, email: true }), 'за день и за час, в приложении и по e-mail');
+  assert.equal(reminderDefaultsText({ day_before: false, hour_before: true, email: false }), 'за час, только в приложении');
+});
+
+test('clubPackagesHtml: unpaid first with «Отметить оплату», paid with who and «Снять отметку»', () => {
+  const html = clubPackagesHtml([
+    { id: 'p1', client_name: 'Анна <A>', trainer_name: 'Тренер', title: 'Пакет 8', sessions_total: 8, sessions_used: 3, ends_on: '2027-01-20', paid_at: null },
+    { id: 'p2', client_name: 'Борис', trainer_name: 'Тренер', title: 'Пакет 4', sessions_total: 4, sessions_used: 4, paid_at: '2026-12-21T10:00:00Z', paid_by_name: 'Касса' },
+  ], { busyId: 'p2' });
+  assert.match(html, /Анна &lt;A&gt;/);
+  assert.match(html, /осталось 5 из 8/);
+  assert.match(html, /data-club-paid="p1" data-club-paid-value="true"[^>]*>Отметить оплату/);
+  assert.match(html, /Касса[\s\S]*data-club-paid="p2" data-club-paid-value="false" disabled>Снять отметку/);
+  assert.match(html, /не оплачено: 1/);
+  assert.match(html, /наравне с тренером/);
+  assert.match(clubPackagesHtml([]), /Активных пакетов у клиентов клуба нет/);
+});
+
+test('clubRemindersHtml and the trainer note', () => {
+  const html = clubRemindersHtml({ day_before: false, hour_before: true, email: false });
+  assert.match(html, /Сейчас: за час, только в приложении/);
+  assert.match(html, /data-club-rem="day">/);
+  assert.match(html, /data-club-rem="hour" checked/);
+  assert.match(clubRemindersHtml(null), /Сейчас: выключены/);
+  const note = clubDefaultsNoteHtml([{ club_id: 'c1', day_before: true, hour_before: false, email: true }, { club_id: 'c2', day_before: false, hour_before: false, email: false }], { c1: 'Студия', c2: 'Зал' });
+  assert.match(note, /<b>Студия<\/b> — за день, в приложении и по e-mail/);
+  assert.doesNotMatch(note, /Зал/);
+  assert.equal(clubDefaultsNoteHtml([], {}), '');
+});
+
+test('clubCabinetHtml shows packages and reminder defaults when the overview has them', () => {
+  const memberships = [{ id: 'o', club_id: 'c1', role: 'owner', status: 'active', club: { name: 'Студия' } }];
+  const ov = { ...overview(), packages: [{ id: 'p1', client_name: 'Клиент', title: 'Пакет', sessions_total: 4, sessions_used: 1, paid_at: null }], reminder_defaults: null };
+  const html = clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: ov, memberships });
+  assert.match(html, /data-club-packages/);
+  assert.match(html, /data-club-reminders/);
+  assert.doesNotMatch(clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: overview(), memberships }), /data-club-packages|data-club-reminders/, 'before the migration: nothing');
 });
