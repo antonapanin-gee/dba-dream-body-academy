@@ -44,7 +44,7 @@ export async function rescheduleSession(sb, sessionId, day) {
     return unwrap(await sb.rpc('reschedule_assigned_session', { p_session_id: sessionId, p_on: day }));
   } catch (err) {
     const e = new Error(calendarErrorMessage(err));
-    /** @type {any} */ (e).cause = err;
+    /** @type {any} */ (e).cause = /** @type {any} */ (err)?.cause || err; // the PostgREST error: err.cause.code is the SQLSTATE
     throw e;
   }
 }
