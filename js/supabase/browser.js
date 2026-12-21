@@ -27,6 +27,7 @@ import * as trainerVerification from './trainer-verification.js';
 import * as packages from './packages.js';
 import * as reminders from './reminders.js';
 import * as progressReport from './progress-report.js';
+import * as club from './club.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -43,6 +44,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml', 'adminTabsHtml', 'clubVerificationPageHtml',
   'reportPeriod', 'reportDefaultSections', 'reportSectionList', 'reportPeriodProblem', 'reportErrorMessage', 'reportDate', 'reportDeltaText', 'reportFileName', 'reportFormHtml', 'reportSheetHtml', 'reportExportsHtml', 'reportShortDate', 'reportNumber', 'reportWorkoutsWord',
   'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
+  'clubDay', 'clubErrorMessage', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
 /** @param {Record<string, any>} mod */
@@ -72,4 +74,5 @@ export const dba = {
   packages: bind(packages),
   reminders: bind(reminders),
   progressReport: bind(progressReport),
+  club: bind(club),
 };

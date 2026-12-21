@@ -1,11 +1,14 @@
 // Раунд 3, этап 3 — DBA-M19 «Клубный режим»: live check on the deployed site and the hosted project.
-// It grows with every M19 PR; this is M19-1 (migration 20261221100000, flag clubMode):
+// It grows with every M19 PR: M19-1 (migration 20261221100000) and M19-2 (20261221110000), flag clubMode:
 //
 //   1. a club that a club account creates is NOT verified: a stranger does not see it, nobody can be
 //      invited into it or ask to join it, a non-admin cannot call the admin RPCs;
 //   2. a temporary platform admin approves it on #/admin/clubs (browser, tabs «Тренеры / Клубы»);
 //   3. then a stranger sees it, the owner invites a verified trainer and the trainer accepts;
 //   4. a solo trainer and their client stay invisible to the club;
+//   4b. M19-2 on the site: the owner's «Мой клуб», a trainer found by name and invited, an admin
+//      invited by e-mail, the trainer accepts on «Мои подопечные» (390 px), proposes a client, the
+//      client agrees (390 px), the club sees name + trainer only; the trainer leaves — keeps the client;
 //   5. withdrawing the verification hides the club and blocks a new invitation, the membership stays.
 // Test users dba-e2e-test+club-…@example.com and their club are deleted at the end.
 //
@@ -44,7 +47,7 @@ async function sql(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
   });
-  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status} ${(await res.text()).slice(0, 160)}`);
   return res.json();
 }
 const lit = (v) => `'${String(v).replaceAll("'", "''")}'`;
@@ -99,9 +102,12 @@ try {
   const trainer2Id = await createUser(mail('trainer2'), 'trainer', 'Второй Тренер E2E');
   const soloId = await createUser(mail('solo'), 'trainer', 'Одиночный Тренер E2E');
   const soloClientId = await createUser(mail('soloclient'), 'client', 'Клиент Одиночки E2E');
-  await sql(`update public.profiles set trainer_verified_at = now() where id in (${[trainerId, trainer2Id, soloId].map(lit).join(', ')})`);
-  await sql(`insert into public.trainer_clients (trainer_id, client_id, status, requested_by) values (${lit(soloId)}, ${lit(soloClientId)}, 'active', ${lit(soloId)})`);
-  check('temporary club owner, platform admin, stranger, 2 club trainers, a solo trainer with a client', created.length === 7);
+  const clubAdminId = await createUser(mail('clubadmin'), 'club', 'Админ Клуба E2E');
+  const clubClientId = await createUser(mail('clubclient'), 'client', 'Клиент Клуба E2E');
+  const trainer3Id = await createUser(mail('trainer3'), 'trainer', 'Третий Тренер E2E');
+  await sql(`update public.profiles set trainer_verified_at = now() where id in (${[trainerId, trainer2Id, trainer3Id, soloId].map(lit).join(', ')})`);
+  await sql(`insert into public.trainer_clients (trainer_id, client_id, status, requested_by, started_at) values (${lit(soloId)}, ${lit(soloClientId)}, 'active', ${lit(soloId)}, now())`);
+  check('temporary club owner and admin, platform admin, stranger, 3 trainers, a club client, a solo trainer with a client', created.length === 10);
 
   // ---------------------------------------------------------------- 1. a new club is pending
   const owner = await session(ownerEmail);
@@ -169,16 +175,107 @@ try {
   const soloOwn = await solo.from('trainer_clients').select('id').eq('client_id', soloClientId);
   check('the solo trainer still has their client', soloOwn.data?.length === 1);
 
+  // ---------------------------------------------------------------- 4b. M19-2: the club screen, an admin, a club client
+  await sql(`insert into public.trainer_clients (trainer_id, client_id, status, requested_by, started_at) values (${lit(trainerId)}, ${lit(clubClientId)}, 'active', ${lit(trainerId)}, now())`);
+  const octx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const opage = await octx.newPage();
+  watch(opage);
+  await browserSignIn(opage, ownerEmail);
+  await opage.goto(`${base}#/club`);
+  await opage.locator('[data-club-trainers]').waitFor({ timeout: 30000 });
+  check('site «Мой клуб»: the owner sees the club as verified with the active trainer',
+    await opage.locator('[data-club-verified]').count() === 1 && (await opage.textContent('[data-club-trainers]')).includes('Тренер Клуба E2E'));
+  await opage.click('#club-trainer-q');
+  await opage.keyboard.type('Второй Тренер E2E');
+  await opage.locator(`[data-club-invite-trainer="${trainer2Id}"]`).waitFor({ timeout: 30000 });
+  await opage.click(`[data-club-invite-trainer="${trainer2Id}"]`);
+  await opage.waitForFunction(() => /Приглашены/.test(document.querySelector('[data-club-trainers]')?.textContent || ''), null, { timeout: 30000 });
+  const [inv2] = await sql(`select status, invited_by = ${lit(ownerId)} as by_owner from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainer2Id)}`);
+  check('site: the owner finds a verified trainer by name and invites him', inv2?.status === 'invited' && inv2?.by_owner === true, JSON.stringify(inv2 ?? null));
+  await opage.fill('#club-admin-email', mail('clubadmin'));
+  await opage.click('[data-club-invite-admin]');
+  await opage.waitForFunction(() => /приглашён/.test(document.querySelector('[data-club-admins]')?.textContent || ''), null, { timeout: 30000 });
+  const [adm] = await sql(`select role, status from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(clubAdminId)}`);
+  check('site: the owner invites an admin by e-mail (owner\'s decision 2)', adm?.role === 'admin' && adm?.status === 'invited', JSON.stringify(adm ?? null));
+  const clubAdmin = await session(mail('clubadmin'));
+  const admMembership = await clubAdmin.from('club_memberships').select('id').eq('club_id', clubId).single();
+  const admOk = await clubAdmin.rpc('respond_club_membership', { p_membership_id: admMembership.data?.id, p_accept: true });
+  const admOv = await clubAdmin.rpc('get_club_overview', { p_club_id: clubId });
+  check('the admin accepts and gets the club screen', !admOk.error && admOv.data?.my_role === 'admin', admOk.error?.message || admOv.error?.message || '');
+  const admAdmin = await clubAdmin.rpc('invite_club_member', { p_club_id: clubId, p_role: 'admin', p_user_id: null, p_email: mail('stranger') });
+  check('an admin cannot invite admins', admAdmin.error?.code === '42501', admAdmin.error?.code || 'invited');
+  await shot(opage, 'club-owner-cabinet');
+
+  const t2ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const t2page = await t2ctx.newPage();
+  watch(t2page);
+  await browserSignIn(t2page, mail('trainer2'));
+  await t2page.goto(`${base}#/trainees`);
+  await t2page.locator('[data-my-clubs] [data-club-accept="true"]').waitFor({ timeout: 30000 });
+  await t2page.click('[data-my-clubs] [data-club-accept="true"]');
+  await t2page.waitForFunction(() => /вы тренер клуба/.test(document.querySelector('[data-my-clubs]')?.textContent || ''), null, { timeout: 30000 });
+  check('site 390px: the second trainer accepts the invitation on «Мои подопечные»', true);
+  await t2ctx.close();
+
+  const tctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const tpage = await tctx.newPage();
+  watch(tpage);
+  await browserSignIn(tpage, mail('trainer'));
+  await tpage.goto(`${base}#/trainees/${clubClientId}`);
+  await tpage.locator(`[data-link-club-propose]`).waitFor({ timeout: 30000 });
+  await tpage.click('[data-link-club-propose]');
+  await tpage.waitForFunction(() => /ждём согласия клиента/.test(document.querySelector('[data-link-club]')?.textContent || ''), null, { timeout: 30000 });
+  const [prop] = await sql(`select club_proposed_id = ${lit(clubId)} as proposed, club_id is null as solo from public.trainer_clients where trainer_id = ${lit(trainerId)} and client_id = ${lit(clubClientId)}`);
+  check('site: the trainer proposes to train the client in the club', prop?.proposed === true && prop?.solo === true, JSON.stringify(prop ?? null));
+  const before = await owner.rpc('get_club_overview', { p_club_id: clubId });
+  check('before the client agrees the club sees only a count', before.data?.pending_proposals === 1 && !JSON.stringify(before.data?.clients || []).includes('Клиент Клуба E2E'));
+  await tctx.close();
+
+  const cctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const cpage = await cctx.newPage();
+  watch(cpage);
+  await browserSignIn(cpage, mail('clubclient'));
+  await cpage.goto(`${base}#/client`);
+  await cpage.locator('[data-client-club] [data-club-accept="true"]').waitFor({ timeout: 30000 });
+  check('site 390px: the client sees what the club will NOT see', (await cpage.textContent('[data-client-club]')).includes('Анкету, вес, замеры и фото прогресса клуб не видит'));
+  await cpage.click('[data-client-club] [data-club-accept="true"]');
+  await cpage.waitForFunction(() => /Вы тренируетесь/.test(document.querySelector('[data-client-club]')?.textContent || ''), null, { timeout: 30000 });
+  const [agreed] = await sql(`select club_id = ${lit(clubId)} as club from public.trainer_clients where trainer_id = ${lit(trainerId)} and client_id = ${lit(clubClientId)}`);
+  check('site: the client agrees — a club client', agreed?.club === true);
+  await shot(cpage, 'club-client-390');
+  await cctx.close();
+
+  await opage.reload();
+  await opage.locator('[data-club-client]').waitFor({ timeout: 30000 });
+  const clientsText = await opage.textContent('[data-club-clients]');
+  check('site «Мой клуб»: the client with their trainer, no e-mail', clientsText.includes('Клиент Клуба E2E') && clientsText.includes('Тренер Клуба E2E') && !clientsText.includes('@'));
+  const ov = await owner.rpc('get_club_overview', { p_club_id: clubId });
+  check('get_club_overview carries no e-mail of anyone', !JSON.stringify(ov.data || {}).includes('@example.com'));
+  await sql(`insert into public.client_intakes (client_id, goal, injuries) values (${lit(clubClientId)}, 'e2e цель', 'e2e колено') on conflict (client_id) do nothing`);
+  const peek = await owner.from('client_intakes').select('client_id').eq('client_id', clubClientId);
+  const own = await trainer.from('client_intakes').select('client_id').eq('client_id', clubClientId);
+  check('the club does not read the client\'s questionnaire (the trainer does)', !peek.error && peek.data.length === 0 && own.data?.length === 1, `${peek.data?.length} / ${own.data?.length}`);
+  await octx.close();
+
+  // the trainer leaves the club — the client stays with the trainer (owner's decision 1)
+  const [tm] = await sql(`select id from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainerId)}`);
+  const left = await trainer.rpc('end_club_membership', { p_membership_id: tm?.id });
+  const [after] = await sql(`select club_id is null as solo, status from public.trainer_clients where trainer_id = ${lit(trainerId)} and client_id = ${lit(clubClientId)}`);
+  check('the trainer leaves the club: the client stays with the trainer, no longer the club\'s', !left.error && after?.solo === true && after?.status === 'active', JSON.stringify(after ?? null));
+  const back = await trainer.rpc('request_to_join_club', { p_club_id: clubId });
+  check('the trainer may ask to join again', back.data?.status === 'requested', back.error?.message || '');
+
   // ---------------------------------------------------------------- 5. withdrawal
   const admin = await session(adminEmail);
   const off = await admin.rpc('set_club_verified', { p_club_id: clubId, p_verified: false });
   check('the admin withdraws the verification', !off.error, off.error?.message || '');
   check('a stranger no longer sees the club', (await seesClub(stranger)) === 0);
-  const late = await invite(owner, ownerId, trainer2Id);
+  const late = await invite(owner, ownerId, trainer3Id);
   check('a withdrawn club cannot invite a new trainer', !!late.error, late.error?.code || 'inserted');
-  const [still] = await sql(`select status from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainerId)}`);
+  const [still] = await sql(`select status from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainer2Id)}`);
   check('the existing club trainer stays a member', still?.status === 'active');
-  check('the club trainer still sees the club', (await seesClub(trainer)) === 1);
+  const trainer2 = await session(mail('trainer2'));
+  check('the club trainer still sees the club', (await seesClub(trainer2)) === 1);
   check('no page errors and no 5xx on the site', diag.length === 0, diag.join('; '));
   await actx.close();
 } catch (err) {
