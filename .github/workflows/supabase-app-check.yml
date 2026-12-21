@@ -60,6 +60,12 @@
 #                    trainer by name, admin by e-mail, client consent, a leaving trainer keeps the client
 #                    M19-3: a club package marked paid by the club admin, club reminder defaults
 #                    M19-4: client consent, the club dashboard and journal, the club PDF report (no photos)
+#   grant-platform-admin  adds ONE existing account to private.platform_admins. The input is the
+#                    sha256 of its lower-case e-mail (this repository and its logs are public: the
+#                    address never appears); exactly one account must match. Then checks, as that
+#                    account (rolled-back transaction), what #/admin/trainers and #/admin/clubs call:
+#                    is_platform_admin() = true, list_trainer_verifications / list_club_verifications
+#                    answer. Prints no e-mail, no id — only yes/no and counts.
 #   db-snapshot      full logical backup of the live database (app schemas + auth/storage data),
 #                    encrypted with SUPABASE_DB_PASSWORD, kept 90 days as an artifact (RELEASES.md)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
@@ -90,7 +96,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, payments-e2e, report-e2e, club-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, progress-e2e, e2e]
+        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, payments-e2e, report-e2e, club-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, grant-platform-admin, progress-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -114,6 +120,10 @@ on:
         default: "30"
       snapshot_label:
         description: "db-snapshot: label in the artifact name, e.g. before-v1.1.0"
+        type: string
+        default: ""
+      admin_email_sha256:
+        description: "grant-platform-admin: sha256 (hex) of the lower-case e-mail — never the e-mail itself"
         type: string
         default: ""
 
@@ -1264,6 +1274,63 @@ jobs:
             | jq '{ custom_smtp_configured: ((.smtp_host // "") != ""), smtp_host, smtp_port, rate_limit_email_sent }'
           curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/secrets" \
             | jq -r '[.[].name] as $n | ["RESEND_API_KEY","RESEND_FROM","NOTIFY_CRON_SECRET"][] | "function secret \(.): \(if ($n | index(.)) then "set" else "NOT set" end)"'
+
+  grant-platform-admin:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'grant-platform-admin'
+    runs-on: ubuntu-24.04
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGSSLMODE: require
+      PGHOST: aws-2-us-east-1.pooler.supabase.com
+      PGPORT: "5432"
+      PGDATABASE: postgres
+      EMAIL_SHA256: ${{ inputs.admin_email_sha256 }}
+    steps:
+      - name: Check the input and the secret
+        run: |
+          test -n "$PGPASSWORD" || { echo "::error::SUPABASE_DB_PASSWORD secret is missing"; exit 1; }
+          [[ "$EMAIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::admin_email_sha256 must be 64 lower-case hex characters"; exit 1; }
+          echo "PGUSER=postgres.$PROJECT_REF" >> "$GITHUB_ENV"
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y postgresql-client >/dev/null
+      - name: Add the account to private.platform_admins (idempotent)
+        run: |
+          psql -X -q -At -v ON_ERROR_STOP=1 -v h="$EMAIL_SHA256" <<'SQL'
+          select count(*) = 1 as one, count(*) as n from auth.users
+           where encode(sha256(convert_to(lower(email), 'UTF8')), 'hex') = :'h' \gset
+          \if :one
+          \else
+            \echo 'accounts matched:' :n '— must be exactly 1; nothing changed'
+            do $$ begin raise exception 'no single account matched'; end $$;
+          \endif
+          with u as (select id from auth.users where encode(sha256(convert_to(lower(email), 'UTF8')), 'hex') = :'h'),
+               ins as (insert into private.platform_admins (user_id) select id from u on conflict (user_id) do nothing returning 1)
+          select case when exists (select 1 from ins) then 'platform admin: added' else 'platform admin: was already there — nothing changed' end;
+          select 'platform admins in total: ' || count(*) from private.platform_admins;
+          SQL
+      - name: Check as that account what the admin screens call (rolled back)
+        run: |
+          psql -X -q -At -v ON_ERROR_STOP=1 -v h="$EMAIL_SHA256" <<'SQL'
+          begin;
+          select set_config('request.jwt.claims', json_build_object('sub', id::text, 'role', 'authenticated')::text, true)
+            from auth.users where encode(sha256(convert_to(lower(email), 'UTF8')), 'hex') = :'h' \g /dev/null
+          set local role authenticated;
+          select 'is_platform_admin() (menu «Проверка тренеров / клубов»): ' || public.is_platform_admin();
+          select '#/admin/trainers — list_trainer_verifications(): answers, ' || count(*) || ' trainer(s) listed' from public.list_trainer_verifications();
+          select '#/admin/clubs — list_club_verifications(): answers, ' || count(*) || ' club(s) listed' from public.list_club_verifications();
+          select (not public.is_platform_admin()) as bad \gset
+          \if :bad
+            \echo 'FAIL: the account is not a platform admin'
+            do $$ begin raise exception 'not a platform admin'; end $$;
+          \endif
+          rollback;
+          begin;
+          select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid()::text, 'role', 'authenticated')::text, true) \g /dev/null
+          set local role authenticated;
+          select 'control — a random account: is_platform_admin() = ' || public.is_platform_admin();
+          rollback;
+          select 'in private.platform_admins (as postgres): ' || exists (select 1 from private.platform_admins a join auth.users u on u.id = a.user_id
+                  where encode(sha256(convert_to(lower(u.email), 'UTF8')), 'hex') = :'h');
+          SQL
 
   db-snapshot:
     # Задача 0 (раунд 2, 2026-12-19): a full logical backup of the live database BEFORE a release
