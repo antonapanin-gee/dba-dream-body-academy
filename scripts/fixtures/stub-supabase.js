@@ -218,6 +218,16 @@ export function createClient() {
         S.tables.checkin_templates.unshift({ id, title: args.p_title, questions: args.p_questions, created_at: new Date().toISOString() });
         return { data: id, error: null };
       }
+      // раунд 4, этап 2, пункт 7 (DBA-M11): the trainer's week from S.weekRows (by period); «Перенести» moves the day
+      // of the stored session and of its calendar row.
+      if (fn === 'list_trainer_week' && S.weekRows) {
+        return { data: S.weekRows.filter((r) => r.scheduled_on >= args.p_from && r.scheduled_on <= args.p_to), error: null };
+      }
+      if (fn === 'reschedule_assigned_session' && S.sessions && S.sessions[args.p_session_id]) {
+        S.sessions[args.p_session_id].scheduled_on = args.p_on;
+        for (const r of S.weekRows || []) if (r.id === args.p_session_id) r.scheduled_on = args.p_on;
+        return { data: args.p_on, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },

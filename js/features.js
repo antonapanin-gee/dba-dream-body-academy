@@ -72,4 +72,10 @@ window.DBA_FEATURES = Object.freeze({
   // (YouTube via youtube-nocookie, Vimeo, Rutube, Google Drive play in place; other https links open
   // in a new tab). false = no field, no button (stored links stay).
   exerciseDemoVideo: true,
+  // Раунд 4, этап 2 (пункт 7, DBA-M11 часть 1, v1.24.0): «Календарь» in the trainer's menu — the week
+  // #/calendar?week=YYYY-Www[&client=…] with every assigned workout of the active clients (time,
+  // client, title, status), filter by client, the week's totals, «＋» to assign on a day and
+  // «Перенести» in the opened workout. false = no menu item, no screen, no «Перенести» (the server
+  // function stays).
+  trainerCalendar: true,
 });

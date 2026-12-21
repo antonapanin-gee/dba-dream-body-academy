@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isoDay, isoWeek, weekDays, shiftWeek } from '../js/supabase/trainer-week.js';
 
 const root = process.argv[2] || new URL('..', import.meta.url).pathname;
 const stub = await readFile(new URL('./fixtures/stub-supabase.js', import.meta.url), 'utf8');
@@ -2723,6 +2724,108 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
       upd?.video_url === 'https://rutube.ru/video/0123456789abcdef0123456789abcdef/' && (await page.textContent('.dba-card[data-id="vo1"] [data-own-video]')).includes('Изменить'));
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `catalogue-video-${width}.png`), fullPage: false });
     check(`V ${width}px catalogue: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
+// CW. Раунд 4, этап 2, пункт 7 (DBA-M11 v1.24.0, флаг trainerCalendar): «Календарь» тренера — the week of every
+// active client (time, client, title, status), week navigation, the client filter, «＋» on a day → the assign
+// screen with that date and back to the calendar, «Перенести» in the opened workout.
+{
+  const now = new Date(), today = isoDay(now), week = isoWeek(now), days = weekDays(week), next = shiftWeek(week, 1), nextDays = weekDays(next);
+  const other = days.find((d) => d !== today);
+  const at = (day, h, m) => { const [y, mo, d] = day.split('-').map(Number); return new Date(y, mo - 1, d, h, m).toISOString(); };
+  const weekRows = () => [
+    { id: 'cs1', client_id: 'cl1', client_name: 'Анна Календарь', client_avatar_url: null, title: 'Ноги', scheduled_on: today, scheduled_at: at(today, 18, 30), status: 'planned', source: 'trainer', completed_at: null },
+    { id: 'cs2', client_id: 'cl2', client_name: 'Борис Календарь', client_avatar_url: null, title: 'Спина', scheduled_on: other, scheduled_at: null, status: 'completed', source: 'trainer', completed_at: at(other, 9, 0) },
+    { id: 'cs3', client_id: 'cl2', client_name: 'Борис Календарь', client_avatar_url: null, title: 'Грудь', scheduled_on: nextDays[2], scheduled_at: null, status: 'planned', source: 'trainer', completed_at: null },
+  ];
+  const sets = (n, p) => Array.from({ length: n }, (_, k) => ({ id: `${p}${k + 1}`, set_number: k + 1, target_reps: 10, target_weight_kg: '40.00', reps: null, weight_kg: null, is_completed: false }));
+  const session = () => ({ id: 'cs1', title: 'Ноги', scheduled_on: today, scheduled_at: at(today, 18, 30), status: 'planned', client_id: 'cl1', trainer_id: 'tc1', source: 'trainer',
+    session_exercises: [{ id: 'cse1', exercise_id: 'ce1', name: 'Присед', position: 1, notes: null, recommendation: null, video_url: null, exercises: { video_url: null }, session_sets: sets(3, 'c') }] });
+  const tables = () => ({
+    trainer_clients: [{ id: 'lc1', status: 'active', started_at: '2026-12-01T10:00:00Z', client: { id: 'cl1', full_name: 'Анна Календарь' } },
+      { id: 'lc2', status: 'active', started_at: '2026-12-01T10:00:00Z', client: { id: 'cl2', full_name: 'Борис Календарь' } }],
+    workout_templates: [{ id: 'ct1', title: 'Шаблон Календаря', is_draft: false, is_archived: false, updated_at: '2026-12-20T10:00:00Z', workout_template_exercises: [{ id: 'cte1', exercise_id: 'ce1', exercises: { name: 'Присед' } }] }],
+    exercises: [{ id: 'ce1', name: 'Присед', name_en: '', owner_id: null, muscle_group: 'Ноги', muscle_groups: ['legs'], is_archived: false, video_url: null }],
+  });
+  const progress = { data: { client_id: 'cl1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const trainer = { id: 'tc1', email: 'tc1@example.com', user_metadata: { account_role: 'trainer' } };
+  const rangeCalls = async (page) => (await calls(page)).filter(([k]) => k === 'rpc.list_trainer_week').map(([, a]) => `${a.p_from}..${a.p_to}`);
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/calendar', { hashValid: true, user: trainer, storedSession: true, sessions: { cs1: session() }, tables: tables(), weekRows: weekRows(),
+      profile: { id: 'tc1', account_role: 'trainer', full_name: 'Тренер Календаря', trainer_verified_at: '2026-12-01T00:00:00Z' },
+      rpc: { get_trainee_progress: progress, create_session_from_template: { data: 'cs-new', error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('[data-cal-grid] [data-cal-item="cs1"]', { timeout: 10000 });
+    check(`CW ${width}px: the menu has «Календарь» (current page), before «Мои тренировки»`, await page.evaluate(() => {
+      const links = [...document.querySelectorAll('#nav a')]; const i = links.findIndex((a) => a.getAttribute('href') === '#/calendar');
+      return i > 0 && links[i].getAttribute('aria-current') === 'page' && links[i + 1]?.getAttribute('href') === '#/workouts'; }));
+    check(`CW ${width}px: this week (${week}), 7 days Monday first, one list_trainer_week call for Monday..Sunday`,
+      await page.getAttribute('[data-cal-week]', 'data-cal-week') === week && await page.locator('[data-cal-day]').count() === 7
+      && await page.getAttribute('[data-cal-day] >> nth=0', 'data-cal-day') === days[0] && (await rangeCalls(page)).join() === `${days[0]}..${days[6]}`, (await rangeCalls(page)).join());
+    const item = await page.textContent('[data-cal-item="cs1"]');
+    check(`CW ${width}px: an item has the time, the client, the title and the status`, /18:30/.test(item) && item.includes('Анна Календарь') && item.includes('Ноги')
+      && item.includes('запланирована') && await page.getAttribute('[data-cal-item="cs2"]', 'data-cal-status') === 'done');
+    check(`CW ${width}px: the week's totals`, /За неделю: 2 · выполнено 1 · просрочено 0 · впереди 1/.test((await page.textContent('[data-cal-summary]')).replace(/\s+/g, ' ')));
+    check(`CW ${width}px: no «＋» without a client, the hint says to pick one`, await page.locator('[data-cal-add]').count() === 0 && (await page.textContent('[data-calendar]')).includes('выберите клиента'));
+    const layout = await page.evaluate((t) => {
+      const secs = [...document.querySelectorAll('[data-cal-day]')].map((e) => ({ day: e.getAttribute('data-cal-day'), r: e.getBoundingClientRect() }));
+      const todayBox = secs.find((x) => x.day === t).r;
+      return { sameRow: Math.abs(secs[0].r.top - secs[6].r.top) < 2, todayFirst: secs.every((x) => x.r.top >= todayBox.top - 1),
+        overflow: document.documentElement.scrollWidth > innerWidth + 1, minTap: Math.min(...[...document.querySelectorAll('.cal-item,.cal-nav a')].map((e) => e.getBoundingClientRect().height)) };
+    }, today);
+    check(`CW ${width}px: layout — ${width > 900 ? '7 columns in one row' : 'a list with today on top'}, no horizontal scroll, taps ≥ 44 px`,
+      (width > 900 ? layout.sameRow : layout.todayFirst && !layout.sameRow) && !layout.overflow && layout.minTap >= 44, JSON.stringify(layout));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `calendar-${width}.png`), fullPage: true });
+    await page.click('[data-cal-next]');
+    await page.waitForSelector('[data-cal-item="cs3"]', { timeout: 8000 });
+    check(`CW ${width}px: «Неделя →» — the next week from the server`, await page.evaluate(() => location.hash) === `#/calendar?week=${next}`
+      && (await rangeCalls(page)).at(-1) === `${nextDays[0]}..${nextDays[6]}` && await page.locator('[data-cal-item="cs1"]').count() === 0);
+    await page.click('[data-cal-today]');
+    await page.waitForSelector('[data-cal-item="cs1"]', { timeout: 8000 });
+    await page.selectOption('[data-cal-client]', 'cl1');
+    await page.waitForFunction(() => /client=cl1/.test(location.hash) && document.querySelectorAll('[data-cal-add]').length === 7, null, { timeout: 8000 });
+    check(`CW ${width}px: the client filter — only that client, «＋» on every day`, await page.locator('[data-cal-item="cs2"]').count() === 0
+      && await page.locator('[data-cal-item="cs1"]').count() === 1);
+    const addDay = days[3];
+    await page.click(`[data-cal-add="${addDay}"]`);
+    await page.waitForSelector('#assignDate', { timeout: 8000 });
+    check(`CW ${width}px: «＋» opens «Назначить тренировку» with that day and «← Календарь»`, await page.inputValue('#assignDate') === addDay
+      && await page.locator('[data-assign-back-calendar]').count() === 1);
+    await page.getByRole('button', { name: 'Назначить тренировку' }).click();
+    await page.waitForFunction((w) => location.hash === `#/calendar?week=${w}&client=cl1`
+      && window.__stub.calls.filter(([k]) => k === 'rpc.list_trainer_week').length >= 4, week, { timeout: 8000 }).catch(() => {});
+    const assigned = (await calls(page)).find(([k]) => k === 'rpc.create_session_from_template')?.[1];
+    check(`CW ${width}px: assigned on that day, back in the calendar (the week reloads)`, assigned?.p_scheduled_on === addDay && assigned?.p_client_id === 'cl1'
+      && (await rangeCalls(page)).length === 4, JSON.stringify(assigned) + ' ' + (await rangeCalls(page)).join());
+    await page.waitForSelector('[data-cal-item="cs1"]', { timeout: 8000 });
+    await page.click('[data-cal-item="cs1"]');
+    await page.waitForSelector('[data-reschedule="cs1"] input[name="day"]', { timeout: 8000 });
+    check(`CW ${width}px: the opened workout has «Перенести» with its day`, await page.inputValue('[data-reschedule="cs1"] input[name="day"]') === today);
+    await page.click('[data-reschedule="cs1"] button[type="submit"]');
+    await page.waitForSelector('[data-reschedule="cs1"] [role="alert"]', { timeout: 8000 });
+    check(`CW ${width}px: the same day — a message, nothing sent`, !(await calls(page)).some(([k]) => k === 'rpc.reschedule_assigned_session'));
+    const moveTo = isoDay(now, 1);
+    await page.fill('[data-reschedule="cs1"] input[name="day"]', moveTo);
+    await page.click('[data-reschedule="cs1"] button[type="submit"]');
+    await page.waitForFunction((d) => document.querySelector('[data-reschedule="cs1"] input[name="day"]')?.value === d, moveTo, { timeout: 8000 });
+    const moved = (await calls(page)).filter(([k]) => k === 'rpc.reschedule_assigned_session');
+    check(`CW ${width}px: «Перенести» — reschedule_assigned_session(the day) only; the exercises are not rewritten`, moved.length === 1 && moved[0][1].p_on === moveTo
+      && moved[0][1].p_session_id === 'cs1' && !(await calls(page)).some(([k]) => k === 'rpc.update_assigned_session'));
+    await page.evaluate((w) => { location.hash = `#/calendar?week=${w}`; }, isoWeek(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)));
+    await page.waitForSelector(`[data-cal-day="${moveTo}"] [data-cal-item="cs1"]`, { timeout: 8000 });
+    check(`CW ${width}px: the calendar shows the workout on the new day`, true);
+    check(`CW ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const client = { id: 'cl1', email: 'cl1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/calendar', { hashValid: true, user: client, storedSession: true, profile: { id: 'cl1', account_role: 'client', full_name: 'Анна' },
+      tables: { trainer_clients: [] }, weekRows: weekRows() });
+    await page.waitForFunction(() => /Раздел доступен тренеру/.test(document.querySelector('#app')?.textContent || ''), null, { timeout: 8000 });
+    check('CW client: «Календарь» is not in the menu and the screen is for trainers', await page.locator('#nav a[href="#/calendar"]').count() === 0
+      && !(await calls(page)).some(([k]) => k === 'rpc.list_trainer_week'));
+    check('CW client: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
 }

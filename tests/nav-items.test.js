@@ -17,10 +17,10 @@ function extract(name) {
   throw new Error(name);
 }
 /** index.html nav() for a role: [href, plain label] without «Аккаунт». @param {string} role */
-function indexNav(role, foodCatalogue = false, progressPhotos = false, reviewQueue = false) {
+function indexNav(role, foodCatalogue = false, progressPhotos = false, reviewQueue = false, trainerCalendar = false) {
   const el = { innerHTML: '' };
   new Function('user', '$', 'routeFromHash', 'window', `${extract('nav')}\nnav();`)(
-    role ? { role } : null, () => el, () => ({ key: 'home' }), { DBA_FEATURES: { foodCatalogue, progressPhotos, reviewQueue } });
+    role ? { role } : null, () => el, () => ({ key: 'home' }), { DBA_FEATURES: { foodCatalogue, progressPhotos, reviewQueue, trainerCalendar } });
   return [...el.innerHTML.matchAll(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/g)]
     .map(([, href, label]) => ({ href, label: label.replace(/<[^>]+>/g, '').trim() }))
     .filter((i) => i.label !== 'Аккаунт');
@@ -31,8 +31,11 @@ test('index.html nav() and navDestinations() list the same items for every role'
     for (const foodCatalogue of [false, true]) {
       for (const progressPhotos of [false, true]) {
         for (const reviewQueue of [false, true]) {
-          assert.deepEqual(indexNav(role, foodCatalogue, progressPhotos, reviewQueue), navDestinations(role, { foodCatalogue, progressPhotos, reviewQueue }),
-            `${role || 'signed out'} foods=${foodCatalogue} photos=${progressPhotos} review=${reviewQueue}`);
+          for (const trainerCalendar of [false, true]) {
+            assert.deepEqual(indexNav(role, foodCatalogue, progressPhotos, reviewQueue, trainerCalendar),
+              navDestinations(role, { foodCatalogue, progressPhotos, reviewQueue, trainerCalendar }),
+              `${role || 'signed out'} foods=${foodCatalogue} photos=${progressPhotos} review=${reviewQueue} calendar=${trainerCalendar}`);
+          }
         }
       }
     }
@@ -70,4 +73,11 @@ test('раунд 2, правка 7: «Мои фотографии» only for a c
   assert.deepEqual(navDestinations('client', { progressPhotos: true }).find((i) => i.href === '#/photos'), { href: '#/photos', label: 'Мои фотографии' });
   assert.ok(!navDestinations('client', { progressPhotos: false }).some((i) => i.href === '#/photos'));
   assert.ok(!navDestinations('trainer', { progressPhotos: true }).some((i) => i.href === '#/photos'));
+});
+
+test('раунд 4, п. 7 (DBA-M11): «Календарь» only for a trainer, only with the trainerCalendar flag, before «Мои тренировки»', () => {
+  const t = navDestinations('trainer', { trainerCalendar: true }).map((i) => i.href);
+  assert.equal(t[t.indexOf('#/calendar') + 1], '#/workouts');
+  assert.ok(!navDestinations('trainer', { trainerCalendar: false }).some((i) => i.href === '#/calendar'));
+  assert.ok(!navDestinations('client', { trainerCalendar: true }).some((i) => i.href === '#/calendar'));
 });

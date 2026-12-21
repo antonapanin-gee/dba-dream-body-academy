@@ -550,6 +550,26 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .ex-video{margin:var(--space-3) 0}.ex-video-btn{min-height:44px}
 .ex-video-frame{position:relative;width:100%;aspect-ratio:16/9;margin-top:var(--space-2);border-radius:12px;overflow:hidden;background:#111}
 .ex-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.ex-video-src{margin:6px 0 0;font-size:.85rem}
+/* Раунд 4, этап 2, п. 7 (DBA-M11 v1.24.0): «Календарь» тренера — список дней на телефоне (сегодня сверху), 7 колонок на широком экране */
+.cal-week{margin:0 0 var(--space-2);font-size:18px}.cal-nav{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}
+.cal-nav .btnlink{min-height:44px;display:inline-flex;align-items:center}
+.cal-filter{display:flex;flex-direction:column;gap:4px;margin-bottom:var(--space-3);max-width:360px}.cal-summary{margin:0 0 var(--space-3);color:#3d4436}
+.cal-grid{display:flex;flex-direction:column;gap:var(--space-3)}
+.cal-day{border:1px solid #e2e6dc;border-radius:12px;padding:var(--space-2) var(--space-3);background:#fff;min-width:0}
+.cal-day.is-today{order:-1;border-color:#9fc92e;box-shadow:0 0 0 1px #9fc92e inset}.cal-day.is-past{background:#fafaf8}
+.cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);font-size:15px;margin:0 0 var(--space-2)}
+.cal-add{display:inline-grid;place-items:center;min-width:44px;min-height:44px;border-radius:10px;background:#f3f8e8;color:#172012;text-decoration:none;font-weight:700}
+.cal-add:hover{background:#e3f0c8}.cal-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}.cal-empty{margin:0}
+.cal-item{display:flex;flex-direction:column;gap:2px;padding:var(--space-2);border-radius:10px;border:1px solid #e2e6dc;text-decoration:none;color:#172012;min-height:44px;overflow-wrap:anywhere}
+.cal-item:hover{background:#f7faef}.cal-time{font-weight:700;font-variant-numeric:tabular-nums}.cal-who{display:flex;align-items:center;gap:6px;font-size:14px}
+.cal-title{font-size:14px}.cal-chip{align-self:flex-start;font-size:12px;border-radius:999px;padding:1px 8px;background:#f1f1ef;color:#5b5f55}
+.cal-item.is-done .cal-chip{background:#e2f3df;color:#1f5a17}.cal-item.is-overdue .cal-chip,.cal-item.is-skipped .cal-chip{background:#fdebe8;color:#7a170e}
+.cal-item.is-in_progress .cal-chip{background:#fff6dc;color:#6a4700}.cal-item.is-planned .cal-chip{background:#eef5dc;color:#3d5a0b}
+.cal-reschedule{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:end}.cal-reschedule label{display:flex;flex-direction:column;gap:4px}.cal-reschedule input{width:auto}
+.cal-reschedule button{min-height:44px}
+@media(min-width:900px){.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-2)}.cal-day.is-today{order:0}
+ .cal-day{padding:var(--space-2)}.cal-day-head{font-size:13px;flex-wrap:wrap}.cal-item{padding:6px;overflow-wrap:break-word}
+ .cal-chip{font-size:11px;padding:1px 6px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.cal-who .dba-avatar,.cal-who img{display:none}}
 .dba-video-link{display:inline-block;margin:6px 0;font-weight:600}.dba-video-edit label{display:block}.dba-video-edit input{width:100%}
 /* Раунд 4, этап 2, п. 4 (DBA-M21): чек-ины */
 .checkin-strip{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}.checkin-cell{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:8px;font-weight:700;font-size:.9rem;background:#efefec;color:#7a7e73}
@@ -1269,6 +1289,12 @@ function routeFromHash(){
  if(clientQuery)return{type:'client',key:'client',query:clientQuery[1]};
  const ownNewQuery=location.hash.match(/^#\/client\/workouts\/new(?:\?(.*))?$/);
  if(ownNewQuery){const repeat=new URLSearchParams(ownNewQuery[1]||'').get('repeat')||'';return{type:'my-workout-new',repeat,key:'my-workout-new:'+repeat}}
+ // Раунд 4, этап 2 (п. 7, DBA-M11): календарь тренера #/calendar[?week=2026-W52&client=<id>] и назначение на день из него (?date=YYYY-MM-DD).
+ const calendarQuery=location.hash.match(/^#\/calendar(?:\?(.*))?$/);
+ if(calendarQuery){const q=new URLSearchParams(calendarQuery[1]||'');return{type:'calendar',key:'calendar',week:q.get('week')||'',client:q.get('client')||''}}
+ const assignDayQuery=location.hash.match(/^#\/trainees\/([^/?]+)\/assign\/workout\?(.*)$/);
+ if(assignDayQuery){let id=assignDayQuery[1];try{id=decodeURIComponent(id)}catch{}const date=new URLSearchParams(assignDayQuery[2]).get('date')||'';
+  return{type:'trainee-assign',id,date:/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'',key:'trainee-assign:'+id}}
  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(part=>{try{return decodeURIComponent(part)}catch{return part}});
  if(!parts.length)return{type:'home',key:'home'};
  const [page,id,sub,extra,detail]=parts;
@@ -1332,6 +1358,8 @@ function nav(){
  if(user?.role==='trainer'){destinations.push(['#/trainer','Мой профиль'],['#/trainees','Мои подопечные']);
   // Раунд 4, этап 2 (DBA-M20): «Ждут разбора (N)» — за флагом reviewQueue.
   if(window.DBA_FEATURES?.reviewQueue){const n=typeof reviewCount==='number'?reviewCount:0;destinations.push(['#/review',`Ждут разбора <span class="chat-badge" id="review-nav-badge"${n?'':' hidden'}>${n||''}</span>`])}
+  // Раунд 4, этап 2 (п. 7, DBA-M11): «Календарь» — неделя тренера по всем клиентам, за флагом trainerCalendar.
+  if(window.DBA_FEATURES?.trainerCalendar)destinations.push(['#/calendar','Календарь']);
   destinations.push(['#/workouts','Мои тренировки'],['#/packages','Мои пакеты'],['#/favorites','Избранные упражнения'])}
  if(user?.role==='client')destinations.push(['#/client','Мои тренировки'],['#/intake','Моя анкета']);
  // Раунд 2, правка 7: «Мои фотографии» (фото прогресса) — за флагом progressPhotos.
@@ -1530,6 +1558,44 @@ async function markSessionReviewed(){
   reviewUi={...reviewUi,items:reviewUi.items.filter(i=>i.id!==d.id)};
   toast('Тренировка разобрана');updateReviewBadge();
  }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,message:err?.message||String(err)}}
+ render()}
+// Раунд 4, этап 2, п. 7 (DBA-M11 v1.24.0, флаг trainerCalendar): «Календарь» — неделя тренера по всем
+// активным клиентам (#/calendar?week=2026-W52&client=<id>), «＋» назначает на день, «Перенести» в тренировке.
+let calUi={week:'',status:'idle',rows:[],error:''};
+function loadCalendar(week){
+ const W=window.dbaTrainerWeek,api=window.dbaTrainerWeekApi;if(!W||!api)return;
+ const days=W.weekDays(week);
+ calUi={week,status:'loading',rows:[],error:''};
+ api.listTrainerWeek(days[0],days[6]).then(rows=>{if(calUi.week===week)calUi={week,status:rows===null?'unavailable':'ready',rows:rows||[],error:''}})
+  .catch(err=>{if(calUi.week===week)calUi={week,status:'error',rows:[],error:err?.message||String(err)}})
+  .finally(()=>{if(routeFromHash().type==='calendar')render()})}
+function reloadCalendar(){calUi={...calUi,status:'idle'};render()}
+function setCalendarClient(id){const W=window.dbaTrainerWeek;if(!W)return;
+ location.hash=W.calendarHref(W.weekFromParam(routeFromHash().week,new Date()),id||'')}
+function calendarClients(){
+ return (trainerData.clients||[]).filter(l=>l.status==='active')
+  .map(l=>({id:l.client?.id||l.client_id||l.id,name:l.client?.full_name||'Клиент'}))
+  .sort((a,b)=>a.name.localeCompare(b.name,'ru'))}
+function calendarView(route){
+ if(!uiFlag('trainerCalendar'))return '<div class="card"><h1>Календарь</h1><p class="mut">Раздел пока недоступен.</p></div>';
+ const W=window.dbaTrainerWeek;
+ if(!W)return '<h1>Календарь</h1><div class="card"><p class="mut">Загрузка календаря…</p></div>';
+ const now=new Date(),today=W.isoDay(now),week=W.weekFromParam(route.week,now);
+ if(calUi.week!==week||calUi.status==='idle')loadCalendar(week);
+ const clients=calendarClients(),clientId=clients.some(c=>c.id===route.client)?route.client:'';
+ return `<h1>Календарь</h1><div class="card cal-card" data-calendar>${W.trainerWeekHtml({week,today,status:calUi.status,rows:calUi.rows,error:calUi.error,clientId,clients},{avatarHtml})}</div>`}
+async function rescheduleSessionNow(event){
+ event.preventDefault();
+ const d=sessionUi.detail,api=window.dbaTrainerWeekApi,day=String(new FormData(event.target).get('day')||'');
+ if(!d||sessionUi.rescheduleBusy||!api)return;
+ if(day===d.scheduled_on){sessionUi={...sessionUi,rescheduleMessage:'Тренировка уже стоит на этот день.'};render();return}
+ sessionUi={...sessionUi,rescheduleBusy:true,rescheduleMessage:''};render();
+ try{
+  await api.rescheduleSession(d.id,day);
+  sessionUi={...NO_SESSION_UI};calUi={...calUi,status:'idle'};
+  traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+  toast('Тренировка перенесена на '+window.dbaTrainerWeek.dayText(day));
+ }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,rescheduleBusy:false,rescheduleMessage:err?.message||String(err)}}
  render()}
 // Раунд 4, этап 2, п. 4 (DBA-M21 v1.21.0): «Пропустил N чек-инов» за 14 дней в «Мои подопечные».
 let checkinMisses={status:'idle',map:{}};
@@ -2627,14 +2693,16 @@ function ensureAssignTemplates(id){
   .catch(err=>{if(assignUi.id===id)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
   .finally(()=>{const r=routeFromHash();if(r.type==='trainee-assign'&&r.id===id)render()})}
 function reloadAssignTemplates(){assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};render()}
-function traineeAssignView(id){
+function traineeAssignView(id,day=''){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
  const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
  if(!link)return `<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>`;
  if(link.status!=='active')return `<div class="card"><button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button><h1>Назначить тренировку</h1><p class="mut">${link.status==='ended'?'Связь с клиентом завершена — назначение тренировок недоступно.':'Клиент ещё не принял приглашение — назначение станет доступно после принятия.'}</p></div>`;
  ensureAssignTemplates(id);
- const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const today=day||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ // Раунд 4, п. 7: «＋» из календаря — дата дня и возврат в календарь.
+ const fromCal=!!day&&uiFlag('trainerCalendar')&&window.dbaTrainerWeek,calBack=fromCal?window.dbaTrainerWeek.calendarHref(window.dbaTrainerWeek.isoWeek(new Date(day+'T12:00:00')),id):'';
  let body='';
  if(assignUi.id!==id||['idle','loading'].includes(assignUi.status))body='<p class="mut">Загрузка тренировок…</p>';
  else if(assignUi.status==='error')body=`<p>Не удалось загрузить тренировки: ${esc(assignUi.error)}</p><button type="button" onclick="reloadAssignTemplates()">Повторить</button>`;
@@ -2642,7 +2710,7 @@ function traineeAssignView(id){
  else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl">${assignUi.templates.map(t=>`<option value="${esc(t.id)}">${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
  <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${today}">
  <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${assignUi.busy?' disabled':''}>Назначить тренировку</button>`;
- return `<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>
+ return `${fromCal?`<a class="btnlink ghost" href="${esc(calBack)}" data-assign-back-calendar>← Календарь</a>`:`<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>`}
  <h1>Назначить тренировку</h1>
  <div class="card">${body}
  <p><a class="btnlink" href="#/workouts/new?for=${encodeURIComponent(id)}">＋ Создать новую</a></p>
@@ -2655,8 +2723,12 @@ async function submitAssignWorkout(id){
   await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn});
   assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+  calUi={...calUi,status:'idle'};
   toast('Тренировка назначена');
-  navigate('/trainees/'+id);
+  // Раунд 4, п. 7: назначение из календаря возвращает в календарь на неделю выбранной даты.
+  const W=window.dbaTrainerWeek,r=routeFromHash();
+  if(r.date&&uiFlag('trainerCalendar')&&W&&/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn))location.hash=W.calendarHref(W.isoWeek(new Date(scheduledOn+'T12:00:00')),id);
+  else navigate('/trainees/'+id);
  }catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render()}
 }
 function backToAssignFlow(){navigate('/trainees/'+workoutForClient+'/assign/workout')}
@@ -2700,6 +2772,7 @@ function traineeSessionView(cid,sid){
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
  return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
+  +(uiFlag('trainerCalendar')&&window.dbaTrainerWeek&&editable&&detail.source==='trainer'&&detail.trainer_id===user?.id?`<div class="card cal-reschedule-card">${window.dbaTrainerWeek.rescheduleHtml(detail,{busy:!!sessionUi.rescheduleBusy,message:sessionUi.rescheduleMessage||''})}</div>`:'')
   +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
 // экран упражнения: план и рекомендация тренера, «В прошлый раз», факт по подходам, таймер отдыха
@@ -3167,7 +3240,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','review','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','review','calendar','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -3184,7 +3257,8 @@ function routeContent(route){
   case'trainees':return `<h1>Мои подопечные</h1>${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'review':return reviewView();
-  case'trainee-assign':return traineeAssignView(route.id);
+  case'calendar':return calendarView(route);
+  case'trainee-assign':return traineeAssignView(route.id,route.date||'');
   case'trainee-session':return traineeSessionView(route.id,route.sessionId);
   case'trainee-photos':return traineePhotosView(route.id);
   case'trainee-report':return traineeReportView(route.id);
@@ -3249,6 +3323,7 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(next!=='my-workout-new'&&ownNew.key){ownNew={...NO_OWN_NEW};if(workoutMode==='list'&&sessionUi.mode!=='edit')workoutDraft=null}
  if(next==='my-workout-new'&&nextRoute.key!==ownNew.key)ownNew={...NO_OWN_NEW};
  if(next==='review')reviewUi={...reviewUi,status:'idle',busyId:''};
+ if(next!=='calendar')calUi={...calUi,status:'idle'};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
  if(next!=='chat-thread')teardownChatThread();
  if(next==='chat')loadChatInbox();
