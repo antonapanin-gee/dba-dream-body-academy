@@ -26,6 +26,7 @@ import * as progressPhotos from './progress-photos.js';
 import * as trainerVerification from './trainer-verification.js';
 import * as packages from './packages.js';
 import * as reminders from './reminders.js';
+import * as progressReport from './progress-report.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -40,6 +41,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'angleLabel', 'localDay', 'photoDateText', 'photoFileProblem', 'photoMetaProblem', 'fitWithin', 'groupByDate', 'sortPhotos', 'weightOn', 'measuresOn',
   'captionFor', 'reminderState', 'tileSummary', 'defaultCompare', 'photoChatText', 'photoErrorMessage', 'photoNotificationText',
   'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml',
+  'reportPeriod', 'reportDefaultSections', 'reportSectionList', 'reportPeriodProblem', 'reportErrorMessage', 'reportDate', 'reportDeltaText', 'reportFileName', 'reportFormHtml', 'reportSheetHtml', 'reportExportsHtml',
   'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
@@ -69,4 +71,5 @@ export const dba = {
   trainerVerification: bind(trainerVerification),
   packages: bind(packages),
   reminders: bind(reminders),
+  progressReport: bind(progressReport),
 };

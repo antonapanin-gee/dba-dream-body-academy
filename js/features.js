@@ -31,4 +31,8 @@ window.DBA_FEATURES = Object.freeze({
   // workout start time, reminder toasts for the client. false = hide the UI; reminders already
   // turned on keep being queued and e-mailed (turn them off in the card first).
   reminders: true,
+  // Раунд 3, этап 3 — DBA-M18 «Отчёт о прогрессе»: «Отчёт о прогрессе» in the trainer's client card
+  // and in the client's «Мои тренировки» (period, sections, A4 sheet, print / save as PDF; every
+  // export goes to the journal the client sees). false = hide it; the journal stays.
+  progressReports: true,
 });
