@@ -161,6 +161,9 @@ body.menu-open{overflow:hidden}
 .auth-note{background:#f4fae4;border:1px solid #dfe6d2;border-radius:10px;padding:var(--space-3);margin:var(--space-3) 0}
 .btnlink--ghost{background:#fff;border-color:#d5dcc9}
 .admin-tabs{margin:0 0 var(--space-3)}
+.club-list{list-style:none;padding:0;margin:0}.club-list li{padding:var(--space-2) 0;border-bottom:1px solid #eef1e8;display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.club-table{width:100%;border-collapse:collapse}.club-table th,.club-table td{text-align:left;padding:6px 4px;border-bottom:1px solid #eef1e8;vertical-align:middle}
+@media(max-width:520px){.club-table thead{display:none}.club-table tr{display:block;border-bottom:1px solid #eef1e8;padding:6px 0}.club-table td{display:inline-block;border:0}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 /* DBA-M02 «Анкета клиента»: форма клиента и блок в карточке тренера */
 .intake-page{max-width:680px}
@@ -594,6 +597,97 @@ async function setTrainerVerifiedUi(id,value){
  catch(err){verifyUi={...verifyUi,busyId:''};toast(err?.message||String(err));render()}}
 document.addEventListener('click',event=>{const b=event.target.closest?.('[data-verify-trainer]');
  if(b&&routeFromHash().type==='admin-trainers'){event.preventDefault();setTrainerVerifiedUi(b.dataset.verifyTrainer,b.dataset.verifyValue==='true')}});
+// Раунд 3, этап 3 — DBA-M19-2 «Клубный режим» (флаг clubMode): «Мой клуб» на Supabase, клубы тренера,
+// предложение «вести клиента в клубе» и согласие клиента, каталог подтверждённых клубов.
+let clubUi={status:'idle',memberships:[],overview:null,clubId:'',search:{q:'',status:'idle',results:[]},error:'',adminEmail:''},
+ clubMine={status:'idle',memberships:[],links:[],names:{},error:''},clubDir={status:'idle',clubs:[],q:'',error:''},clubBusy='',clubSearchTimer=0;
+function clubOn(){return uiFlag('clubMode')&&!!window.dbaClubApi&&!!window.dbaClub}
+function clubReset(){clubUi={...clubUi,status:'idle'};clubMine={...clubMine,status:'idle'};clubDir={...clubDir,status:'idle'}}
+function clubRenderIf(types){if(types.includes(routeFromHash().type))render()}
+function ensureClubCabinet(){
+ if(clubOn()&&user&&clubUi.uid!==user.id)clubUi={status:'idle',memberships:[],overview:null,clubId:'',search:{q:'',status:'idle',results:[]},error:'',adminEmail:'',uid:user.id};
+ if(!clubOn()||clubUi.status!=='idle')return;
+ const api=window.dbaClubApi;clubUi={...clubUi,status:'loading'};
+ (async()=>{const memberships=await api.listMyMemberships();
+  const staff=memberships.filter(m=>m.status==='active'&&['owner','admin'].includes(m.role));
+  const clubId=staff.some(m=>m.club_id===clubUi.clubId)?clubUi.clubId:(staff[0]?.club_id||'');
+  const overview=clubId?await api.getClubOverview(clubId):null;
+  clubUi={...clubUi,status:'ready',memberships,clubId,overview,error:''}})()
+  .catch(err=>{clubUi={...clubUi,status:'error',error:window.dbaClub.clubErrorMessage(err)}})
+  .finally(()=>clubRenderIf(['club']))}
+function clubCabinetView(){ensureClubCabinet();return window.dbaClub.clubCabinetHtml({...clubUi,busyId:clubBusy})}
+// The trainer's (or client's) clubs and the club side of their links.
+function ensureClubMine(){
+ if(clubOn()&&user&&clubMine.uid!==user.id)clubMine={status:'idle',memberships:[],links:[],names:{},error:'',uid:user.id};
+ if(!clubOn()||!user||clubMine.status!=='idle'||!['trainer','client'].includes(user.role))return;
+ const api=window.dbaClubApi;clubMine={...clubMine,status:'loading'};
+ (async()=>{const memberships=user.role==='trainer'?await api.listMyMemberships():[];
+  const links=await api.listMyLinkClubs(user.role);
+  const ids=[...memberships.map(m=>m.club_id),...links.flatMap(l=>[l.club_id,l.club_proposed_id])];
+  const names=await api.clubNames(ids).catch(()=>({}));
+  for(const m of memberships)if(m.club?.name)names[m.club_id]=m.club.name;
+  clubMine={...clubMine,status:'ready',memberships,links,names,error:''}})()
+  .catch(err=>{clubMine={...clubMine,status:'error',error:window.dbaClub.clubErrorMessage(err)}})
+  .finally(()=>clubRenderIf(['trainees','trainee','client','clubs']))}
+function trainerClubsCard(){if(!clubOn()||user?.role!=='trainer')return'';ensureClubMine();
+ return clubMine.status==='ready'?window.dbaClub.myClubsHtml(clubMine.memberships,{busyId:clubBusy}):''}
+function traineeClubBlock(id,active){if(!active||!clubOn()||user?.role!=='trainer')return'';ensureClubMine();
+ if(clubMine.status!=='ready')return'';
+ const link=clubMine.links.find(l=>l.client_id===id)||null;
+ const clubs=clubMine.memberships.filter(m=>m.status==='active'&&m.role==='trainer'&&m.club?.verified_at).map(m=>({id:m.club_id,name:m.club?.name||'Клуб'}));
+ return window.dbaClub.linkClubHtml({link,clubs,clubNames:clubMine.names,busy:!!clubBusy})}
+function clientClubBlock(){if(!clubOn()||user?.role!=='client')return'';ensureClubMine();
+ return clubMine.status==='ready'?window.dbaClub.clientClubHtml(clubMine.links,clubMine.names,{busyId:clubBusy}):''}
+function ensureClubDir(){
+ if(!clubOn()||clubDir.status!=='idle')return;
+ clubDir={...clubDir,status:'loading'};
+ window.dbaClubApi.listVerifiedClubs().then(clubs=>{clubDir={...clubDir,status:'ready',clubs,error:''}},
+  err=>{clubDir={...clubDir,status:'error',error:window.dbaClub.clubErrorMessage(err)}}).finally(()=>clubRenderIf(['clubs']))}
+function clubDirectoryView(){ensureClubDir();
+ const canAsk=user?.role==='trainer'&&user.trainerVerified!==false;
+ if(canAsk)ensureClubMine();
+ const mine=Object.fromEntries((clubMine.memberships||[]).map(m=>[m.club_id,m.status]));
+ return window.dbaClub.clubDirectoryHtml({...clubDir,canAsk,mine,busyId:clubBusy})}
+async function clubAct(busyId,fn,okMsg){
+ if(clubBusy)return;clubBusy=busyId;render();
+ try{await fn();if(okMsg)toast(okMsg)}
+ catch(err){toast(window.dbaClub.clubErrorMessage(err))}
+ finally{clubBusy='';clubReset();render()}}
+// Re-render while typing without losing the caret.
+function clubRenderKeep(id){const el=document.getElementById(id),pos=el?.selectionStart??null;render();
+ const again=document.getElementById(id);if(again){again.focus();if(pos!==null)try{again.setSelectionRange(pos,pos)}catch{}}}
+document.addEventListener('click',event=>{
+ if(!clubOn())return;
+ const t=event.target.closest?.('[data-club-answer],[data-club-leave],[data-club-remove],[data-club-register-submit],[data-club-invite-trainer],[data-club-invite-admin],[data-club-detach],[data-link-club-leave],[data-link-club-propose],[data-client-club-answer],[data-client-club-leave],[data-club-ask]');
+ if(!t)return;event.preventDefault();
+ const api=window.dbaClubApi,d=t.dataset;
+ if(d.clubAnswer)return clubAct(d.clubAnswer,()=>api.respondMembership(d.clubAnswer,d.clubAccept==='true'),d.clubAccept==='true'?'Принято':'Отклонено');
+ if(d.clubLeave)return clubAct(d.clubLeave,()=>api.endMembership(d.clubLeave),'Готово');
+ if(d.clubRemove)return clubAct(d.clubRemove,()=>api.endMembership(d.clubRemove),'Готово');
+ if('clubRegisterSubmit' in d){const f={};document.querySelectorAll('[data-club-field]').forEach(i=>{f[i.dataset.clubField]=i.value});
+  if(!String(f.name||'').trim()||!String(f.city||'').trim())return toast('Нужны название и город');
+  return clubAct('register',()=>api.registerClub(f),'Клуб зарегистрирован и отправлен на проверку')}
+ if(d.clubInviteTrainer)return clubAct(d.clubInviteTrainer,()=>api.inviteTrainer(clubUi.clubId,d.clubInviteTrainer),'Приглашение отправлено');
+ if('clubInviteAdmin' in d){const email=(document.querySelector('[data-club-admin-email]')?.value||'').trim();clubUi.adminEmail=email;
+  if(!email)return toast('Введите e-mail');
+  return clubAct('admin',async()=>{await api.inviteAdmin(clubUi.clubId,email);clubUi.adminEmail=''},'Приглашение отправлено')}
+ const link=d.clubDetach||d.linkClubLeave||d.clientClubLeave;
+ if(link)return clubAct(link,()=>api.leaveClubLink(link),'Клиент больше не в клубе');
+ if(d.linkClubPropose){const club=document.querySelector('[data-link-club-select]')?.value||'';
+  return clubAct(d.linkClubPropose,()=>api.proposeClub(d.linkClubPropose,club),'Предложение отправлено клиенту')}
+ if(d.clientClubAnswer)return clubAct(d.clientClubAnswer,()=>api.answerClub(d.clientClubAnswer,d.clubAccept==='true'),d.clubAccept==='true'?'Вы тренируетесь в клубе':'Предложение отклонено');
+ if(d.clubAsk)return clubAct(d.clubAsk,()=>api.askToJoin(d.clubAsk),'Заявка отправлена клубу');
+});
+document.addEventListener('input',event=>{
+ if(!clubOn())return;const t=event.target;
+ if(t?.matches?.('[data-club-admin-email]')){clubUi.adminEmail=t.value;return}
+ if(t?.matches?.('[data-club-q]')){clubDir={...clubDir,q:t.value};clubRenderKeep(t.id);return}
+ if(t?.matches?.('[data-club-trainer-q]')){const q=t.value;clubUi={...clubUi,search:{...clubUi.search,q,status:q.trim().length>=2?'loading':'idle'}};clubRenderKeep(t.id);
+  clearTimeout(clubSearchTimer);if(q.trim().length<2)return;
+  clubSearchTimer=setTimeout(()=>window.dbaClubApi.searchTrainers(q).then(results=>{if(clubUi.search.q===q){clubUi={...clubUi,search:{q,status:'ready',results}};clubRenderKeep('club-trainer-q')}},
+   err=>{if(clubUi.search.q===q){clubUi={...clubUi,search:{q,status:'ready',results:[]}};toast(window.dbaClub.clubErrorMessage(err));clubRenderKeep('club-trainer-q')}}),300)}});
+document.addEventListener('change',event=>{const t=event.target;
+ if(clubOn()&&t?.matches?.('[data-club-pick]')){clubUi={...clubUi,clubId:t.value,status:'idle'};render()}});
 // Раунд 3, этап 2 — DBA-M16 «Оплаты и пакеты» (флаг payments) и DBA-M17 «Напоминания» (флаг reminders).
 let pkgList={status:'idle',map:{}},pkgCard={clientId:'',status:'idle',items:[],error:'',form:'',busy:false,message:'',values:null},
  myPkg={userId:'',status:'idle',items:[]},remSettings={userId:'',status:'idle',settings:null,busy:false,message:''},sessionTimeUi={id:'',busy:false,message:''};
@@ -1162,7 +1256,7 @@ function trainerClientDetail(id){
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
@@ -1750,7 +1844,7 @@ function client(route){
  const nothing=!p.upcoming.length&&!p.recent.length;
  const sessions=clientSessionsCardHtml(p,route?.query||'');
  const reportLink=uiFlag('progressReports')&&(!nothing||p.weight?.length)?'<p><a class="btnlink btnlink--ghost" data-report-link href="#/client/report">Отчёт о прогрессе</a></p>':'';
- return header+intakeReminder()+photoReminder()+myPackageBlock()+reportLink+(nothing?sessions
+ return header+intakeReminder()+photoReminder()+clientClubBlock()+myPackageBlock()+reportLink+(nothing?sessions
   :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
@@ -2721,10 +2815,10 @@ function routeContent(route){
  }
  switch(route.type){
   case'home':return home();
-  case'clubs':return catalog();
+  case'clubs':return clubOn()?clubDirectoryView():catalog();
   case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
   case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
-  case'trainees':return `<h1>Мои подопечные</h1>${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
+  case'trainees':return `<h1>Мои подопечные</h1>${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'trainee-assign':return traineeAssignView(route.id);
   case'trainee-session':return traineeSessionView(route.id,route.sessionId);
@@ -2740,7 +2834,7 @@ function routeContent(route){
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
    return `<h1>Мои пакеты</h1>${trainerPackages()}`;
   case'client':return user?.role==='client'?client(route):`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
-  case'club':return user?.role==='club'?club():`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
+  case'club':return user?.role==='club'?(clubOn()?clubCabinetView():club()):`<div class="card"><h1>Мой клуб</h1><a class="btnlink" href="account.html?next=./">Войти как представитель клуба</a></div>`;
   case'my-session':return user?.role==='client'?mySessionView(route.sessionId):`<div class="card"><h1>Тренировка</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'my-workout-new':return user?.role==='client'?myWorkoutNewView(route):`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'my-session-exercise':return user?.role==='client'?mySessionExerciseView(route.sessionId,route.exerciseId):`<div class="card"><h1>Упражнение</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;

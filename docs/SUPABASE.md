@@ -29,6 +29,7 @@ supabase/
     20261220120000_client_packages_delete_fix.sql       M16 fix (live check): deleting a package or its trainer clears workout_sessions.package_id (trigger lets the «set null» through; FK check deferred to commit); dangling references cleared
     20261221090000_progress_report.sql                  M18 round 3 stage 3: get_progress_report (client or active trainer, photos/package only when asked), report_exports + log_report_export
     20261221100000_club_verification.sql                M19-1: clubs.verified_at/_by, platform admin verifies clubs (list_club_verifications, set_club_verified); unverified clubs hidden and cannot add trainers or clients; private.is_club_staff / is_club_trainer helpers
+    20261221110000_club_links.sql                       M19-2: invite_club_member (trainer by id, admin by e-mail — owner only), request_to_join_club, attach_link_to_club / respond_club_link / detach_link_from_club (client consent), get_club_overview (staff: names, no e-mail), trainer leaving clears the club from links
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -124,6 +125,20 @@ platform admin, and nobody can be invited into it or ask to join it (`club_membe
 policy), nor can it be the club of a new trainer–client link. Withdrawing the verification hides the
 club and stops new members; existing memberships and links stay. Solo trainers (no club) are not
 affected at all (`supabase/tests/260_solo_trainer_unchanged.sql`).
+
+**Club staff, trainers and clients (DBA-M19-2, `20261221110000`).** The club screen `#/club`
+(flag `clubMode`) reads `get_club_overview(club)` — owner / admin only: members (name, avatar,
+role, status) and the club's clients (name, avatar, trainer) — never an e-mail, phone, the
+questionnaire, weight or photos. Staff invite **verified** trainers (`invite_club_member`, the
+trainer accepts on «Мои подопечные»); only the owner invites an **admin**, by the e-mail of a
+club account. A verified trainer may ask to join from the club directory (`request_to_join_club`).
+A client becomes the club's client only by consent: the trainer proposes (`attach_link_to_club`),
+the client agrees or declines (`respond_club_link`); trainer, client or staff can take the link out
+of the club (`detach_link_from_club`) — the trainer–client link itself stays. When a trainer
+leaves or is removed, the club is cleared from all their links and proposals (owner's decision
+2026-12-21: clients stay with the trainer). `trainer_clients.club_id` / `club_proposed_id` change
+only inside these functions (trigger `trainer_clients_club_guard`). Live check: app check →
+`club-e2e`.
 
 **Leaked links (token hijack).** A v2 link alone no longer creates or claims an account:
 - without a session, `accept-invite` sends a Supabase Auth e-mail (invite / magic link) to the

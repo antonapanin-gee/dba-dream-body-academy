@@ -173,6 +173,7 @@ function runClientCard({ trainer, progress }) {
     const photoReminder=()=>'';
     const myPackageBlock=()=>''; // раунд 3, этап 2 (M16): «Мой пакет» — tests/packages.test.js
     const uiFlag=()=>false; // раунд 3, этап 3 (M18): «Отчёт о прогрессе» link — scenario RP
+    const clientClubBlock=()=>''; // раунд 3, этап 3 (M19-2): club notice — scenario CL
     let rendered=0;
     const render=()=>{rendered++};
     const routeFromHash=()=>({type:'client'});

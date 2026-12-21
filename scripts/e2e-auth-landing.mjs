@@ -1878,6 +1878,161 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// CL. Раунд 3, этап 3 — DBA-M19-2 «Клубный режим» (флаг clubMode): «Мой клуб» на Supabase, клубы тренера,
+// предложение «вести клиента в клубе», согласие клиента, каталог подтверждённых клубов, флаг выключен.
+{
+  const V = '2026-12-01T00:00:00Z';
+  const ownerUser = { id: 'co9', email: 'co9@example.com', user_metadata: { account_role: 'club' } };
+  const ownerProfile = { id: 'co9', account_role: 'club', full_name: 'Владелец Студии' };
+  const overview = {
+    club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V, is_active: true }, my_role: 'owner',
+    members: [
+      { membership_id: 'own', user_id: 'co9', full_name: 'Владелец Студии', role: 'owner', status: 'active', joined_at: V },
+      { membership_id: 'm1', user_id: 't1', full_name: 'Тренер Активный', role: 'trainer', status: 'active', joined_at: '2026-12-10T00:00:00Z' },
+      { membership_id: 'm2', user_id: 't2', full_name: 'Тренер Просится', role: 'trainer', status: 'requested' },
+      { membership_id: 'm3', user_id: 't3', full_name: 'Тренер Приглашён', role: 'trainer', status: 'invited' },
+    ],
+    clients: [{ link_id: 'l1', client_id: 'k1', client_name: 'Клиент Клуба', trainer_id: 't1', trainer_name: 'Тренер Активный', status: 'active', started_at: '2026-12-12T00:00:00Z' }],
+    pending_proposals: 1,
+  };
+  const ownerState = { hashValid: true, user: ownerUser, storedSession: true, profile: ownerProfile,
+    tables: { club_memberships: [{ id: 'own', club_id: 'c1', role: 'owner', status: 'active', club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V } }] },
+    trainerSearch: [{ id: 't1', full_name: 'Тренер Активный' }, { id: 't9', full_name: 'Антон Новый' }],
+    rpc: { get_club_overview: { data: overview, error: null }, invite_club_member: { data: { id: 'mx', status: 'invited' }, error: null },
+      respond_club_membership: { data: {}, error: null }, end_club_membership: { data: {}, error: null }, detach_link_from_club: { data: {}, error: null } } };
+  const rpcCall = (page, fn) => page.waitForFunction((f) => window.__stub.calls.find(([k]) => k === 'rpc.' + f)?.[1], fn, { timeout: 8000 }).then((h) => h.jsonValue());
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/club', ownerState);
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-club-trainers]').waitFor({ timeout: 8000 });
+    check(`CL ${width}px owner: «Клуб · Студия», verified, my role`, (await page.textContent('#app h1')).trim() === 'Клуб · Студия'
+      && await page.locator('[data-club-verified]').count() === 1 && (await page.textContent('#app')).includes('вы владелец'));
+    check(`CL ${width}px owner: trainers — active, asking, invited; clients; proposals count`, await page.locator('[data-club-member="m1"]').count() === 1
+      && await page.locator('[data-club-answer="m2"]').count() === 2 && await page.locator('[data-club-remove="m3"]').count() === 1
+      && await page.locator('[data-club-client="l1"]').count() === 1 && (await page.textContent('[data-club-proposals]')).includes('1'));
+    check(`CL ${width}px owner: no client e-mail, the privacy note`, !(await page.textContent('[data-club-clients]')).includes('@')
+      && (await page.textContent('[data-club-clients]')).includes('Анкету, вес, замеры и фото клуб не видит'));
+    check(`CL ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `club-cabinet-${width}.png`), fullPage: true });
+    if (width === 390) { check('CL 390px owner: no page errors', errors.length === 0, errors.join('; ')); await ctx.close(); continue; }
+    await page.click('[data-club-answer="m2"][data-club-accept="true"]');
+    const answered = await rpcCall(page, 'respond_club_membership');
+    check('CL owner: «Принять» a request → respond_club_membership(m2, true)', answered.p_membership_id === 'm2' && answered.p_accept === true);
+    await page.waitForFunction(() => window.__stub.calls.filter(([k]) => k === 'rpc.get_club_overview').length >= 2, null, { timeout: 8000 });
+    check('CL owner: the screen reloads after the answer', true);
+    await page.locator('#club-trainer-q').waitFor({ timeout: 8000 });
+    await page.click('#club-trainer-q');
+    await page.keyboard.type('Ан');
+    await page.locator('[data-club-invite-trainer="t9"]').waitFor({ timeout: 8000 });
+    check('CL owner: the search lists verified trainers, members not offered, focus kept',
+      await page.locator('[data-club-invite-trainer="t1"]').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'club-trainer-q'));
+    await page.click('[data-club-invite-trainer="t9"]');
+    const inv = await rpcCall(page, 'invite_club_member');
+    check('CL owner: «Пригласить» → invite_club_member(c1, trainer, t9)', inv.p_club_id === 'c1' && inv.p_role === 'trainer' && inv.p_user_id === 't9', JSON.stringify(inv));
+    await page.locator('#club-admin-email').waitFor({ timeout: 8000 });
+    await page.fill('#club-admin-email', 'reception@example.com');
+    await page.click('[data-club-invite-admin]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.invite_club_member' && a.p_role === 'admin'), null, { timeout: 8000 });
+    const adm = (await calls(page)).find(([k, a]) => k === 'rpc.invite_club_member' && a.p_role === 'admin')[1];
+    check('CL owner: invite an admin by e-mail', adm.p_email === 'reception@example.com' && adm.p_user_id === null);
+    await page.locator('[data-club-detach="l1"]').waitFor({ timeout: 8000 });
+    await page.click('[data-club-detach="l1"]');
+    check('CL owner: «Убрать из клуба» → detach_link_from_club(l1)', (await rpcCall(page, 'detach_link_from_club')).p_link_id === 'l1');
+    check('CL 1280px owner: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // a club account without a club registers one
+    const { page, ctx, errors } = await open(BASE + '#/club', { ...ownerState, tables: { club_memberships: [], clubs: [] } });
+    await page.locator('[data-club-register]').waitFor({ timeout: 8000 });
+    await page.fill('#club-name', 'Новая студия');
+    await page.fill('#club-city', 'Тула');
+    await page.click('[data-club-register-submit]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'clubs.insert'), null, { timeout: 8000 });
+    const row = (await calls(page)).find(([k]) => k === 'clubs.insert')[1];
+    check('CL registration: clubs.insert with name and city only', row.name === 'Новая студия' && row.city === 'Тула' && !('district' in row), JSON.stringify(row));
+    check('CL registration: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  const trainerUser = { id: 'tc9', email: 'tc9@example.com', user_metadata: { account_role: 'trainer' } };
+  const trainerState = { hashValid: true, user: trainerUser, storedSession: true,
+    profile: { id: 'tc9', account_role: 'trainer', full_name: 'Тренер Клуба', trainer_verified_at: V },
+    tables: {
+      trainer_clients: [{ id: 'lc1', trainer_id: 'tc9', client_id: 'cc1', status: 'active', started_at: '2026-12-01T10:00:00Z', club_id: null, club_proposed_id: null, client: { id: 'cc1', full_name: 'Клиентка Анна' } }],
+      club_memberships: [
+        { id: 'mi', club_id: 'c2', role: 'trainer', status: 'invited', club: { id: 'c2', name: 'Зал', city: 'Омск', verified_at: V } },
+        { id: 'ma', club_id: 'c1', role: 'trainer', status: 'active', club: { id: 'c1', name: 'Студия', city: 'Казань', verified_at: V } },
+      ],
+      clubs: [{ id: 'c1', name: 'Студия', city: 'Казань' }, { id: 'c2', name: 'Зал', city: 'Омск' }, { id: 'c3', name: 'Арена', city: 'Тула' }],
+      client_packages: [],
+    },
+    rpc: { get_trainee_progress: { data: { client_id: 'cc1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null },
+      respond_club_membership: { data: {}, error: null }, attach_link_to_club: { data: {}, error: null }, request_to_join_club: { data: {}, error: null } } };
+  {
+    const { page, ctx, errors } = await open(BASE + '#/trainees', trainerState);
+    await page.locator('[data-my-clubs]').waitFor({ timeout: 8000 });
+    const card = await page.textContent('[data-my-clubs]');
+    check('CL trainer: «Клубы» — the invitation from «Зал» and «Студия» as own club', card.includes('Зал') && card.includes('приглашает вас тренером') && card.includes('Студия'));
+    await page.click('[data-club-answer="mi"][data-club-accept="true"]');
+    check('CL trainer: «Принять» the invitation', (await rpcCall(page, 'respond_club_membership')).p_membership_id === 'mi');
+    await page.goto(BASE + '#/trainees/cc1');
+    await page.locator('[data-link-club]').waitFor({ timeout: 8000 });
+    check('CL trainer card: «Клуб» offers the trainer\'s active club', (await page.$$eval('[data-link-club-select] option', (o) => o.map((x) => x.value))).join() === 'c1'
+      && (await page.textContent('[data-link-club]')).includes('только после согласия клиента'));
+    await page.click('[data-link-club-propose="lc1"]');
+    const prop = await rpcCall(page, 'attach_link_to_club');
+    check('CL trainer card: «Предложить вести в клубе» → attach_link_to_club(lc1, c1)', prop.p_link_id === 'lc1' && prop.p_club_id === 'c1');
+    await page.goto(BASE + '#/clubs');
+    await page.locator('[data-club-card="c3"]').waitFor({ timeout: 8000 });
+    check('CL directory: real clubs, own state shown', (await page.textContent('[data-club-card="c1"]')).includes('вы в клубе')
+      && (await page.textContent('[data-club-card="c2"]')).includes('вас пригласили'));
+    await page.click('#club-q');
+    await page.keyboard.type('тул');
+    await page.waitForFunction(() => document.querySelectorAll('[data-club-card]').length === 1, null, { timeout: 8000 });
+    check('CL directory: search filters, focus kept', await page.evaluate(() => document.activeElement?.id === 'club-q'));
+    await page.click('[data-club-ask="c3"]');
+    check('CL directory: «Попроситься тренером» → request_to_join_club(c3)', (await rpcCall(page, 'request_to_join_club')).p_club_id === 'c3');
+    check('CL trainer: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // the client agrees to train in the club
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: { id: 'cc1', email: 'cc1@example.com', user_metadata: { account_role: 'client' } }, storedSession: true,
+      profile: { id: 'cc1', account_role: 'client', full_name: 'Клиентка Анна', timezone: 'UTC' },
+      tables: { trainer_clients: [{ id: 'lc1', status: 'active', started_at: '2026-12-01T10:00:00Z', club_id: null, club_proposed_id: 'c1', trainer: { id: 'tc9', full_name: 'Тренер Клуба', avatar_url: null } }],
+        clubs: [{ id: 'c1', name: 'Студия' }], client_packages: [] },
+      rpc: { get_trainee_progress: { data: { client_id: 'cc1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null }, respond_club_link: { data: {}, error: null } } });
+    await page.locator('[data-client-club="lc1"]').waitFor({ timeout: 8000 });
+    const note = await page.textContent('[data-client-club="lc1"]');
+    check('CL client: the proposal names the trainer, the club and what the club does not see', note.includes('Тренер Клуба') && note.includes('Студия')
+      && note.includes('Анкету, вес, замеры и фото прогресса клуб не видит'));
+    await page.click('[data-client-club-answer="lc1"][data-club-accept="true"]');
+    const ans = await rpcCall(page, 'respond_club_link');
+    check('CL client: «Согласиться» → respond_club_link(lc1, true)', ans.p_link_id === 'lc1' && ans.p_accept === true);
+    check('CL client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // flag clubMode off: the old prototype screens, nothing is asked
+    const features = (await readFile(path.join(root, 'js/features.js'), 'utf8')).replace('clubMode: true', 'clubMode: false');
+    for (const [hash, state] of [['#/club', ownerState], ['#/clubs', trainerState]]) {
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+      await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: features }));
+      await page.addInitScript((st) => { window.__stub = st; }, state);
+      await page.goto(BASE + hash);
+      await page.locator('#app h1').waitFor({ timeout: 8000 });
+      await page.waitForTimeout(600);
+      const asked = (await page.evaluate(() => window.__stub.calls)).some(([k]) => /get_club_overview|club_memberships|^clubs\./.test(k));
+      check(`CL flag off ${hash}: the old screen, no club data asked`, await page.locator('[data-club-register],[data-club-trainers],[data-club-q],[data-my-clubs]').count() === 0 && !asked);
+      check(`CL flag off ${hash}: no page errors`, errors.length === 0, errors.join('; '));
+      await ctx.close();
+    }
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

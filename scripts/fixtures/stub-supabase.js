@@ -24,6 +24,8 @@ export function createClient() {
   // signed-in user's S.profile, which an update changes like the database would.
   const result = (table, op, arg, filters) => {
     if (table === 'profiles') {
+      // DBA-M19-2: the trainer search of the club screen (.eq('account_role', 'trainer')).
+      if (filters.account_role === 'trainer' && S.trainerSearch) return { data: S.trainerSearch, error: null };
       if (filters.id && S.profiles && S.profiles[filters.id]) return { data: S.profiles[filters.id], error: null };
       if (op === 'update' && S.profile) Object.assign(S.profile, arg);
       return { data: S.profile, error: null };
