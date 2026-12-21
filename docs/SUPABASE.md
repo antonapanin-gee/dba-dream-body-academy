@@ -300,6 +300,15 @@ Rollout order (migrations before the code that calls them): deploy with `ref` = 
 (migrations only) → re-run the PR checks → merge → Edge Functions deploy from `main` → live
 `payments-e2e`.
 
+### Progress reports (round 3, stage 3 — v1.10.0)
+
+**Report (DBA-M18, `20261221090000`).** `get_progress_report` (SECURITY DEFINER) answers only the
+client and their active trainer; photos and the package only when the caller ticks them (photos
+for the trainer only if the client shows photos to the trainer). Every «Печать / сохранить PDF»
+first writes `report_exports` through `log_report_export`. The owner's view of the journal (SQL
+editor): `select generated_by_name, client_id, period_from, period_to, sections, created_at from public.report_exports order by created_at desc limit 50;`
+UI flag: `progressReports` in `js/features.js`. Live check: app check → `report-e2e`.
+
 ### Diagnose the invitation path (read-only)
 
 Actions → **Supabase app check** → `diagnose-invites` prints, without secrets or e-mails:

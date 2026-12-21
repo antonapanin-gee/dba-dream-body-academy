@@ -172,6 +172,7 @@ function runClientCard({ trainer, progress }) {
     const intakeReminder=()=>'';
     const photoReminder=()=>'';
     const myPackageBlock=()=>''; // раунд 3, этап 2 (M16): «Мой пакет» — tests/packages.test.js
+    const uiFlag=()=>false; // раунд 3, этап 3 (M18): «Отчёт о прогрессе» link — scenario RP
     let rendered=0;
     const render=()=>{rendered++};
     const routeFromHash=()=>({type:'client'});
@@ -204,14 +205,18 @@ test('the questionnaire weight alone does not make progress: still the empty car
 });
 
 test('once the trainer assigns a workout, the client card lists it', async () => {
-  const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME, upcoming: [{ id: 's1', title: 'Спина и плечи', scheduled_on: '2026-12-20', status: 'planned' }] } });
+  // A day ahead of «today» (a past day reads as overdue — the fixed 2026-12-20 broke on 2026-12-21).
+  const d = new Date(Date.now() + 5 * 864e5);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const short = `${d.getDate()} ${['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'][d.getMonth()]}`;
+  const page = runClientCard({ trainer: TRAINER, progress: { client_id: ME, upcoming: [{ id: 's1', title: 'Спина и плечи', scheduled_on: day, status: 'planned' }] } });
   page.client();
   await new Promise((r) => setTimeout(r, 0));
   const out = page.client();
   assert.match(out, /Спина и плечи/);
   assert.doesNotMatch(out, /Тренер пока ничего не назначил/);
   // DBA-M06 task 3: the workout is a row-link that opens it (read-only for the client).
-  assert.match(out, /<a class="session-row" href="#\/client\/sessions\/s1"[^>]*aria-label="Открыть тренировку Спина и плечи, [^"]*20 дек[^"]*"/);
+  assert.match(out, new RegExp(`<a class="session-row" href="#/client/sessions/s1"[^>]*aria-label="Открыть тренировку Спина и плечи, [^"]*${short}[^"]*"`));
 });
 
 // ------------------------------------------------------------------ task 3: trainer card

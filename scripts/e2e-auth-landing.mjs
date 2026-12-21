@@ -21,6 +21,8 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 const TOKEN = 'a'.repeat(64);
 const results = [];
+// A planned workout's day must stay ahead of «today»: a past day reads as missed (O / R broke on 2026-12-21).
+const SOON = (() => { const x = new Date(Date.now() + 2 * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; })();
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 // правка 3: the medical block — «Нет» everywhere, pressure normal (pregnancy «Нет» when asked).
 async function answerMedicalNo(page) {
@@ -457,7 +459,7 @@ for (const width of [1280, 390]) {
 {
   const exercise = (id, name) => ({ id, name, name_en: '', owner_id: null, muscle_group: 'Бицепс', muscle_groups: ['biceps'], is_archived: false });
   const sets = (n, reps, w) => Array.from({ length: n }, (_, k) => ({ set_number: k + 1, target_reps: reps, target_weight_kg: w, reps: null, weight_kg: null, is_completed: false }));
-  const session = { id: 'so1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned', client_id: 'co1', trainer_id: 'to1',
+  const session = { id: 'so1', title: 'TEST ARms day', scheduled_on: SOON, status: 'planned', client_id: 'co1', trainer_id: 'to1',
     session_exercises: [
       { id: 'se1', exercise_id: 'ea', name: 'Сгибание рук со штангой', position: 1, notes: null, session_sets: sets(3, 10, '30.00') },
       { id: 'se2', exercise_id: 'eb', name: 'Французский жим', position: 2, notes: 'отдых 90 сек', session_sets: sets(3, 12, '20.00') },
@@ -467,7 +469,7 @@ for (const width of [1280, 390]) {
     trainer_clients: [{ id: 'lo1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'co1', full_name: 'Ирина' } }],
     exercises: [exercise('ea', 'Сгибание рук со штангой'), exercise('eb', 'Французский жим'), exercise('ec', 'Молотки с гантелями')],
   };
-  const progress = { data: { client_id: 'co1', upcoming: [{ id: 'so1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const progress = { data: { client_id: 'co1', upcoming: [{ id: 'so1', title: 'TEST ARms day', scheduled_on: SOON, status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
   const intake = { client_id: 'co1', birth_date: '1995-04-20', height_cm: 168, weight_kg: 78, goal_code: 'muscle_gain', experience_level: 'lt_1y',
     injuries: 'Колено', dietary_notes: null, workouts_per_week: 3, updated_at: '2026-12-15T10:00:00Z' };
   for (const width of [1280, 390]) {
@@ -552,13 +554,13 @@ for (const width of [1280, 390]) {
 // -> «Завершить тренировку» -> questionnaire -> complete_my_session -> «выполнена» + the answers.
 {
   const sets = (n, reps, w) => Array.from({ length: n }, (_, k) => ({ id: `${reps ?? 'x'}-${w ?? 'x'}-${k + 1}`, set_number: k + 1, target_reps: reps, target_weight_kg: w, reps: null, weight_kg: null, is_completed: false }));
-  const session = { id: 'sr1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned', client_id: 'cr1', trainer_id: 'tr1',
+  const session = { id: 'sr1', title: 'TEST ARms day', scheduled_on: SOON, status: 'planned', client_id: 'cr1', trainer_id: 'tr1',
     session_exercises: [
       { id: 'sre1', exercise_id: 'ea', name: 'Сгибание рук со штангой', position: 1, notes: null, recommendation: 'Локти прижаты, без рывков', session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'a' + st.set_number })) },
       { id: 'sre2', exercise_id: 'eb', name: 'Французский жим', position: 2, notes: null, session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'b' + st.set_number })) },
       { id: 'sre3', exercise_id: 'ec', name: 'Молотки с гантелями', position: 3, notes: null, session_sets: sets(3, null, null).map((st) => ({ ...st, id: 'c' + st.set_number })) },
     ] };
-  const progress = { data: { client_id: 'cr1', upcoming: [{ id: 'sr1', title: 'TEST ARms day', scheduled_on: '2026-12-20', status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const progress = { data: { client_id: 'cr1', upcoming: [{ id: 'sr1', title: 'TEST ARms day', scheduled_on: SOON, status: 'planned' }], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
   const last = { data: { on: '2026-12-13', done_at: '2026-12-13T10:00:00Z', sets: [{ set_number: 1, reps: 10, weight_kg: 25 }, { set_number: 2, reps: 8, weight_kg: 27.5 }] }, error: null };
   for (const width of [1280, 390]) {
     const client = { id: 'cr1', email: 'cr1@example.com', user_metadata: { account_role: 'client' } };
@@ -1604,6 +1606,122 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await page.waitForTimeout(500);
     check('PK flags off: no reminder card', await page.locator('[data-reminder-card]').count() === 0);
     check('PK flags off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
+
+// RP. Раунд 3, этап 3 — M18 «Отчёт о прогрессе» (флаг progressReports): экран, разделы, печать, журнал.
+{
+  const user = { id: 'tr1', email: 'tr1@example.com', user_metadata: {} };
+  const trainerProfile = { id: 'tr1', account_role: 'trainer', full_name: 'Тренер Р', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  const links = [{ id: 'lr1', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cr1', full_name: 'Анна' } }];
+  const progress = { data: { client_id: 'cr1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const report = { client: { id: 'cr1', full_name: 'Анна' }, trainer: { id: 'tr1', full_name: 'Тренер Р' },
+    period: { from: '2026-11-24', to: '2026-12-21' }, generated_at: '2026-12-21T10:00:00Z',
+    summary: { planned: 3, completed: 2, skipped: 1, adherence_pct: 67, tonnage_kg: 2350, weight_start: 70, weight_end: 67.5, weight_delta: -2.5 },
+    weight: [{ measured_at: '2026-11-25T08:00:00Z', weight_kg: 70 }, { measured_at: '2026-12-20T08:00:00Z', weight_kg: 67.5 }],
+    exercises: [{ name: 'Присед', times: 2, first: { on: '2026-11-26', sets: 3, top_weight: 50, top_reps: 8, plan_weight: 50 },
+      last: { on: '2026-12-19', sets: 3, top_weight: 62.5, top_reps: 6, plan_weight: 60 }, best: { on: '2026-12-19', weight: 62.5, reps: 6 } }],
+    weeks: [{ week_start: '2026-11-23', planned: 1, completed: 1, tonnage_kg: 1000 }, { week_start: '2026-12-14', planned: 2, completed: 1, tonnage_kg: 1350 }],
+    photos: { count: 2, first: { id: 'ph1', taken_on: '2026-11-25', angle: 'front', storage_path: 'cr1/a.jpg' }, last: { id: 'ph2', taken_on: '2026-12-20', angle: 'front', storage_path: 'cr1/b.jpg' } },
+    photos_hidden: false, package: null };
+  const printSpy = () => { window.__printed = 0; window.print = () => { window.__printed++; }; };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cr1', { hashValid: true, user, storedSession: true, profile: trainerProfile,
+      tables: { trainer_clients: links, client_packages: [] },
+      rpc: { get_trainee_progress: progress, get_progress_report: { data: report, error: null }, log_report_export: { data: 'ex1', error: null } } });
+    await page.addInitScript(printSpy);
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-report-link]').waitFor({ timeout: 8000 });
+    check(`RP ${width}px card: «Отчёт о прогрессе» link`, await page.getAttribute('[data-report-link]', 'href') === '#/trainees/cr1/report');
+    await page.click('[data-report-link]');
+    await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+    await page.evaluate(printSpy);
+    const first = (await calls(page)).find(([k]) => k === 'rpc.get_progress_report')?.[1] || {};
+    check(`RP ${width}px: default request — 4 weeks, no photos, no package`, first.p_client_id === 'cr1' && first.p_photos === false && first.p_package === false
+      && (Date.parse(first.p_to) - Date.parse(first.p_from)) / 864e5 === 27, JSON.stringify(first));
+    check(`RP ${width}px sheet: client, done 2 of 3, weight −2,5 кг`, (await page.textContent('[data-report-client]')) === 'Анна'
+      && (await page.textContent('[data-report-done]')) === '2' && (await page.textContent('[data-report-delta]')).includes('−2,5'));
+    check(`RP ${width}px sheet: default sections, no photos / package`, await page.locator('[data-report-sec="exercises"] [data-report-exercise]').count() === 1
+      && await page.locator('[data-report-sec="weeks"]').count() === 1 && await page.locator('[data-report-sec="photos"]').count() === 0
+      && await page.locator('[data-report-sec="package"]').count() === 0 && !(await page.isChecked('input[name="sec-photos"]')));
+    check(`RP ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `report-${width}.png`), fullPage: true });
+    // unticking a section hides it at once; ticking photos asks the server again with p_photos
+    await page.uncheck('input[name="sec-weeks"]');
+    await page.locator('[data-report-sec="weeks"]').waitFor({ state: 'detached', timeout: 8000 });
+    check(`RP ${width}px: «Недели» unticked → hidden`, true);
+    await page.check('input[name="sec-photos"]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k, a]) => k === 'rpc.get_progress_report' && a.p_photos === true), null, { timeout: 8000 });
+    await page.locator('[data-report-photo="ph1"]').waitFor({ timeout: 8000 });
+    check(`RP ${width}px: photos ticked → p_photos=true, «до / после» shown`, await page.locator('[data-report-photo]').count() === 2 && await page.isChecked('input[name="sec-photos"]'));
+    await page.evaluate(() => render());
+    check(`RP ${width}px: a redraw keeps the ticks`, await page.isChecked('input[name="sec-photos"]') && !(await page.isChecked('input[name="sec-weeks"]')));
+    // print: journal first, then window.print
+    await page.click('[data-report-print]');
+    const logged = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.log_report_export')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    check(`RP ${width}px: «Печать» logs client, period and the shown sections`, logged.p_client_id === 'cr1' && logged.p_from === '2026-11-24' && logged.p_to === '2026-12-21'
+      && JSON.stringify(logged.p_sections) === JSON.stringify(['summary', 'weight', 'exercises', 'photos']), JSON.stringify(logged));
+    await page.waitForFunction(() => window.__printed === 1, null, { timeout: 8000 });
+    check(`RP ${width}px: then window.print(), the journal message`, (await page.textContent('.report-message')).includes('журнал'));
+    // print layout: only the sheet
+    await page.emulateMedia({ media: 'print' });
+    check(`RP ${width}px print: only the sheet is visible`, await page.isVisible('[data-report-sheet]') && !(await page.isVisible('form[data-report-form]'))
+      && !(await page.isVisible('#dba-drawer')) && !(await page.isVisible('.report-back')));
+    await page.emulateMedia({ media: 'screen' });
+    // custom dates: a wrong period is explained, nothing is sent
+    const before = (await calls(page)).filter(([k]) => k === 'rpc.get_progress_report').length;
+    await page.selectOption('#report-preset', 'custom');
+    await page.locator('#report-from').waitFor({ timeout: 8000 });
+    await page.fill('#report-from', '2026-12-21');
+    await page.fill('#report-to', '2026-12-01');
+    await page.click('form[data-report-form] button[type="submit"]');
+    await page.locator('.report-message').waitFor({ timeout: 8000 });
+    check(`RP ${width}px: end before start is explained, nothing sent`, (await page.textContent('.report-message')).includes('раньше')
+      && (await calls(page)).filter(([k]) => k === 'rpc.get_progress_report').length === before);
+    check(`RP ${width}px trainer: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // the client: own report from «Мои тренировки»; a refused report shows the reason
+    const cuser = { id: 'cr1', email: 'cr1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: cuser, storedSession: true,
+      profile: { id: 'cr1', account_role: 'client', full_name: 'Анна', timezone: 'UTC' },
+      tables: { trainer_clients: [{ id: 'lr1', started_at: '2026-11-01T10:00:00Z', trainer: { id: 'tr1', full_name: 'Тренер Р', avatar_url: null } }], client_packages: [] },
+      rpc: { get_trainee_progress: { data: { ...progress.data, client_id: 'cr1', weight: [{ measured_at: '2026-12-20T08:00:00Z', weight_kg: 67.5 }] }, error: null },
+        get_progress_report: { data: report, error: null } } });
+    await page.locator('[data-report-link]').waitFor({ timeout: 8000 });
+    await page.click('[data-report-link]');
+    await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+    const args = (await calls(page)).find(([k]) => k === 'rpc.get_progress_report')?.[1] || {};
+    check('RP client: «Мой отчёт о прогрессе» for themself', args.p_client_id === 'cr1' && (await page.textContent('h1')).includes('Мой отчёт'));
+    await page.evaluate(() => { window.__stub.rpc.get_progress_report = { data: null, error: { code: '42501', message: 'only the client or their active trainer' } }; });
+    await page.click('form[data-report-form] button[type="submit"]');
+    await page.locator('[data-report-error]').waitFor({ timeout: 8000 });
+    check('RP client: a refusal is explained', (await page.textContent('[data-report-error]')).includes('активному тренеру'));
+    check('RP client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // flag off: no link, the route says the section is unavailable, nothing is asked
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const features = (await readFile(path.join(root, 'js/features.js'), 'utf8')).replace('progressReports: true', 'progressReports: false');
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: features }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user, storedSession: true, profile: trainerProfile,
+      tables: { trainer_clients: links, client_packages: [] }, rpc: { get_trainee_progress: progress, get_progress_report: { data: report, error: null } } });
+    await page.goto(BASE + '#/trainees/cr1');
+    await page.getByRole('heading', { name: /Карточка клиента/ }).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(500);
+    check('RP flag off: no «Отчёт о прогрессе» link', await page.locator('[data-report-link]').count() === 0);
+    await page.goto(BASE + '#/trainees/cr1/report');
+    await page.waitForTimeout(500);
+    check('RP flag off: the route shows «недоступен», no request', (await page.textContent('#app')).includes('недоступен')
+      && !(await calls(page)).some(([k]) => k === 'rpc.get_progress_report'));
+    check('RP flag off: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
 }

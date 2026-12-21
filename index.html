@@ -488,6 +488,21 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .pkg-warn-ending{background:#fff6dc;color:#6a4700}.pkg-warn-over{background:#fdebe8;color:#7a170e}
 .pkg-remaining{font-size:18px}.pkg-actions{flex-wrap:wrap}.pkg-check{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-2) 0}
 .pkg-check input{width:auto}.pkg-message{color:#8a1c12}
+.report-page{max-width:794px}.report-controls select,.report-controls input[type=date]{width:auto}.report-period{align-items:center;flex-wrap:wrap;justify-content:flex-start}.report-period>*{flex:0 0 auto;margin:0}.report-check{min-height:32px;margin:2px 0!important}
+.report-sections{border:0;padding:0;margin:var(--space-2) 0;display:flex;flex-wrap:wrap;gap:0 var(--space-4)}.report-sections legend{font-weight:600;margin-bottom:var(--space-2)}
+.report-sheet{background:#fff;border:1px solid #e2e6dc;border-radius:12px;padding:32px 36px;margin:var(--space-4) 0;color:#172012}
+.report-head{border-bottom:2px solid #9fc92e;padding-bottom:var(--space-3);margin-bottom:var(--space-3)}.report-brand{font-weight:800;letter-spacing:.04em}.report-brand span{font-weight:400;color:#5b5f55}
+.report-head h2{margin:var(--space-2) 0}.report-sec{margin:var(--space-4) 0;break-inside:avoid}.report-sec h3{margin:0 0 var(--space-2)}
+.report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}.report-kpis div{background:#f4fae4;border-radius:10px;padding:var(--space-3)}
+.report-kpis b{display:block;font-size:22px}.report-kpis span{font-size:13px;color:#5b5f55}
+.report-table{width:100%;border-collapse:collapse;font-size:14px}.report-table th,.report-table td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e6dc;vertical-align:top}
+.report-chart{width:100%;height:auto;max-height:160px;margin:var(--space-2) 0}.report-photos{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.report-photos img{width:100%;border-radius:8px;object-fit:cover;aspect-ratio:3/4}.report-photo-missing{aspect-ratio:3/4;background:#f1f1ef;border-radius:8px;display:grid;place-items:center;color:#5b5f55}
+.report-foot{margin-top:var(--space-4);border-top:1px solid #e2e6dc;padding-top:var(--space-2);font-size:12px;color:#5b5f55}.report-exports{padding-left:18px}
+@media (max-width:600px){.report-sheet{padding:18px 14px}.report-kpis{grid-template-columns:1fr 1fr}.report-table{font-size:12px}.report-table th,.report-table td{padding:4px}}
+@media print{@page{size:A4;margin:14mm}body>*:not(#app){display:none!important}#app{padding:0!important;margin:0!important;max-width:none!important}
+ #app>*:not(.report-page),.report-page>*:not(.report-sheet){display:none!important}body{background:#fff!important}
+ .report-sheet{border:0;border-radius:0;padding:0;margin:0;max-width:none}.report-kpis{grid-template-columns:repeat(4,1fr)}}
 .session-time-form{align-items:end;flex-wrap:wrap;margin:var(--space-2) 0}.session-time-form input{width:auto}.session-time{margin:var(--space-2) 0}
 </style><script src="js/features.js"></script>
 </head><body>
@@ -669,6 +684,64 @@ document.addEventListener('submit',event=>{const f=event.target;
  if(f.matches?.('form[data-pkg-form]')){event.preventDefault();submitPackageForm(f)}
  else if(f.matches?.('form[data-reminder-form]')){event.preventDefault();saveReminderForm(f,false)}
  else if(f.matches?.('form[data-session-time-form]')){event.preventDefault();saveSessionTime(f,false)}});
+// Раунд 3, этап 3 — DBA-M18 «Отчёт о прогрессе» (флаг progressReports): период, разделы, лист A4, печать / PDF.
+let reportUi=null;
+function newReportUi(clientId){const R=window.dbaReport,p=R.reportPeriod('4');
+ return{clientId,preset:'4',from:p.from,to:p.to,sections:R.reportDefaultSections(),status:'idle',report:null,error:'',message:'',photoUrls:{},exporting:false,seq:0}}
+function reportRouteOpen(){return['trainee-report','my-report'].includes(routeFromHash().type)}
+async function loadReport(){
+ const R=window.dbaReport,api=window.dbaReportApi;if(!R||!api||!reportUi)return;
+ const ui=reportUi,seq=ui.seq+1;reportUi={...ui,seq,status:'loading',error:'',message:''};render();
+ try{
+  const report=await api.getProgressReport({clientId:ui.clientId,from:ui.from,to:ui.to,photos:ui.sections.photos,pkg:ui.sections.package});
+  let photoUrls={};
+  const paths=[report?.photos?.first?.storage_path,report?.photos?.last?.storage_path].filter(Boolean);
+  if(ui.sections.photos&&paths.length&&window.dbaPhotoApi)photoUrls=await window.dbaPhotoApi.signPhotoUrls(paths).catch(()=>({}));
+  if(reportUi?.seq===seq)reportUi={...reportUi,status:'ready',report,photoUrls};
+ }catch(err){if(reportUi?.seq===seq)reportUi={...reportUi,status:'error',error:R.reportErrorMessage(err)}}
+ if(reportRouteOpen())render()}
+function reportFormValues(form){const R=window.dbaReport,fd=new FormData(form),preset=String(fd.get('preset')||'4');
+ const sections={...R.reportDefaultSections()};for(const k of Object.keys(sections))sections[k]=k==='summary'||fd.get('sec-'+k)==='on';
+ const p=preset==='custom'?{from:String(fd.get('from')||reportUi.from),to:String(fd.get('to')||reportUi.to)}:R.reportPeriod(preset);
+ return{preset,sections,...p}}
+function submitReportForm(form){const R=window.dbaReport;if(!R||!reportUi)return;const v=reportFormValues(form);
+ const problem=R.reportPeriodProblem(v.from,v.to);reportUi={...reportUi,...v,message:problem||''};
+ if(problem)return render();loadReport()}
+async function printReport(){
+ const R=window.dbaReport,api=window.dbaReportApi;if(!R||!api||!reportUi||reportUi.status!=='ready'||reportUi.exporting)return;
+ const ui=reportUi;reportUi={...ui,exporting:true,message:''};render();
+ try{await api.logReportExport({clientId:ui.clientId,from:ui.report.period.from,to:ui.report.period.to,sections:ui.sections});
+  reportUi={...reportUi,exporting:false,message:'Выгрузка записана в журнал — клиент видит, кто и когда выгружал его отчёт.'};render();
+  window.print();
+ }catch(err){reportUi={...reportUi,exporting:false,message:R.reportErrorMessage(err)};render()}}
+function reportScreen(clientId,title,backHref,backLabel){
+ const R=window.dbaReport,back=`<p class="report-back"><a class="btnlink btnlink--ghost" href="${backHref}">${esc(backLabel)}</a></p>`;
+ if(!uiFlag('progressReports')||!R||!window.dbaReportApi)return back+`<div class="card"><h1>${esc(title)}</h1><p class="mut">Раздел пока недоступен.</p></div>`;
+ if(!reportUi||reportUi.clientId!==clientId){reportUi=newReportUi(clientId);loadReport()}
+ const ui=reportUi,ready=ui.status==='ready'&&ui.report;
+ const body=ui.status==='error'?`<div class="card" data-report-error><p>${esc(ui.error)}</p></div>`
+  :!ready?'<div class="card"><p class="mut">Формируем отчёт…</p></div>'
+  :R.reportSheetHtml(ui.report,{sections:ui.sections,photoUrls:ui.photoUrls});
+ return `<div class="report-page">${back}<h1 class="report-title">${esc(title)}</h1>${R.reportFormHtml({...ui,busy:ui.status==='loading',canExport:!!ready})}${body}</div>`}
+function traineeReportView(id){
+ const link=traineeLinkOf(id),back=`#/trainees/${encodeURIComponent(id)}`;
+ if(trainerData.status==='error')return `<div class="card"><h1>Отчёт о прогрессе</h1><p>Не удалось загрузить подопечных: ${esc(trainerData.error)}</p></div>`;
+ if(trainerData.status!=='ready')return '<h1>Отчёт о прогрессе</h1><div class="card"><p class="mut">Загрузка…</p></div>';
+ if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
+ const name=link.client?.full_name||'Клиент';
+ if(link.status!=='active')return `<p class="report-back"><a class="btnlink btnlink--ghost" href="${back}">← Карточка клиента</a></p><div class="card"><h1>Отчёт о прогрессе · ${esc(name)}</h1><p class="mut">Отчёт доступен только активному тренеру клиента.</p></div>`;
+ return reportScreen(id,'Отчёт о прогрессе · '+name,back,'← Карточка клиента')}
+function myReportView(){return reportScreen(user.id,'Мой отчёт о прогрессе','#/client','← Мои тренировки')}
+document.addEventListener('click',event=>{const b=event.target.closest?.('[data-report-print]');if(b){event.preventDefault();if(!b.disabled)printReport()}});
+document.addEventListener('submit',event=>{const f=event.target;if(f.matches?.('form[data-report-form]')){event.preventDefault();submitReportForm(f)}});
+// Выбор периода / разделов запоминается сразу: фоновая перерисовка не сбрасывает форму; «Свои даты» показывает поля дат.
+// Фото и пакет приходят с сервера только по галочке — смена этих галочек пересобирает отчёт; остальные разделы скрываются на месте.
+document.addEventListener('change',event=>{const f=event.target?.closest?.('form[data-report-form]');if(!f||!reportUi||!window.dbaReport)return;
+ const before=reportUi,v=reportFormValues(f),name=event.target.name;reportUi={...reportUi,...v};
+ const refetch=before.sections.photos!==v.sections.photos||before.sections.package!==v.sections.package||(v.preset!==before.preset&&v.preset!=='custom');
+ if(refetch&&before.status!=='idle'&&!window.dbaReport.reportPeriodProblem(v.from,v.to))loadReport();
+ else if(name!=='from'&&name!=='to')render();
+ if(name)document.querySelector(`form[data-report-form] [name="${name}"]`)?.focus()});
 // DBA-M01: state of the #/auth/complete screen and the client's pending trainer invitations.
 let authUi={busy:false,error:'',name:null,result:null},pendingInvites={status:'idle',userId:'',items:[],expired:0};
 // DBA-M02: the client's own questionnaire (#/intake) and the questionnaire on the trainer's trainee card.
@@ -784,6 +857,8 @@ function routeFromHash(){
  if(page==='trainees'&&id&&parts.length===2)return{type:'trainee',id,key:'trainee:'+id};
  // раунд 2, правка 7: фото прогресса — у клиента #/photos и #/photos/<id> (по этой же ссылке открывает фото тренер), у тренера #/trainees/<id>/photos.
  if(page==='trainees'&&id&&sub==='photos'&&parts.length===3)return{type:'trainee-photos',id,key:'trainee-photos:'+id};
+ // Раунд 3, этап 3 (M18): отчёт о прогрессе — у тренера #/trainees/<id>/report, у клиента #/client/report.
+ if(page==='trainees'&&id&&sub==='report'&&parts.length===3)return{type:'trainee-report',id,key:'trainee-report:'+id};
  if(page==='photos'&&parts.length===1)return{type:'photos',key:'photos'};
  if(page==='photos'&&id&&parts.length===2)return{type:'photo',id,key:'photo:'+id};
  if(page==='trainees'&&id&&sub==='assign'&&extra==='workout'&&parts.length===4)return{type:'trainee-assign',id,key:'trainee-assign:'+id};
@@ -804,6 +879,7 @@ function routeFromHash(){
   return{type:'package-workout',id,index:Number(extra),key:'package-workout:'+id+':'+extra};
  if(page==='client'&&parts.length===1)return{type:'client',key:'client',query:''};
  if(page==='client'&&id==='sessions'&&sub&&parts.length===3)return{type:'my-session',sessionId:sub,key:'my-session:'+sub};
+ if(page==='client'&&id==='report'&&parts.length===2)return{type:'my-report',key:'my-report'};
  // DBA-M06 (правка 3): экран одного упражнения тренировки клиента — план, рекомендация, «В прошлый раз», подходы, таймер.
  if(page==='client'&&id==='sessions'&&sub&&extra==='exercises'&&detail&&parts.length===5)return{type:'my-session-exercise',sessionId:sub,exerciseId:detail,key:'my-session-exercise:'+sub+':'+detail};
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
@@ -1021,7 +1097,7 @@ function trainerClientDetail(id){
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${active?traineeRedFlags(id):''}${traineePackageBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
@@ -1608,7 +1684,8 @@ function client(route){
  // Пусто, пока нет ни одной тренировки: вес из анкеты сам по себе прогрессом не считается.
  const nothing=!p.upcoming.length&&!p.recent.length;
  const sessions=clientSessionsCardHtml(p,route?.query||'');
- return header+intakeReminder()+photoReminder()+myPackageBlock()+(nothing?sessions
+ const reportLink=uiFlag('progressReports')&&(!nothing||p.weight?.length)?'<p><a class="btnlink btnlink--ghost" data-report-link href="#/client/report">Отчёт о прогрессе</a></p>':'';
+ return header+intakeReminder()+photoReminder()+myPackageBlock()+reportLink+(nothing?sessions
   :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
@@ -2568,7 +2645,7 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','trainee','trainee-assign','trainee-session','trainee-photos','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(route.type==='workout-edit'&&!S.trainerWorkouts.some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
@@ -2587,6 +2664,8 @@ function routeContent(route){
   case'trainee-assign':return traineeAssignView(route.id);
   case'trainee-session':return traineeSessionView(route.id,route.sessionId);
   case'trainee-photos':return traineePhotosView(route.id);
+  case'trainee-report':return traineeReportView(route.id);
+  case'my-report':return user?.role==='client'?myReportView():`<div class="card"><h1>Отчёт о прогрессе</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'photos':return user?.role==='client'?myPhotosView():`<div class="card"><h1>Мои фотографии</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;
   case'photo':return photoView(route.id);
   case'chat':return user?chatInboxView():`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
@@ -2629,6 +2708,7 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  // Fresh questionnaire data each time a screen that shows it is opened.
  const next=routeFromHash().type;
  // M16/M17: свежие пакет и время начала на каждом входе в экран (клиент мог выполнить тренировку).
+ if(next==='trainee-report'||next==='my-report')reportUi=null;
  if(next==='trainee')pkgCard={...NO_PKG_CARD};if(next==='trainees')loadPackageList();if(next==='client')myPkg={userId:'',status:'idle',items:[]};
  if(next==='trainee-session'||next==='my-session')sessionTimeUi={id:'',busy:false,message:''};
  if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};traineeIntakeOpen=''}

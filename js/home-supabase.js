@@ -23,6 +23,7 @@ import * as progressPhotosView from './supabase/progress-photos-view.js';
 import * as trainerVerification from './supabase/trainer-verification.js';
 import * as packagesView from './supabase/packages.js';
 import * as remindersView from './supabase/reminders.js';
+import * as progressReportView from './supabase/progress-report.js';
 import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 
@@ -625,6 +626,9 @@ win().dbaPackages = packagesView;
 win().dbaPackagesApi = dba.packages;
 win().dbaReminders = remindersView;
 win().dbaRemindersApi = dba.reminders;
+// Раунд 3, этап 3: M18 progress report (pure view + bound services).
+win().dbaReport = progressReportView;
+win().dbaReportApi = dba.progressReport;
 win().dbaTrainerVerificationApi = dba.trainerVerification;
 win().dbaPhotosView = progressPhotosView;
 win().dbaPhotoApi = dba.progressPhotos;
