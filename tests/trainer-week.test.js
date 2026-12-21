@@ -124,5 +124,7 @@ test('services: list_trainer_week and reschedule_assigned_session', async () => 
   await assert.rejects(rescheduleSession(sb({ data: null, error: null }), 's1', ''), /Выберите день/);
   await assert.rejects(rescheduleSession(sb({ data: null, error: { code: '55000', message: 'x' } }), 's1', '2026-12-24'), /уже начал/);
   await assert.rejects(rescheduleSession(sb({ data: null, error: { code: '42501', message: 'x' } }), 's1', '2026-12-24'), /назначили вы/);
+  await assert.rejects(rescheduleSession(sb({ data: null, error: { code: '42501', message: 'x' } }), 's1', '2026-12-24'),
+    (/** @type {any} */ e) => e.cause?.code === '42501', 'the SQLSTATE is one level down, like every service');
   assert.equal(calendarErrorMessage(new Error('other')), 'other');
 });

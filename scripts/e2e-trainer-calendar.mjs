@@ -116,8 +116,11 @@ try {
   check('a client cannot call it (42501)', await outcome(listTrainerWeek(clientApi, days[0], days[6])) === '42501');
   check('a period over 42 days is refused (22023)', await outcome(listTrainerWeek(trainerApi, days[0], isoDay(now, 50))) === '22023');
   const before = await getSessionDetail(trainerApi, s2);
-  check('reschedule: the client is refused (42501)', await outcome(rescheduleSession(clientApi, s1, moveTo)) === '42501');
-  check('reschedule: a co-trainer of the same client is refused (42501)', await outcome(rescheduleSession(otherApi, s1, moveTo)) === '42501');
+  const byClient = await outcome(rescheduleSession(clientApi, s1, moveTo));
+  check('reschedule: the client is refused (42501)', byClient === '42501', byClient);
+  const byOther = await outcome(rescheduleSession(otherApi, s1, moveTo));
+  check('reschedule: a co-trainer of the same client is refused (42501)', byOther === '42501', byOther);
+  check('reschedule: after both refusals the workout is still on its day', (await getSessionDetail(trainerApi, s1)).scheduled_on === today);
   await rescheduleSession(trainerApi, s2, spareDay);
   const after = await getSessionDetail(trainerApi, s2);
   check('reschedule: only the day changes, the exercises are not rewritten', after.scheduled_on === spareDay
