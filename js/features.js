@@ -39,4 +39,13 @@ window.DBA_FEATURES = Object.freeze({
   // (#/admin/clubs); later versions — the club screen, packages, consents, dashboard. false = hide
   // the club UI; the server gates (verified club, active membership) do not depend on the flag.
   clubMode: true,
+  // Раунд 4, этап 1 (пункт 8): «RPE» — how hard a set was (choice per set on the exercise screen)
+  // and the whole workout (optional scale in the post-workout questionnaire); shown in
+  // «Выполненные», the opened workout and the client's answers. false = hide the inputs; values
+  // already saved stay stored (the trainer's list keeps showing them).
+  rpeInput: true,
+  // Раунд 4, этап 1 (пункт 1): «Было 8 × 37,5 кг» under every set of the exercise screen and
+  // plan → fact with ↑ / ↓ / = per done set (exercise screen and the opened workout). false = the
+  // v1.15.0 view (plan hint per set, one «Факт: …» line per exercise).
+  setCompare: true,
 });

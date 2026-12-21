@@ -152,7 +152,8 @@ export function createClient() {
         const sess = S.sessions[args.p_session_id];
         const done = (sess.session_exercises || []).flatMap((e) => e.session_sets || []).filter((st) => st.is_completed).length;
         if (!done) return { data: null, error: { code: '22023', message: 'mark at least one set before finishing' } };
-        Object.assign(sess, { status: 'completed', energy_level: args.p_energy, fatigue_level: args.p_fatigue, next_load: args.p_next_load, client_notes: args.p_notes });
+        Object.assign(sess, { status: 'completed', energy_level: args.p_energy, fatigue_level: args.p_fatigue, next_load: args.p_next_load, client_notes: args.p_notes,
+          perceived_effort: args.p_effort ?? null });
         return { data: { session_id: sess.id, completed_sets: done }, error: null };
       }
       return (S.rpc || {})[fn] || { data: [], error: null };
