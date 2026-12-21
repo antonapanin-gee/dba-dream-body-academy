@@ -198,7 +198,7 @@ try {
   const [adm] = await sql(`select role, status from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(clubAdminId)}`);
   check('site: the owner invites an admin by e-mail (owner\'s decision 2)', adm?.role === 'admin' && adm?.status === 'invited', JSON.stringify(adm ?? null));
   const clubAdmin = await session(mail('clubadmin'));
-  const admMembership = await clubAdmin.from('club_memberships').select('id').eq('club_id', clubId).single();
+  const admMembership = await clubAdmin.from('club_memberships').select('id').eq('club_id', clubId).eq('user_id', clubAdminId).single(); // the admin also sees the active members
   const admOk = await clubAdmin.rpc('respond_club_membership', { p_membership_id: admMembership.data?.id, p_accept: true });
   const admOv = await clubAdmin.rpc('get_club_overview', { p_club_id: clubId });
   check('the admin accepts and gets the club screen', !admOk.error && admOv.data?.my_role === 'admin', admOk.error?.message || admOv.error?.message || '');
