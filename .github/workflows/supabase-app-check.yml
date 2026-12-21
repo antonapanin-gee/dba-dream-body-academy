@@ -58,6 +58,7 @@
 #                    (hidden, takes no members), a temporary platform admin approves it on #/admin/clubs,
 #                    invite + accept a trainer, a solo trainer stays invisible, withdrawal; M19-2: «Мой клуб»,
 #                    trainer by name, admin by e-mail, client consent, a leaving trainer keeps the client
+#                    M19-3: a club package marked paid by the club admin, club reminder defaults
 #   db-snapshot      full logical backup of the live database (app schemas + auth/storage data),
 #                    encrypted with SUPABASE_DB_PASSWORD, kept 90 days as an artifact (RELEASES.md)
 #   e2e            sign-in smoke test with a temporary, pre-confirmed test user (deleted at the end)
@@ -853,7 +854,7 @@ jobs:
           echo "::add-mask::$admin"
           jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
-      - name: "Club mode (M19) on the deployed site — verification, the club screen, admin, client consent"
+      - name: "Club mode (M19) on the deployed site — verification, the club screen, admin, client consent, packages, reminders"
         env:
           DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
           SHOT_DIR: ${{ runner.temp }}/shots

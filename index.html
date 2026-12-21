@@ -623,12 +623,13 @@ function ensureClubMine(){
  const api=window.dbaClubApi;clubMine={...clubMine,status:'loading'};
  (async()=>{const memberships=user.role==='trainer'?await api.listMyMemberships():[];
   const links=await api.listMyLinkClubs(user.role);
+  const defaults=user.role==='trainer'?await api.listClubReminderDefaults().catch(()=>[]):[];
   const ids=[...memberships.map(m=>m.club_id),...links.flatMap(l=>[l.club_id,l.club_proposed_id])];
   const names=await api.clubNames(ids).catch(()=>({}));
   for(const m of memberships)if(m.club?.name)names[m.club_id]=m.club.name;
-  clubMine={...clubMine,status:'ready',memberships,links,names,error:''}})()
+  clubMine={...clubMine,status:'ready',memberships,links,names,defaults,error:''}})()
   .catch(err=>{clubMine={...clubMine,status:'error',error:window.dbaClub.clubErrorMessage(err)}})
-  .finally(()=>clubRenderIf(['trainees','trainee','client','clubs']))}
+  .finally(()=>clubRenderIf(['trainees','trainee','client','clubs','trainer']))}
 function trainerClubsCard(){if(!clubOn()||user?.role!=='trainer')return'';ensureClubMine();
  return clubMine.status==='ready'?window.dbaClub.myClubsHtml(clubMine.memberships,{busyId:clubBusy}):''}
 function traineeClubBlock(id,active){if(!active||!clubOn()||user?.role!=='trainer')return'';ensureClubMine();
@@ -658,7 +659,7 @@ function clubRenderKeep(id){const el=document.getElementById(id),pos=el?.selecti
  const again=document.getElementById(id);if(again){again.focus();if(pos!==null)try{again.setSelectionRange(pos,pos)}catch{}}}
 document.addEventListener('click',event=>{
  if(!clubOn())return;
- const t=event.target.closest?.('[data-club-answer],[data-club-leave],[data-club-remove],[data-club-register-submit],[data-club-invite-trainer],[data-club-invite-admin],[data-club-detach],[data-link-club-leave],[data-link-club-propose],[data-client-club-answer],[data-client-club-leave],[data-club-ask]');
+ const t=event.target.closest?.('[data-club-answer],[data-club-leave],[data-club-remove],[data-club-register-submit],[data-club-invite-trainer],[data-club-invite-admin],[data-club-detach],[data-link-club-leave],[data-link-club-propose],[data-client-club-answer],[data-client-club-leave],[data-club-ask],[data-club-paid],[data-club-rem-save]');
  if(!t)return;event.preventDefault();
  const api=window.dbaClubApi,d=t.dataset;
  if(d.clubAnswer)return clubAct(d.clubAnswer,()=>api.respondMembership(d.clubAnswer,d.clubAccept==='true'),d.clubAccept==='true'?'Принято':'Отклонено');
@@ -677,6 +678,10 @@ document.addEventListener('click',event=>{
   return clubAct(d.linkClubPropose,()=>api.proposeClub(d.linkClubPropose,club),'Предложение отправлено клиенту')}
  if(d.clientClubAnswer)return clubAct(d.clientClubAnswer,()=>api.answerClub(d.clientClubAnswer,d.clubAccept==='true'),d.clubAccept==='true'?'Вы тренируетесь в клубе':'Предложение отклонено');
  if(d.clubAsk)return clubAct(d.clubAsk,()=>api.askToJoin(d.clubAsk),'Заявка отправлена клубу');
+ if(d.clubPaid)return clubAct(d.clubPaid,()=>api.setClubPackagePaid(d.clubPaid,d.clubPaidValue==='true'),d.clubPaidValue==='true'?'Оплата отмечена':'Отметка об оплате снята');
+ if('clubRemSave' in d){const v=k=>!!document.querySelector(`[data-club-rem="${k}"]`)?.checked;
+  const rem={day_before:v('day'),hour_before:v('hour'),email:v('email')}; // read before clubAct re-renders the form
+  return clubAct('reminders',()=>api.setClubReminderDefaults(clubUi.clubId,rem),'Напоминания клуба сохранены')}
 });
 document.addEventListener('input',event=>{
  if(!clubOn())return;const t=event.target;
@@ -755,7 +760,10 @@ function reminderSettingsCard(){
    .then(settings=>{if(remSettings.userId===forUser)remSettings={...remSettings,status:'ready',settings}})
    .catch(err=>{if(remSettings.userId===forUser)remSettings={...remSettings,status:'error',message:err?.message||String(err)}})
    .finally(()=>{if(routeFromHash().type==='trainer')render()})}
- return `<div class="grid">${window.dbaReminders.reminderSettingsHtml(remSettings)}</div>`}
+ return `<div class="grid">${window.dbaReminders.reminderSettingsHtml(remSettings)}</div>${remClubNote()}`}
+// DBA-M19-3: while the trainer has no own settings, the club's defaults apply to club clients.
+function remClubNote(){if(!clubOn()||remSettings.status!=='ready'||remSettings.settings?.enabled)return'';ensureClubMine();
+ return clubMine.status==='ready'?window.dbaClub.clubDefaultsNoteHtml(clubMine.defaults||[],clubMine.names):''}
 async function saveReminderForm(form,off){
  if(!window.dbaRemindersApi||remSettings.busy)return;
  const fd=new FormData(form),s=off?{day_before:false,hour_before:false,email:false}

@@ -44,7 +44,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'trainerVerifiedFromProfile', 'pendingTrainerNoticeHtml', 'verificationPageHtml', 'checkEmailHtml', 'adminTabsHtml', 'clubVerificationPageHtml',
   'reportPeriod', 'reportDefaultSections', 'reportSectionList', 'reportPeriodProblem', 'reportErrorMessage', 'reportDate', 'reportDeltaText', 'reportFileName', 'reportFormHtml', 'reportSheetHtml', 'reportExportsHtml', 'reportShortDate', 'reportNumber', 'reportWorkoutsWord',
   'packageState', 'sessionWord', 'packageBadgeHtml', 'packageFormProblem', 'packageErrorMessage', 'packageBlockHtml',
-  'clubDay', 'clubErrorMessage', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
+  'clubDay', 'clubErrorMessage', 'reminderDefaultsText', 'clubPackagesHtml', 'clubRemindersHtml', 'clubDefaultsNoteHtml', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 
 /** @param {Record<string, any>} mod */

@@ -30,6 +30,7 @@ supabase/
     20261221090000_progress_report.sql                  M18 round 3 stage 3: get_progress_report (client or active trainer, photos/package only when asked), report_exports + log_report_export
     20261221100000_club_verification.sql                M19-1: clubs.verified_at/_by, platform admin verifies clubs (list_club_verifications, set_club_verified); unverified clubs hidden and cannot add trainers or clients; private.is_club_staff / is_club_trainer helpers
     20261221110000_club_links.sql                       M19-2: invite_club_member (trainer by id, admin by e-mail — owner only), request_to_join_club, attach_link_to_club / respond_club_link / detach_link_from_club (client consent), get_club_overview (staff: names, no e-mail), trainer leaving clears the club from links
+    20261221120000_club_packages_reminders.sql          M19-3: client_packages.club_id (trigger), club staff read and mark club packages paid (set_package_paid), club_reminder_defaults + set_club_reminder_defaults, private.effective_reminders in the reminder queue and e-mail claim, get_club_overview + packages / reminder_defaults
   functions/
     send-invite/                                        authenticated trainer invitation + Auth email
     accept-invite/                                      token / verified-e-mail acceptance and trainer-client link
@@ -139,6 +140,18 @@ leaves or is removed, the club is cleared from all their links and proposals (ow
 2026-12-21: clients stay with the trainer). `trainer_clients.club_id` / `club_proposed_id` change
 only inside these functions (trigger `trainer_clients_club_guard`). Live check: app check →
 `club-e2e`.
+
+**Club packages and reminder defaults (DBA-M19-3, `20261221120000`).** A package gets
+`club_id` from the active trainer–client link when it is made (trigger `client_packages_club`;
+clients cannot set it), and the active packages follow the client into the club when the client
+agrees (`respond_club_link`). The club's owner and admins read those packages (policy
+`client_packages_club_select`, only while the link is still in the club) and may mark them paid
+or unpaid like the trainer (`set_package_paid`, owner's decision 4; `paid_marked_by` records who).
+`club_reminder_defaults` (one row per club, `set_club_reminder_defaults` — staff only; club
+trainers read it) is used by the reminder queue and the e-mail claim through
+`private.effective_reminders(trainer, client)`: the trainer's own settings if saved, otherwise the
+defaults of the club the link is in, otherwise nothing. When the trainer leaves the club or the
+link leaves it, the club can no longer mark the package and its defaults stop applying.
 
 **Leaked links (token hijack).** A v2 link alone no longer creates or claims an account:
 - without a session, `accept-invite` sends a Supabase Auth e-mail (invite / magic link) to the
