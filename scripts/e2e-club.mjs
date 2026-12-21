@@ -44,7 +44,7 @@ async function sql(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
   });
-  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`database query failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
   return res.json();
 }
 const lit = (v) => `'${String(v).replaceAll("'", "''")}'`;
