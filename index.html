@@ -149,6 +149,12 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .dba-avatar{display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;font-weight:700;color:#2f3d1d;background:#e3f0c8;line-height:1;user-select:none;vertical-align:middle}
 .dba-avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .trainee-link-name{display:flex;align-items:center;gap:var(--space-3)}
+/* Раунд 4 (пункт 5): последняя активность и пометка неактивных в «Мои подопечные». */
+.trainee-link-activity{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.trainee-link-activity .tag{margin:0}
+.tag-inactive{background:#fbe3df;color:#8a1c12;font-weight:600}
+.trainee-link[data-inactive="true"]{border-color:#efc3bb}
+.trainee-inactive-summary{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:10px;background:#fdf2ef;color:#8a1c12}
 .name-with-avatar{display:flex;align-items:center;gap:var(--space-3)}.name-with-avatar>span:last-child{min-width:0;overflow-wrap:anywhere}
 .client-head-name{display:flex;align-items:center;gap:var(--space-3)}
 .client-head-trainer .dba-avatar{margin:0 6px 0 2px}
@@ -572,7 +578,7 @@ packageTemplates:[{id:'pt1',name:'Пакет две недели · тренир
 notes:[]};
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){S=structuredClone(seed)}
 let user=null, selClient='u1', workoutMode='list', editWorkoutId=null, workoutDraft=null, packageMode='list', openPackageId=null, packageDraft=null, packageWorkoutIdx=null, pendingInviteLink='';
-let trainerData={status:'idle',clients:[],invitations:[],error:''},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
+let trainerData={status:'idle',clients:[],invitations:[],error:'',activity:null},trainerDataSeq=0,busyInvitationId='',cooldownTimer;
 // Раунд 3, этап 1: «Проверка тренеров» (администратор платформы).
 let verifyUi={status:'idle',rows:[],busyId:'',error:''};
 let clubVerifyUi={status:'idle',rows:[],busyId:'',error:''}; // DBA-M19-1 «Проверка клубов»
@@ -1184,9 +1190,11 @@ async function refreshTrainerData(){
  const seq=++trainerDataSeq;trainerData={status:'loading',clients:[],invitations:[],error:''};render();
  try{
   if(typeof window.dbaListTrainerData!=='function')throw new Error('Сервис списка подопечных пока недоступен');
-  const [clients,invitations]=await window.dbaListTrainerData();
+  // раунд 4 (пункт 5): активность — отдельным запросом; если он не удался, список остаётся прежним.
+  const activityP=uiFlag('traineeActivity')&&typeof window.dbaListClientsActivity==='function'?window.dbaListClientsActivity().catch(()=>null):Promise.resolve(null);
+  const [[clients,invitations],activity]=await Promise.all([window.dbaListTrainerData(),activityP]);
   if(seq!==trainerDataSeq)return;
-  trainerData={status:'ready',clients,invitations,error:''};
+  trainerData={status:'ready',clients,invitations,error:'',activity};
   pkgCard={...NO_PKG_CARD};loadPackageList();
  }catch(error){
   if(seq!==trainerDataSeq)return;
@@ -1255,19 +1263,29 @@ function scheduleCooldownRefresh(){
  if(!user||user.role!=='trainer'||routeFromHash().type!=='trainees'||trainerData.status!=='ready')return;
  const waits=trainerData.invitations.map(inviteCooldown).filter(ms=>ms>0);
  if(waits.length)cooldownTimer=setTimeout(()=>{updateInviteCooldownLabels();scheduleCooldownRefresh()},Math.min(60000,...waits))}
+// «Мои подопечные»: строка клиента. Раунд 4 (пункт 5, флаг traineeActivity): сначала самые активные,
+// «Активность: …» под именем и пометка «Неактивен N дн.» после 7 дней без активности.
+function traineeRowsHtml(){
+ const A=uiFlag('traineeActivity')&&trainerData.activity&&window.dbaTraineeActivity?window.dbaTraineeActivity:null;
+ const list=A?A.sortByActivity(trainerData.clients,trainerData.activity):trainerData.clients,states=[];
+ const rows=list.map(link=>{
+  const id=link.client?.id||link.client_id||link.id;
+  const st=A?A.activityState(trainerData.activity[id],link.started_at):null;if(st)states.push(st);
+  return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
+   <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
+   ${st?`<span class="trainee-link-activity">${A.activityLineHtml(st)}</span>`:''}
+   ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
+   ${packageBadge(id)?`<span class="pkg-badges">${packageBadge(id)}</span>`:''}
+  </a>`}).join('');
+ return (A?A.inactiveSummaryHtml(states):'')+rows}
 function trainerClients(pend){scheduleCooldownRefresh();return `
  ${pend.length?`<div class="card"><h2>Приглашения от клубов</h2>${pend.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> приглашён в GEE GYM</span><button class="pri" onclick="accept('${t.id}')">Подтвердить</button></div>`).join('')}</div>`:''}
  <div class="grid"><div class="card"><h2>Мои подопечные</h2>
  <h3>Активные</h3>
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка подопечных…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить подопечных: ${esc(trainerData.error)}</div>`:''}
- ${trainerData.status==='ready'&&trainerData.clients.length?trainerData.clients.map(link=>{
-  const id=link.client?.id||link.client_id||link.id;
-  return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}">
-   <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
-   ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
-   ${packageBadge(id)?`<span class="pkg-badges">${packageBadge(id)}</span>`:''}
-  </a>`}).join(''):trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
+ ${trainerData.status==='ready'&&trainerData.clients.length?traineeRowsHtml()
+ :trainerData.status==='ready'?'<div class="mut">Активных подопечных пока нет</div>':''}
  <h3>Ожидают ответа</h3>
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка приглашений…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить приглашения: ${esc(trainerData.error)}</div>`:''}

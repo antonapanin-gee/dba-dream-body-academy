@@ -48,4 +48,9 @@ window.DBA_FEATURES = Object.freeze({
   // plan → fact with ↑ / ↓ / = per done set (exercise screen and the opened workout). false = the
   // v1.15.0 view (plan hint per set, one «Факт: …» line per exercise).
   setCompare: true,
+  // Раунд 4, этап 1 (пункт 5): «Мои подопечные» sorted by the last activity (most recent first),
+  // «Активность: вчера / 3 дн. назад» under every client and «Неактивен N дн.» after 7 days without
+  // activity (INACTIVE_DAYS in js/supabase/trainee-activity.js). false = the v1.15.0 list (newest
+  // link first, no activity lines).
+  traineeActivity: true,
 });
