@@ -45,7 +45,8 @@
 #   report-e2e       раунд 3, этап 3 (v1.10.0): DBA-M18 «Отчёт о прогрессе» on deployed_url
 #                    (scripts/e2e-report.mjs): default report without photos / package, ticks bring them,
 #                    «Печать» writes report_exports, print layout → PDF (artifact), the client's own
-#                    report (390 px) and journal, hidden photos, a stranger refused; users and photos deleted
+#                    report (390 px) and journal, hidden photos, a stranger refused; users and photos deleted;
+#                    v1.11.0: «Скачать PDF» read back with pdfjs, «Кто выгружал мои отчёты», a former trainer refused
 #   set-invitation-key раунд 3, этап 1: creates the Edge Function secret INVITATION_TOKEN_KEY (32 random
 #                    bytes from openssl, 64 hex) ONLY if it is not set yet — never overwritten (that would
 #                    break copy-link of pending invitations); the value is masked and never printed
@@ -810,7 +811,7 @@ jobs:
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
-          npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          npm i --no-save playwright@1.49.1 pdfjs-dist@4.10.38 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
           node scripts/e2e-report.mjs
       - name: Screenshots and the printed PDF
         if: always()

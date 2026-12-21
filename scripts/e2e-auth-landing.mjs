@@ -1664,6 +1664,14 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
       && JSON.stringify(logged.p_sections) === JSON.stringify(['summary', 'weight', 'exercises', 'photos']), JSON.stringify(logged));
     await page.waitForFunction(() => window.__printed === 1, null, { timeout: 8000 });
     check(`RP ${width}px: then window.print(), the journal message`, (await page.textContent('.report-message')).includes('журнал'));
+    // «Скачать PDF»: a real file built in the browser (vendored pdf-lib + PT Sans), journal entry
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-report-download]')]);
+    const file = await readFile(await download.path());
+    check(`RP ${width}px: «Скачать PDF» saves «${download.suggestedFilename()}», a real PDF`, file.subarray(0, 5).toString() === '%PDF-' && file.length > 10000
+      && download.suggestedFilename() === 'DBA-otchet-Anna-2026-11-24-2026-12-21.pdf', `${file.length} bytes`);
+    await page.waitForFunction(() => window.__stub.calls.filter(([k]) => k === 'rpc.log_report_export').length === 2, null, { timeout: 8000 });
+    check(`RP ${width}px: the download is in the journal too, «PDF скачан»`, (await page.textContent('.report-message')).includes('PDF скачан'));
+    if (width === 1280 && process.env.SHOT_DIR) await import('node:fs/promises').then((fs) => fs.writeFile(path.join(process.env.SHOT_DIR, 'report-stub.pdf'), file));
     // print layout: only the sheet
     await page.emulateMedia({ media: 'print' });
     check(`RP ${width}px print: only the sheet is visible`, await page.isVisible('[data-report-sheet]') && !(await page.isVisible('form[data-report-form]'))
@@ -1687,7 +1695,8 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     const cuser = { id: 'cr1', email: 'cr1@example.com', user_metadata: { account_role: 'client' } };
     const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: cuser, storedSession: true,
       profile: { id: 'cr1', account_role: 'client', full_name: 'Анна', timezone: 'UTC' },
-      tables: { trainer_clients: [{ id: 'lr1', started_at: '2026-11-01T10:00:00Z', trainer: { id: 'tr1', full_name: 'Тренер Р', avatar_url: null } }], client_packages: [] },
+      tables: { trainer_clients: [{ id: 'lr1', started_at: '2026-11-01T10:00:00Z', trainer: { id: 'tr1', full_name: 'Тренер Р', avatar_url: null } }], client_packages: [],
+        report_exports: [{ id: 'ex1', generated_by: 'tr1', generated_by_name: 'Тренер Р', period_from: '2026-11-24', period_to: '2026-12-21', sections: ['summary', 'photos'], created_at: '2026-12-21T09:00:00Z' }] },
       rpc: { get_trainee_progress: { data: { ...progress.data, client_id: 'cr1', weight: [{ measured_at: '2026-12-20T08:00:00Z', weight_kg: 67.5 }] }, error: null },
         get_progress_report: { data: report, error: null } } });
     await page.locator('[data-report-link]').waitFor({ timeout: 8000 });
@@ -1695,6 +1704,12 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
     const args = (await calls(page)).find(([k]) => k === 'rpc.get_progress_report')?.[1] || {};
     check('RP client: «Мой отчёт о прогрессе» for themself', args.p_client_id === 'cr1' && (await page.textContent('h1')).includes('Мой отчёт'));
+    await page.locator('[data-report-journal] [data-report-exports]').waitFor({ timeout: 8000 });
+    check('RP client: «Кто выгружал мои отчёты» — the trainer, the period, «Фото»', (await page.textContent('[data-report-journal]')).includes('Тренер Р')
+      && (await page.textContent('[data-report-journal]')).includes('Фото «до / после»'));
+    await page.emulateMedia({ media: 'print' });
+    check('RP client print: the journal is not printed', !(await page.isVisible('[data-report-journal]')) && await page.isVisible('[data-report-sheet]'));
+    await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => { window.__stub.rpc.get_progress_report = { data: null, error: { code: '42501', message: 'only the client or their active trainer' } }; });
     await page.click('form[data-report-form] button[type="submit"]');
     await page.locator('[data-report-error]').waitFor({ timeout: 8000 });

@@ -711,9 +711,48 @@ async function printReport(){
  const R=window.dbaReport,api=window.dbaReportApi;if(!R||!api||!reportUi||reportUi.status!=='ready'||reportUi.exporting)return;
  const ui=reportUi;reportUi={...ui,exporting:true,message:''};render();
  try{await api.logReportExport({clientId:ui.clientId,from:ui.report.period.from,to:ui.report.period.to,sections:ui.sections});
-  reportUi={...reportUi,exporting:false,message:'Выгрузка записана в журнал — клиент видит, кто и когда выгружал его отчёт.'};render();
+  if(reportExports.clientId===ui.clientId)reportExports={...reportExports,status:'idle'};
+  reportUi={...reportUi,exporting:false,message:reportJournalNote(ui.clientId)};render();
   window.print();
  }catch(err){reportUi={...reportUi,exporting:false,message:R.reportErrorMessage(err)};render()}}
+// M18-2 «Скачать PDF»: pdf-lib, fontkit and PT Sans load only now (same origin, js/vendor/, assets/fonts/).
+const reportJournalNote=clientId=>clientId===user?.id?'Выгрузка записана в журнал выгрузок.':'Выгрузка записана в журнал — клиент видит, кто и когда выгружал отчёт.';
+async function reportPdfBytes(url){const res=await fetch(url);if(!res.ok)throw new Error('font '+res.status);return new Uint8Array(await res.arrayBuffer())}
+// A photo for the PDF: by its signed link, shrunk to ≤ 800 px, as JPEG; null when it cannot be read.
+async function reportPdfPhoto(src){
+ try{const blob=await (await fetch(src)).blob();const bmp=await createImageBitmap(blob,{imageOrientation:'from-image'});
+  const k=Math.min(1,800/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
+  const jpg=await new Promise(done=>c.toBlob(done,'image/jpeg',.85));return jpg?{bytes:new Uint8Array(await jpg.arrayBuffer()),kind:'jpg'}:null}
+ catch{return null}}
+async function downloadReport(){
+ const R=window.dbaReport,api=window.dbaReportApi;if(!R||!api||!reportUi||reportUi.status!=='ready'||reportUi.exporting)return;
+ const ui=reportUi;reportUi={...ui,exporting:true,message:'Готовим PDF…'};render();
+ try{
+  const mod=await import('./js/supabase/report-pdf.js'),A=mod.REPORT_PDF_ASSETS;
+  const [pdf,fk,regular,bold]=await Promise.all([import('./'+A.pdfLib),import('./'+A.fontkit),reportPdfBytes(A.regular),reportPdfBytes(A.bold)]);
+  const ph=ui.report.photos,url=p=>p&&ui.photoUrls?.[p.storage_path];
+  const photos=ui.sections.photos&&ph&&!ui.report.photos_hidden?{first:url(ph.first)?await reportPdfPhoto(url(ph.first)):null,last:ph.count>1&&url(ph.last)?await reportPdfPhoto(url(ph.last)):null}:{};
+  const bytes=await mod.buildReportPdf({PDFDocument:pdf.PDFDocument,rgb:pdf.rgb,fontkit:fk.default},{report:ui.report,sections:ui.sections,fonts:{regular,bold},photos});
+  await api.logReportExport({clientId:ui.clientId,from:ui.report.period.from,to:ui.report.period.to,sections:ui.sections});
+  const href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');
+  a.href=href;a.download=R.reportFileName(ui.report);a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);
+  if(reportExports.clientId===ui.clientId)reportExports={...reportExports,status:'idle'};
+  reportUi={...reportUi,exporting:false,message:'PDF скачан. '+reportJournalNote(ui.clientId)};
+ }catch(err){reportUi={...reportUi,exporting:false,message:err?.code?R.reportErrorMessage(err):'Не удалось собрать PDF. Попробуйте «Печать» → «Сохранить как PDF».'}}
+ if(reportRouteOpen())render()}
+// «Кто выгружал мои отчёты» — the client's journal under their own report.
+let reportExports={clientId:'',status:'idle',rows:[],error:''};
+function reportExportsCard(clientId){
+ const R=window.dbaReport,api=window.dbaReportApi;if(!R||!api)return '';
+ if(reportExports.clientId!==clientId||reportExports.status==='idle'){
+  reportExports={clientId,status:'loading',rows:reportExports.clientId===clientId?reportExports.rows:[],error:''};
+  api.listReportExports(clientId).then(rows=>{if(reportExports.clientId===clientId)reportExports={clientId,status:'ready',rows:rows||[],error:''}},
+   err=>{if(reportExports.clientId===clientId)reportExports={clientId,status:'error',rows:[],error:err?.message||String(err)}})
+   .finally(()=>{if(routeFromHash().type==='my-report')render()})}
+ const body=reportExports.status==='error'?'<p class="mut">Не удалось загрузить журнал выгрузок.</p>'
+  :reportExports.status==='ready'||reportExports.rows.length?R.reportExportsHtml(reportExports.rows):'<p class="mut">Загрузка…</p>';
+ return `<section class="card report-journal" data-report-journal><h2>Кто выгружал мои отчёты</h2>${body}</section>`}
 function reportScreen(clientId,title,backHref,backLabel){
  const R=window.dbaReport,back=`<p class="report-back"><a class="btnlink btnlink--ghost" href="${backHref}">${esc(backLabel)}</a></p>`;
  if(!uiFlag('progressReports')||!R||!window.dbaReportApi)return back+`<div class="card"><h1>${esc(title)}</h1><p class="mut">Раздел пока недоступен.</p></div>`;
@@ -731,8 +770,10 @@ function traineeReportView(id){
  const name=link.client?.full_name||'Клиент';
  if(link.status!=='active')return `<p class="report-back"><a class="btnlink btnlink--ghost" href="${back}">← Карточка клиента</a></p><div class="card"><h1>Отчёт о прогрессе · ${esc(name)}</h1><p class="mut">Отчёт доступен только активному тренеру клиента.</p></div>`;
  return reportScreen(id,'Отчёт о прогрессе · '+name,back,'← Карточка клиента')}
-function myReportView(){return reportScreen(user.id,'Мой отчёт о прогрессе','#/client','← Мои тренировки')}
-document.addEventListener('click',event=>{const b=event.target.closest?.('[data-report-print]');if(b){event.preventDefault();if(!b.disabled)printReport()}});
+function myReportView(){const screen=reportScreen(user.id,'Мой отчёт о прогрессе','#/client','← Мои тренировки');
+ return uiFlag('progressReports')&&window.dbaReport?screen.replace(/<\/div>$/,reportExportsCard(user.id)+'</div>'):screen}
+document.addEventListener('click',event=>{const b=event.target.closest?.('[data-report-print]');if(b){event.preventDefault();if(!b.disabled)printReport()}
+ const d=event.target.closest?.('[data-report-download]');if(d){event.preventDefault();if(!d.disabled)downloadReport()}});
 document.addEventListener('submit',event=>{const f=event.target;if(f.matches?.('form[data-report-form]')){event.preventDefault();submitReportForm(f)}});
 // Выбор периода / разделов запоминается сразу: фоновая перерисовка не сбрасывает форму; «Свои даты» показывает поля дат.
 // Фото и пакет приходят с сервера только по галочке — смена этих галочек пересобирает отчёт; остальные разделы скрываются на месте.

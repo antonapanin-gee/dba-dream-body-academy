@@ -307,6 +307,8 @@ client and their active trainer; photos and the package only when the caller tic
 for the trainer only if the client shows photos to the trainer). Every «Печать / сохранить PDF»
 first writes `report_exports` through `log_report_export`. The owner's view of the journal (SQL
 editor): `select generated_by_name, client_id, period_from, period_to, sections, created_at from public.report_exports order by created_at desc limit 50;`
+«Скачать PDF» (v1.11.0) builds the file in the browser (`js/vendor/`, `assets/fonts/`) — the report
+data never leaves the browser, no file is stored; the download is journaled the same way.
 UI flag: `progressReports` in `js/features.js`. Live check: app check → `report-e2e`.
 
 ### Diagnose the invitation path (read-only)
