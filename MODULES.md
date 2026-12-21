@@ -63,6 +63,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - Invites are accepted by the invitee, join requests by a club admin; no direct UPDATE/DELETE of memberships.
   - Membership role must match the user's account role.
   - Owner cannot leave or be removed.
+- **Club verification (DBA-M19-1, v1.12.0, flag `clubMode`):** a new club is pending until a platform admin approves it on `#/admin/clubs` («Проверка клубов», tabs «Тренеры / Клубы» next to `#/admin/trainers`); migration `20261221100000_club_verification.sql` — `clubs.verified_at` / `verified_by`, `list_club_verifications()`, `set_club_verified(club, bool)` (platform admin only). A pending club is not in the catalogue for strangers and cannot take members or trainer–client links; withdrawing stops new members only. Helpers for the next club steps: `private.is_verified_club`, `private.is_club_staff`, `private.is_club_trainer` (active membership AND a verified trainer). Tests: `supabase/tests/261_club_verification.sql`, `supabase/tests/260_solo_trainer_unchanged.sql` (a solo trainer and their clients are invisible to every club role), `tests/trainer-verification.test.js`, browser scenario CV.
 
 ## DBA-M04 — Trainer–client relationships
 - **Purpose:** Who trains whom; the basis of every trainer permission.

@@ -35,4 +35,8 @@ window.DBA_FEATURES = Object.freeze({
   // and in the client's «Мои тренировки» (period, sections, A4 sheet, print / save as PDF; every
   // export goes to the journal the client sees). false = hide it; the journal stays.
   progressReports: true,
+  // Раунд 3, этап 3 — DBA-M19 «Клубный режим»: v1.12.0 — «Проверка клубов» for the platform admin
+  // (#/admin/clubs); later versions — the club screen, packages, consents, dashboard. false = hide
+  // the club UI; the server gates (verified club, active membership) do not depend on the flag.
+  clubMode: true,
 });
