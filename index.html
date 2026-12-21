@@ -547,6 +547,8 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .report-links{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-2)}.report-links li{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);overflow-wrap:anywhere}.report-links li[data-state="active"]{border-color:#c9e08a}
 .tag-link-active{background:#e3f0c8}.tag-link-expired,.tag-link-revoked{background:#efefec;color:#5b5f55}
 /* Раунд 4, этап 2, п. 4 (DBA-M21): чек-ины */
+.checkin-strip{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}.checkin-cell{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:8px;font-weight:700;font-size:.9rem;background:#efefec;color:#7a7e73}
+.checkin-cell.is-done{background:#e3f0c8;color:#3d5a0c}.checkin-cell.is-missed{background:#f7dcd6;color:#7a2a1c}.checkin-cell.is-due{background:#fff1c7;color:#6b5300}.checkin-strip-note{margin:0 0 var(--space-3)}
 .checkin-builder{display:grid;gap:var(--space-3);margin-top:var(--space-3)}.checkin-builder>label{display:flex;flex-direction:column;gap:4px}
 .checkin-when{border:1px solid #e2e6dc;border-radius:10px;padding:var(--space-2) var(--space-3);display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);align-items:center}
 .checkin-when legend{font-weight:600;padding:0 4px}.checkin-days{display:flex;flex-wrap:wrap;gap:var(--space-2);flex-basis:100%}
@@ -1049,7 +1051,7 @@ function traineeCheckinBlock(clientId,active){
  if(checkinCard.status==='unavailable')return '';
  if(checkinCard.status==='loading')return '<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2><p class="mut">Загрузка…</p></section>';
  if(checkinCard.status==='error')return `<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2><p class="mut">Не удалось загрузить чек-ины: ${esc(checkinCard.error)}</p></section>`;
- return window.dbaCheckins.trainerCheckinsHtml({schedules:checkinCard.schedules.filter(s=>s.trainer_id===user.id),rows:checkinCard.rows,active,
+ return window.dbaCheckins.trainerCheckinsHtml({schedules:checkinCard.schedules.filter(s=>s.trainer_id===user.id),rows:checkinCard.rows,active,today:window.dbaCheckins.dayIso(new Date()),
   builder:checkinCard.builder?{...checkinCard.builder,templates:checkinCard.templates}:null,busyId:checkinCard.busyId,message:checkinCard.message})}
 function newCheckinBuilder(){const C=window.dbaCheckins;
  return{title:'',frequency:'daily',weekdays:[1],remindAt:'09:00',startsOn:C.dayIso(new Date()),questions:[C.newQuestion('scale5',1)],templateId:'',saveTemplate:false,busy:false,message:''}}
@@ -1504,13 +1506,13 @@ function reviewView(){
  const R=window.dbaReviewQueue;
  return `<h1>Ждут разбора</h1><div class="card review-card" data-review-screen><p class="mut">Тренировки, которые клиенты выполнили и вы ещё не разобрали. Отметка «Разобрано» убирает тренировку из списка.</p>
   ${R?R.reviewQueueHtml(reviewUi,{avatarHtml}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
-async function markReviewItem(id){
+async function markReviewItem(id,kind='workout'){
  if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
  reviewUi={...reviewUi,busyId:id};render();
  try{
-  await window.dbaMarkReviewed(id,'workout');
+  await window.dbaMarkReviewed(id,kind==='checkin'?'checkin':'workout');
   reviewUi={...reviewUi,busyId:'',items:reviewUi.items.filter(i=>i.id!==id)};
-  setReviewCount(reviewCount-1);toast('Тренировка разобрана');updateReviewBadge();
+  setReviewCount(reviewCount-1);toast(kind==='checkin'?'Чек-ин разобран':'Тренировка разобрана');updateReviewBadge();
  }catch(err){reviewUi={...reviewUi,busyId:''};toast(err?.message||String(err))}
  render()}
 async function markSessionReviewed(){
@@ -1524,6 +1526,14 @@ async function markSessionReviewed(){
   toast('Тренировка разобрана');updateReviewBadge();
  }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,message:err?.message||String(err)}}
  render()}
+// Раунд 4, этап 2, п. 4 (DBA-M21 v1.21.0): «Пропустил N чек-инов» за 14 дней в «Мои подопечные».
+let checkinMisses={status:'idle',map:{}};
+function checkinMissTag(clientId){
+ if(!checkinsOn()||user?.role!=='trainer')return '';
+ if(checkinMisses.status==='idle'){checkinMisses={status:'loading',map:checkinMisses.map};
+  window.dbaCheckinsApi.listCheckinMisses(14).then(map=>{checkinMisses={status:map===null?'unavailable':'ready',map:map||{}}},
+   ()=>{checkinMisses={status:'error',map:{}}}).finally(()=>{if(routeFromHash().type==='trainees')render()})}
+ return window.dbaCheckins.missesTagHtml(checkinMisses.map[clientId])}
 // «Мои подопечные»: строка клиента. Раунд 4 (пункт 5, флаг traineeActivity): сначала самые активные,
 // «Активность: …» под именем и пометка «Неактивен N дн.» после 7 дней без активности.
 function traineeRowsHtml(){
@@ -1535,6 +1545,7 @@ function traineeRowsHtml(){
   return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
    <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
    ${st?`<span class="trainee-link-activity">${A.activityLineHtml(st)}</span>`:''}
+   ${checkinMissTag(id)?`<span class="trainee-link-activity">${checkinMissTag(id)}</span>`:''}
    ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
    ${packageBadge(id)?`<span class="pkg-badges">${packageBadge(id)}</span>`:''}
   </a>`}).join('');
@@ -2907,6 +2918,14 @@ function startChatWatch(){
     try{const ses=await window.dbaRemindersApi?.getReminderSession(n);if(window.dbaReminders)text=window.dbaReminders.reminderNotificationText(n,ses)}catch{/* текст по умолчанию */}
     if(uiFlag('reminders'))toast(text);
     return}
+   // Раунд 4, этап 2, п. 4 (DBA-M21 v1.21.0): напоминание клиенту о чек-ине — тост, «Чек-ин на сегодня» обновится.
+   if(n.kind==='checkin_due'){
+    if(!checkinsOn())return;
+    let text='Пора заполнить чек-ин';
+    try{text=window.dbaCheckins.checkinReminderText(await window.dbaCheckinsApi.getReminderSchedule(n))}catch{/* текст по умолчанию */}
+    toast(text);
+    if(route.type==='client'){myCheckins={...myCheckins,status:'idle'};render()}
+    return}
    // правка 7: клиент добавил фото прогресса — тост тренеру; открытая карточка / лента обновится.
    if(n.kind==='progress_photo'){
     let text='Клиент добавил фото прогресса';
@@ -3207,7 +3226,7 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  // M16/M17: свежие пакет и время начала на каждом входе в экран (клиент мог выполнить тренировку).
  if(next==='trainee-report'||next==='my-report'||next==='club-report')reportUi=null;
  if(next==='my-report')reportLinkUi={...NO_REPORT_LINK};
- if(next==='trainee')checkinCard={...NO_CHECKIN_CARD};if(next==='client'||next==='checkin')myCheckins={...myCheckins,status:'idle'};
+ if(next==='trainee')checkinCard={...NO_CHECKIN_CARD};if(next==='trainees')checkinMisses={...checkinMisses,status:'idle'};if(next==='client'||next==='checkin')myCheckins={...myCheckins,status:'idle'};
  if(next==='trainee')pkgCard={...NO_PKG_CARD};if(next==='trainees')loadPackageList();if(next==='client')myPkg={userId:'',status:'idle',items:[]};
  if(next==='trainee-session'||next==='my-session')sessionTimeUi={id:'',busy:false,message:''};
  if(next==='trainee'){traineeIntake={id:'',status:'idle',intake:null,error:''};traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};traineeIntakeOpen=''}

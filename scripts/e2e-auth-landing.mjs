@@ -2535,6 +2535,97 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// CJ. Раунд 4, этап 2, пункт 4 (DBA-M21 v1.21.0, флаг checkins): пропуски в «Мои подопечные», полоса 14 дней в карточке,
+// чек-ин в «Ждут разбора», напоминание клиенту (тост).
+{
+  const ld = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const iso = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const Q = [{ id: 'q1', type: 'scale5', label: 'Сон', required: true }, { id: 'q2', type: 'measure', measure: 'weight', label: 'Вес', required: false }];
+  const trainer = { id: 'tc1', email: 'tc1@example.com', user_metadata: { account_role: 'trainer' } };
+  const tProfile = { id: 'tc1', account_role: 'trainer', full_name: 'Тренер Ч', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  const links = [{ id: 'lc1', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cc1', full_name: 'Катя', avatar_url: null } },
+    { id: 'lc2', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cc2', full_name: 'Лена', avatar_url: null } }];
+  const misses = { data: [{ client_id: 'cc1', missed: 3, done: 5, last_missed: ld(-1) }, { client_id: 'cc2', missed: 0, done: 7, last_missed: null }], error: null };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees', { hashValid: true, user: trainer, storedSession: true, profile: tProfile,
+      tables: { trainer_clients: structuredClone(links), client_invitations: [] }, rpc: { list_checkin_misses: misses } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-trainee-row="cc1"] [data-checkin-misses]').waitFor({ timeout: 8000 });
+    check(`CJ ${width}px trainer: «Пропущено чек-инов: 3» on Катя, nothing on Лена, list_checkin_misses(14)`,
+      (await page.textContent('[data-trainee-row="cc1"] [data-checkin-misses]')).includes('Пропущено чек-инов: 3')
+      && await page.locator('[data-trainee-row="cc2"] [data-checkin-misses]').count() === 0
+      && (await calls(page)).find(([k]) => k === 'rpc.list_checkin_misses')?.[1]?.p_days === 14);
+    check(`CJ ${width}px trainer list: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    check(`CJ ${width}px trainer list: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  for (const width of [1280, 390]) {
+    const rows = [
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(0), status: 'due', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null },
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(-1), status: 'missed', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null },
+      { schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(-2), status: 'done', response_id: 'r2', submitted_at: iso(40), answers: { q1: 4 }, questions: Q, reviewed_at: null }];
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cc1', { hashValid: true, user: trainer, storedSession: true, profile: tProfile,
+      tables: { trainer_clients: structuredClone(links), client_packages: [], checkin_templates: [],
+        checkin_schedules: [{ id: 'sch1', client_id: 'cc1', trainer_id: 'tc1', template_id: null, title: 'Утро', questions_snapshot: Q, frequency: 'daily', weekdays: null,
+          remind_at: '09:00', starts_on: ld(-2), ends_on: null, is_active: true, created_at: '2026-12-10T10:00:00Z' }] },
+      checkinRows: rows, rpc: { get_trainee_progress: { data: { client_id: 'cc1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-checkin-strip]').waitFor({ timeout: 8000 });
+    const st = (d) => page.getAttribute(`[data-strip-day="${d}"]`, 'data-strip-status');
+    check(`CJ ${width}px trainer card: the 14-day strip — today waits, yesterday missed, before done, earlier none`,
+      await page.locator('[data-strip-day]').count() === 14 && await st(ld(0)) === 'due' && await st(ld(-1)) === 'missed'
+      && await st(ld(-2)) === 'done' && await st(ld(-5)) === 'none' && (await page.textContent('.checkin-strip-note')).includes('отправлено 1, пропущено 1'));
+    check(`CJ ${width}px trainer card: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `checkin-strip-${width}.png`), fullPage: true });
+    check(`CJ ${width}px trainer card: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const queue = [
+      { kind: 'checkin', id: 'resp-1', client_id: 'cc1', client_name: 'Катя', client_avatar_url: null, submitted_at: iso(20), title: 'Утро', scheduled_on: ld(-1),
+        summary: { questions: Q, answers: { q1: 4, q2: 69.5 } } },
+      { kind: 'workout', id: 'ws-1', client_id: 'cc2', client_name: 'Лена', client_avatar_url: null, submitted_at: iso(2), title: 'Ноги', scheduled_on: null,
+        summary: { sets_done: 6, sets_planned: 6, effort: 7, energy: 3, fatigue: 3, next_load: 'same', comment: null, progress: [] } }];
+    const { page, ctx, errors } = await open(BASE + '#/review', { hashValid: true, user: trainer, storedSession: true, profile: tProfile,
+      tables: { trainer_clients: structuredClone(links), client_invitations: [] }, reviewQueue: structuredClone(queue) });
+    await page.locator('[data-review-item="resp-1"]').waitFor({ timeout: 8000 });
+    const text = await page.textContent('[data-review-item="resp-1"]');
+    check('CJ review: the check-in item — «Чек-ин «Утро»», answers «Сон: 4 из 5», «Вес: 69,5 кг», opens the client card',
+      text.includes('Чек-ин «Утро» за') && text.includes('Сон: 4 из 5') && text.includes('Вес: 69,5 кг')
+      && await page.getAttribute('[data-review-item="resp-1"] a.btnlink', 'href') === '#/trainees/cc1'
+      && await page.getAttribute('[data-review-item="resp-1"]', 'data-review-kind') === 'checkin');
+    check('CJ review: the filter offers «Чек-ины»', (await page.$$eval('[data-review-filter-kind] option', (o) => o.map((x) => x.textContent))).includes('Чек-ины'));
+    await page.selectOption('[data-review-filter-kind]', 'checkin');
+    await page.waitForFunction(() => !document.querySelector('[data-review-item="ws-1"]'), null, { timeout: 8000 });
+    check('CJ review: the «Чек-ины» filter leaves only the check-in', await page.locator('[data-review-item]').count() === 1);
+    await page.click('[data-review-item="resp-1"] [data-review-done]');
+    await page.waitForFunction(() => window.__stub.calls.some(([k]) => k === 'rpc.mark_reviewed'), null, { timeout: 8000 });
+    const marked = (await calls(page)).find(([k]) => k === 'rpc.mark_reviewed')[1];
+    check('CJ review: «Разобрано» → mark_reviewed(checkin, resp-1) and a toast', marked.p_kind === 'checkin' && marked.p_id === 'resp-1'
+      && (await page.textContent('#toast')).includes('Чек-ин разобран'));
+    check('CJ review: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const rows = [{ schedule_id: 'sch1', trainer_id: 'tc1', title: 'Утро', frequency: 'daily', due_on: ld(0), status: 'due', response_id: null, submitted_at: null, answers: null, questions: Q, reviewed_at: null }];
+    const client = { id: 'cc1', email: 'cc1@example.com', user_metadata: { account_role: 'client' } };
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: client, storedSession: true, sessions: {},
+      profile: { id: 'cc1', account_role: 'client', full_name: 'Катя' },
+      tables: { trainer_clients: [{ id: 'lc1', started_at: '2026-12-01T10:00:00Z', trainer: { id: 'tc1', full_name: 'Тренер Ч', avatar_url: null } }],
+        checkin_schedules: [{ id: 'sch1', title: 'Утро' }] },
+      checkinRows: rows, rpc: { get_trainee_progress: { data: { client_id: 'cc1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null } } });
+    await page.locator('[data-checkin-today="sch1"]').waitFor({ timeout: 8000 });
+    const before = (await calls(page)).filter(([k]) => k === 'rpc.list_checkins').length;
+    await page.evaluate(() => window.__stub.realtime.filter((h) => h.table === 'notifications')
+      .forEach((h) => h.cb({ new: { id: 'n1', kind: 'checkin_due', checkin_schedule_id: 'sch1', checkin_due_on: new Date().toISOString().slice(0, 10) } })));
+    await page.waitForFunction(() => (document.getElementById('toast')?.textContent || '').includes('чек-ин'), null, { timeout: 8000 });
+    check('CJ client: the reminder toast «Пора заполнить чек-ин «Утро»»', (await page.textContent('#toast')).includes('Пора заполнить чек-ин «Утро»'));
+    await page.waitForFunction((n) => window.__stub.calls.filter(([k]) => k === 'rpc.list_checkins').length > n, before, { timeout: 8000 });
+    check('CJ client: the reminder reloads «Чек-ин на сегодня»', true);
+    check('CJ client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

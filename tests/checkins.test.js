@@ -5,6 +5,7 @@ import {
   newQuestion, normalizeQuestions, questionsProblem, frequencyText, answersFromForm, answerText, checkinErrorMessage,
   shortDay, dayIso, checkinBuilderHtml, trainerCheckinsHtml, clientCheckinCardHtml, checkinFormHtml,
   createCheckinSchedule, listCheckins, submitCheckin, listCheckinSchedules,
+  missedText, missesTagHtml, checkinStripHtml, checkinReminderText, listCheckinMisses, getReminderSchedule,
 } from '../js/supabase/checkins.js';
 
 const Q = [
@@ -130,4 +131,61 @@ test('service: the RPC arguments; a missing function → null', async () => {
   assert.equal(await listCheckinSchedules(sb, 'c'), null);
   await submitCheckin(sb, { scheduleId: 's', dueOn: '2026-12-21', answers: { q1: 3 } });
   assert.deepEqual(calls.at(-1), ['submit_checkin', { p_schedule_id: 's', p_due_on: '2026-12-21', p_answers: { q1: 3 } }]);
+});
+
+test('missedText / missesTagHtml: neutral wording, nothing when no misses', () => {
+  assert.equal(missedText(3), 'Пропущено чек-инов: 3');
+  assert.match(missesTagHtml({ missed: 2 }), /data-checkin-misses="2"[^>]*>Пропущено чек-инов: 2</);
+  assert.equal(missesTagHtml({ missed: 0 }), '');
+  assert.equal(missesTagHtml(null), '');
+});
+
+test('checkinStripHtml: 14 cells, a miss wins over an answer, counts in the note', () => {
+  const rows = /** @type {any} */ ([
+    { due_on: '2026-12-21', status: 'due' },
+    { due_on: '2026-12-20', status: 'done' },
+    { due_on: '2026-12-19', status: 'missed' },
+    { due_on: '2026-12-18', status: 'done' }, { due_on: '2026-12-18', status: 'missed' },
+    { due_on: '2026-12-01', status: 'missed' },
+  ]);
+  const html = checkinStripHtml(rows, '2026-12-21');
+  assert.equal((html.match(/data-strip-day=/g) || []).length, 14);
+  assert.match(html, /data-strip-day="2026-12-08"/);
+  assert.doesNotMatch(html, /2026-12-07|2026-12-01/);
+  assert.match(html, /data-strip-day="2026-12-21" data-strip-status="due"/);
+  assert.match(html, /data-strip-day="2026-12-20" data-strip-status="done"/);
+  assert.match(html, /data-strip-day="2026-12-18" data-strip-status="missed"/);
+  assert.match(html, /data-strip-day="2026-12-10" data-strip-status="none"/);
+  assert.match(html, /отправлено 1, пропущено 2/);
+  assert.equal(checkinStripHtml(rows, 'bad'), '');
+});
+
+test('trainerCheckinsHtml: the strip appears only with today and some check-ins', () => {
+  const rows = /** @type {any} */ ([{ schedule_id: 's1', title: 'Утро', due_on: '2026-12-20', status: 'missed', questions: Q }]);
+  assert.match(trainerCheckinsHtml({ active: true, schedules: [], rows, today: '2026-12-21' }), /data-strip-status="missed"/);
+  assert.doesNotMatch(trainerCheckinsHtml({ active: true, schedules: [], rows }), /data-strip-day/);
+  assert.doesNotMatch(trainerCheckinsHtml({ active: true, schedules: [], rows: [], today: '2026-12-21' }), /data-strip-day/);
+});
+
+test('checkinReminderText: with and without a title', () => {
+  assert.equal(checkinReminderText({ title: 'Утро' }), 'Пора заполнить чек-ин «Утро»');
+  assert.equal(checkinReminderText(null), 'Пора заполнить чек-ин');
+});
+
+test('listCheckinMisses: map by client; missing RPC → null', async () => {
+  /** @type {any[]} */ const calls = [];
+  const sb = { rpc: async (/** @type {string} */ n, /** @type {any} */ a) => { calls.push([n, a]); return { data: [{ client_id: 'c1', missed: 3, done: '2', last_missed: '2026-12-20' }], error: null }; } };
+  assert.deepEqual(await listCheckinMisses(sb, 14), { c1: { missed: 3, done: 2, last_missed: '2026-12-20' } });
+  assert.deepEqual(calls, [['list_checkin_misses', { p_days: 14 }]]);
+  const gone = { rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'not found' } }) };
+  assert.equal(await listCheckinMisses(gone, 14), null);
+});
+
+test('getReminderSchedule: reads the title by id; no id → null', async () => {
+  /** @type {any[]} */ const seen = [];
+  const q = { select: () => q, eq: (/** @type {string} */ c, /** @type {string} */ v) => { seen.push([c, v]); return q; }, maybeSingle: async () => ({ data: { id: 's1', title: 'Утро' }, error: null }) };
+  const sb = { from: (/** @type {string} */ t) => { seen.push(t); return q; } };
+  assert.deepEqual(await getReminderSchedule(sb, { checkin_schedule_id: 's1' }), { id: 's1', title: 'Утро' });
+  assert.deepEqual(seen, ['checkin_schedules', ['id', 's1']]);
+  assert.equal(await getReminderSchedule(sb, {}), null);
 });

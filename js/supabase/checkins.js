@@ -91,6 +91,24 @@ export async function listCheckins(sb, { clientId, from, to }) {
 export async function submitCheckin(sb, { scheduleId, dueOn, answers }) {
   return unwrap(await sb.rpc('submit_checkin', { p_schedule_id: scheduleId, p_due_on: dueOn, p_answers: answers }));
 }
+/**
+ * v1.21.0: missed / answered check-ins of the trainer's own schedules per active client over N days.
+ * Returns { [clientId]: { missed, done, last_missed } }; null = the server does not have it yet.
+ * @param {any} sb @param {number} [days]
+ */
+export async function listCheckinMisses(sb, days = 14) {
+  const res = await sb.rpc('list_checkin_misses', { p_days: days });
+  if (missing(res?.error)) return null;
+  const rows = unwrap(res) || [];
+  return Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.client_id,
+    { missed: Number(r.missed) || 0, done: Number(r.done) || 0, last_missed: r.last_missed || null }]));
+}
+/** The schedule of a check-in reminder (title, for the toast). @param {any} sb @param {{ checkin_schedule_id?: string }} n */
+export async function getReminderSchedule(sb, n) {
+  if (!n?.checkin_schedule_id) return null;
+  const res = await sb.from('checkin_schedules').select('id, title').eq('id', n.checkin_schedule_id).maybeSingle();
+  return res?.error ? null : res?.data || null;
+}
 
 // ------------------------------------------------------------------ pure
 
@@ -262,9 +280,9 @@ export function checkinBuilderHtml(ui) {
 
 /**
  * The «Чек-ины» card in the trainer's client card.
- * @param {{ schedules: CheckinSchedule[], rows: CheckinRow[], active: boolean, builder?: any, busyId?: string, message?: string }} p
+ * @param {{ schedules: CheckinSchedule[], rows: CheckinRow[], active: boolean, builder?: any, busyId?: string, message?: string, today?: string }} p
  */
-export function trainerCheckinsHtml({ schedules, rows, active, builder = null, busyId = '', message = '' }) {
+export function trainerCheckinsHtml({ schedules, rows, active, builder = null, busyId = '', message = '', today = '' }) {
   const live = schedules.filter((s) => s.is_active);
   const list = live.length
     ? `<ul class="checkin-schedules" data-checkin-schedules>${live.map((s) => `<li data-checkin-schedule="${esc(s.id)}"><b>${esc(s.title)}</b>
@@ -276,7 +294,8 @@ export function trainerCheckinsHtml({ schedules, rows, active, builder = null, b
     ? `<h3>Ответы</h3><ul class="checkin-done" data-checkin-done>${done.map((r) => `<li data-checkin-response="${esc(r.response_id || '')}"><b>${esc(shortDay(r.due_on))} · ${esc(r.title)}</b>${answerLinesHtml(r)}</li>`).join('')}</ul>`
     : '';
   const add = active && !builder ? '<p><button type="button" class="pri" data-checkin-new>＋ Назначить чек-ин</button></p>' : '';
-  return `<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2>${message ? `<p class="session-message" role="alert">${esc(message)}</p>` : ''}${list}${add}${builder ? checkinBuilderHtml(builder) : ''}${answers}</section>`;
+  const strip = today && (schedules.length || rows.length) ? checkinStripHtml(rows, today) : '';
+  return `<section class="card checkin-card" data-checkin-block><h2>Чек-ины</h2>${strip}${message ? `<p class="session-message" role="alert">${esc(message)}</p>` : ''}${list}${add}${builder ? checkinBuilderHtml(builder) : ''}${answers}</section>`;
 }
 
 /**
@@ -323,4 +342,44 @@ export function checkinFormHtml(row, ui = {}) {
   ${(row.questions || []).map(field).join('')}
   ${ui.message ? `<p class="session-message" role="alert">${esc(ui.message)}</p>` : ''}
   <p><button type="button" class="pri" data-checkin-submit${ui.busy ? ' disabled' : ''}>${ui.busy ? 'Отправляем…' : 'Отправить'}</button></p></form>`;
+}
+
+/** «Пропущено чек-инов: 3» (neutral wording). @param {number} n */
+export function missedText(n) {
+  return `Пропущено чек-инов: ${n}`;
+}
+
+/** The tag in «Мои подопечные»; '' when nothing is missed. @param {{ missed: number } | null | undefined} m */
+export function missesTagHtml(m) {
+  return m && m.missed > 0 ? `<span class="tag tag-checkin-missed" data-checkin-misses="${m.missed}">${esc(missedText(m.missed))}</span>` : '';
+}
+
+/**
+ * The strip of the last N days in the trainer's card: ✓ answered, ✕ missed, • waiting today, — no check-in.
+ * Several check-ins on a day: a miss wins over an answer (the day is not complete).
+ * @param {CheckinRow[]} rows @param {string} today @param {number} [days]
+ */
+export function checkinStripHtml(rows, today, days = 14) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today || ''));
+  if (!m) return '';
+  const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const cells = [];
+  let missed = 0, done = 0;
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const day = dayIso(end, -i);
+    const of = rows.filter((r) => r.due_on === day);
+    const st = of.some((r) => r.status === 'missed') ? 'missed' : of.some((r) => r.status === 'due') ? 'due' : of.some((r) => r.status === 'done') ? 'done' : 'none';
+    if (st === 'missed') missed += 1;
+    if (st === 'done') done += 1;
+    const sign = { missed: '✕', due: '•', done: '✓', none: '—' }[st];
+    const title = `${shortDay(day)}: ${{ missed: 'пропущен', due: 'ждёт ответа', done: 'отправлен', none: 'нет чек-ина' }[st]}`;
+    cells.push(`<span class="checkin-cell is-${st}" data-strip-day="${day}" data-strip-status="${st}" title="${esc(title)}">${sign}</span>`);
+  }
+  return `<div class="checkin-strip" data-checkin-strip aria-label="Чек-ины за ${days} дней: отправлено дней ${done}, пропущено ${missed}">${cells.join('')}</div>
+  <p class="mut checkin-strip-note">За ${days} дней: отправлено ${done}, пропущено ${missed}.</p>`;
+}
+
+/** The toast of a check-in reminder. @param {{ title?: string } | null} schedule */
+export function checkinReminderText(schedule) {
+  return schedule?.title ? `Пора заполнить чек-ин «${schedule.title}»` : 'Пора заполнить чек-ин';
 }

@@ -85,6 +85,10 @@ export function createClient() {
       const rows = ((S.tables || {}).exercises || []).filter((e) => (e.big_group ?? null) === filters.big_group);
       return { data: rows, count: rows.length, error: null };
     }
+    // DBA-M21 v1.21.0: the schedule of a check-in reminder (.eq('id', id).maybeSingle()).
+    if (table === 'checkin_schedules' && filters.id) {
+      return { data: ((S.tables || {}).checkin_schedules || []).find((r) => r.id === filters.id) ?? null, error: null };
+    }
     return { data: (S.tables || {})[table] ?? [], count: 0, error: null };
   };
   const builder = (table) => {
@@ -235,7 +239,9 @@ export function createClient() {
         },
       }),
     },
-    channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+    // Realtime: each .on(…, cfg, cb) is kept in S.realtime; a test fires a row with
+    // window.__stub.realtime.filter((h) => h.table === 'notifications').forEach((h) => h.cb({ new: row })).
+    channel: () => ({ on(_e, cfg, cb) { (S.realtime = S.realtime || []).push({ table: cfg?.table, cb }); return this; }, subscribe() { return this; } }),
     removeChannel: () => {},
   };
 }
