@@ -623,7 +623,7 @@ function ensureClubCabinet(){
    api.getClubDashboard(clubId,window.dbaClub.clubPeriod(clubUi.days)).catch(()=>undefined),api.listClubAudit(clubId).catch(()=>undefined)]):[];
   clubUi={...clubUi,status:'ready',memberships,clubId,overview,consents,dashboard,dashboardError:'',audit,error:''}})()
   .catch(err=>{clubUi={...clubUi,status:'error',error:window.dbaClub.clubErrorMessage(err)}})
-  .finally(()=>clubRenderIf(['club']))}
+  .finally(()=>clubRenderIf(['club','club-report']))}
 function clubCabinetView(){ensureClubCabinet();return window.dbaClub.clubCabinetHtml({...clubUi,busyId:clubBusy})}
 // The trainer's (or client's) clubs and the club side of their links.
 function ensureClubMine(){
