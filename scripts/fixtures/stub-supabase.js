@@ -167,6 +167,21 @@ export function createClient() {
         if (S.sessions && S.sessions[args.p_id]) S.sessions[args.p_id].reviewed_at = S.sessions[args.p_id].reviewed_at || at;
         return { data: at, error: null };
       }
+      // раунд 4, этап 2, пункт 6 (DBA-M18): «Ссылка на отчёт» — a new row in S.tables.report_links, revoke marks it.
+      if (fn === 'create_report_link' && S.tables && S.tables.report_links) {
+        const id = `rl-new-${(S.linkSeq = (S.linkSeq || 0) + 1)}`;
+        const now = new Date();
+        const expires_at = new Date(now.getTime() + (args.p_days || 14) * 864e5).toISOString();
+        S.tables.report_links.unshift({ id, client_id: args.p_client_id, created_by: S.user?.id || null, period_from: args.p_from, period_to: args.p_to,
+          sections: args.p_sections, expires_at, revoked_at: null, view_count: 0, last_viewed_at: null, created_at: now.toISOString() });
+        return { data: { id, token: 'T'.repeat(21) + '_-' + 'k'.repeat(20), expires_at, sections: args.p_sections }, error: null };
+      }
+      if (fn === 'revoke_report_link' && S.tables && S.tables.report_links) {
+        const row = S.tables.report_links.find((r) => r.id === args.p_id);
+        if (!row) return { data: null, error: { code: '42501', message: 'not allowed' } };
+        row.revoked_at = row.revoked_at || new Date().toISOString();
+        return { data: row.revoked_at, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },
