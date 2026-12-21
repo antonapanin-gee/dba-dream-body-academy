@@ -52,7 +52,7 @@ export async function logReportExport(sb, { clientId, from, to, sections }) {
 
 /** The journal of exports of one client's reports (the client: all; the trainer: their own). @param {any} sb @param {string} clientId */
 export async function listReportExports(sb, clientId) {
-  return unwrap(await sb.from('report_exports').select('id, generated_by, generated_by_name, period_from, period_to, sections, created_at')
+  return unwrap(await sb.from('report_exports').select('id, generated_by, generated_by_name, period_from, period_to, sections, kind, created_at')
     .eq('client_id', clientId).order('created_at', { ascending: false }).limit(50)) || [];
 }
 
@@ -257,5 +257,5 @@ export function reportSheetHtml(r, { sections, photoUrls = {}, generatedOn = '' 
 export function reportExportsHtml(rows) {
   if (!rows?.length) return '<p class="mut" data-report-exports-empty>Отчёты ещё никто не выгружал.</p>';
   return `<ul class="report-exports" data-report-exports>${rows.map((x) => `<li><b>${esc(x.generated_by_name || 'Пользователь')}</b> · ${esc(reportDate(String(x.created_at).slice(0, 10)))}
-   <span class="mut">период ${esc(reportDate(x.period_from))} — ${esc(reportDate(x.period_to))}; ${esc((x.sections || []).map((k) => REPORT_SECTION_LABELS[/** @type {ReportSection} */ (k)] || k).join(', '))}</span></li>`).join('')}</ul>`;
+   <span class="mut">${x.kind === 'link' ? 'ссылка на отчёт · ' : ''}период ${esc(reportDate(x.period_from))} — ${esc(reportDate(x.period_to))}; ${esc((x.sections || []).map((k) => REPORT_SECTION_LABELS[/** @type {ReportSection} */ (k)] || k).join(', '))}</span></li>`).join('')}</ul>`;
 }

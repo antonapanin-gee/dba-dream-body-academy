@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Отчёт о прогрессе — DBA</title>
+<!-- Раунд 4, этап 2, пункт 6 (DBA-M18): a client's progress report opened by a link without signing in.
+     The token is only in the URL fragment (#t=…), so it never reaches a server log; the page asks
+     get_shared_report for the stored snapshot. No account, no other data. -->
+<style>
+*{box-sizing:border-box}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
+button{border:1px solid #d5dcc9;background:#fff;border-radius:10px;padding:var(--space-2) var(--space-3);cursor:pointer;font:inherit}
+button.on{background:#172012;color:#fff}button.pri{background:#b7e33c;border-color:#9fc92e;font-weight:700}
+main,#dba-catalogue{max-width:980px;margin:auto}
+main{padding:var(--space-8) var(--space-5) var(--space-6)}
+.card{background:#fff;border:1px solid #e2e6dc;border-radius:14px;padding:var(--space-5);margin:var(--space-4) 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-4)}
+.mut{color:#5b5f55}a{color:#3d6b00}
+.btnlink{display:inline-block;border:1px solid #9fc92e;background:#b7e33c;border-radius:10px;padding:var(--space-2) var(--space-3);color:#172012;font-weight:700;text-decoration:none}
+main{padding:var(--space-5) var(--space-4) var(--space-6)}
+.shared-bar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-3) 0}
+.shared-bar button{margin:0}.shared-note{margin:var(--space-2) 0}
+.report-page{max-width:794px}.report-controls select,.report-controls input[type=date]{width:auto}.report-period{align-items:center;flex-wrap:wrap;justify-content:flex-start}.report-period>*{flex:0 0 auto;margin:0}.report-check{min-height:32px;margin:2px 0!important}
+.report-sections{border:0;padding:0;margin:var(--space-2) 0;display:flex;flex-wrap:wrap;gap:0 var(--space-4)}.report-sections legend{font-weight:600;margin-bottom:var(--space-2)}
+.report-sheet{background:#fff;border:1px solid #e2e6dc;border-radius:12px;padding:32px 36px;margin:var(--space-4) 0;color:#172012}
+.report-head{border-bottom:2px solid #9fc92e;padding-bottom:var(--space-3);margin-bottom:var(--space-3)}.report-brand{font-weight:800;letter-spacing:.04em}.report-brand span{font-weight:400;color:#5b5f55}
+.report-head h2{margin:var(--space-2) 0}.report-sec{margin:var(--space-4) 0;break-inside:avoid}.report-sec h3{margin:0 0 var(--space-2)}
+.report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}.report-kpis div{background:#f4fae4;border-radius:10px;padding:var(--space-3)}
+.report-kpis b{display:block;font-size:22px}.report-kpis span{font-size:13px;color:#5b5f55}
+.report-table{width:100%;border-collapse:collapse;font-size:14px}.report-table th,.report-table td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e6dc;vertical-align:top}
+.report-chart{width:100%;height:auto;max-height:160px;margin:var(--space-2) 0}.report-photos{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.report-photos img{width:100%;border-radius:8px;object-fit:cover;aspect-ratio:3/4}.report-photo-missing{aspect-ratio:3/4;background:#f1f1ef;border-radius:8px;display:grid;place-items:center;color:#5b5f55}
+.report-foot{margin-top:var(--space-4);border-top:1px solid #e2e6dc;padding-top:var(--space-2);font-size:12px;color:#5b5f55}.report-exports{padding-left:18px}
+@media (max-width:600px){.report-sheet{padding:18px 14px}.report-kpis{grid-template-columns:1fr 1fr}.report-table{font-size:12px}.report-table th,.report-table td{padding:4px}}
+@media print{@page{size:A4;margin:14mm}.report-page>*:not(.report-sheet){display:none!important}body{background:#fff!important}main{padding:0!important;max-width:none!important}
+ .report-sheet{border:0;border-radius:0;padding:0;margin:0;max-width:none}.report-kpis{grid-template-columns:repeat(4,1fr)}}
+</style></head><body>
+<main id="app" class="report-page" data-shared-report aria-live="polite"><div class="card"><p class="mut">Открываем отчёт…</p></div></main>
+<script src="supabase-config.js"></script>
+<script type="module" src="js/shared-report.js"></script>
+</body></html>

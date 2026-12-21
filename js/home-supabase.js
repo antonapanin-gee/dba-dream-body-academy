@@ -29,6 +29,7 @@ import * as workingWeightsView from './supabase/working-weights-view.js';
 import * as progressWeeksView from './supabase/progress-weeks-view.js';
 import * as traineeActivityView from './supabase/trainee-activity.js';
 import * as reviewQueueView from './supabase/review-queue.js';
+import * as reportLinksView from './supabase/report-links.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -640,6 +641,9 @@ win().dbaRemindersApi = dba.reminders;
 // Раунд 3, этап 3: M18 progress report (pure view + bound services).
 win().dbaReport = progressReportView;
 win().dbaReportApi = dba.progressReport;
+// Раунд 4, этап 2 (п. 6): «Ссылка на отчёт» — create / list / revoke (the client).
+win().dbaReportLinks = reportLinksView;
+win().dbaReportLinksApi = dba.reportLinks;
 // Раунд 3, этап 3: M19-2 club mode (pure views + bound services).
 win().dbaClub = clubView;
 win().dbaClubApi = dba.club;

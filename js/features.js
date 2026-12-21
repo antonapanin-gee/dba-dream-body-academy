@@ -57,4 +57,9 @@ window.DBA_FEATURES = Object.freeze({
   // #/review (finished assigned workouts of active clients, oldest first) and «Разобрано» there and
   // in the opened workout. false = no menu item, no screen, no button (the server functions stay).
   reviewQueue: true,
+  // Раунд 4, этап 2 (пункт 6, дополнение M18): «Ссылка на отчёт» on the client's own report
+  // (#/client/report) — a snapshot opened without signing in at report.html#t=…, 7 / 14 / 30 days,
+  // no photos, the list of links with «Отозвать». false = no block (existing links keep working
+  // until they expire or are revoked; report.html does not read this flag).
+  reportLinks: true,
 });

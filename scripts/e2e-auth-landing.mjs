@@ -2314,6 +2314,119 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     && (await page.textContent('#app')).includes('Раздел доступен тренеру') && !(await calls(page)).some(([k]) => k === 'rpc.list_review_queue') && errors.length === 0, errors.join('; '));
   await ctx.close();
 }
+// RL. Раунд 4, этап 2, пункт 6 (DBA-M18, флаг reportLinks): «Ссылка на отчёт» у клиента и report.html без входа.
+{
+  const report = { client: { id: 'k-rl', full_name: 'Анна' }, trainer: { id: 'tr1', full_name: 'Тренер Р' },
+    period: { from: '2026-11-24', to: '2026-12-21' }, generated_at: '2026-12-21T10:00:00Z',
+    summary: { planned: 3, completed: 2, skipped: 1, adherence_pct: 67, tonnage_kg: 2350, weight_start: 70, weight_end: 67.5, weight_delta: -2.5 },
+    weight: [{ measured_at: '2026-11-25T08:00:00Z', weight_kg: 70 }, { measured_at: '2026-12-20T08:00:00Z', weight_kg: 67.5 }],
+    exercises: [{ name: 'Присед', times: 2, first: { on: '2026-11-26', sets: 3, top_weight: 50, top_reps: 8, plan_weight: 50 },
+      last: { on: '2026-12-19', sets: 3, top_weight: 62.5, top_reps: 6, plan_weight: 60 }, best: { on: '2026-12-19', weight: 62.5, reps: 6 } }],
+    weeks: [{ week_start: '2026-11-23', planned: 1, completed: 1, tonnage_kg: 1000 }, { week_start: '2026-12-14', planned: 2, completed: 1, tonnage_kg: 1350 }],
+    photos: null, photos_hidden: false, package: null };
+  const future = new Date(Date.now() + 10 * 864e5).toISOString();
+  const past = new Date(Date.now() - 2 * 864e5).toISOString();
+  const rows = () => [
+    { id: 'rl1', client_id: 'k-rl', created_by: 'k-rl', period_from: '2026-11-01', period_to: '2026-11-28', sections: ['summary', 'weight'], expires_at: future,
+      revoked_at: null, view_count: 3, last_viewed_at: '2026-12-20T10:00:00Z', created_at: '2026-12-01T10:00:00Z' },
+    { id: 'rl2', client_id: 'k-rl', created_by: 'k-rl', period_from: '2026-10-01', period_to: '2026-10-28', sections: ['summary'], expires_at: past,
+      revoked_at: null, view_count: 0, last_viewed_at: null, created_at: '2026-11-01T10:00:00Z' },
+  ];
+  const clientState = () => ({ hashValid: true, user: { id: 'k-rl', email: 'k-rl@example.com', user_metadata: { account_role: 'client' } }, storedSession: true,
+    profile: { id: 'k-rl', account_role: 'client', full_name: 'Анна' }, tables: { trainer_clients: [], report_links: rows(), report_exports: [] },
+    rpc: { get_progress_report: { data: report, error: null }, log_report_export: { data: 'ex1', error: null } } });
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/client/report', clientState());
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+    await page.locator('[data-report-links]').waitFor({ timeout: 8000 });
+    check(`RL ${width}px: the «Ссылка на отчёт» block with 7/14/30 days, 14 chosen`, await page.locator('[data-report-link] h2').textContent() === 'Ссылка на отчёт'
+      && JSON.stringify(await page.$$eval('[data-report-link-days] option', (o) => o.map((x) => x.value))) === '["7","14","30"]'
+      && await page.inputValue('[data-report-link-days]') === '14');
+    check(`RL ${width}px: the list — active with «Отозвать» and 3 openings, expired without`, await page.getAttribute('[data-report-link-row="rl1"]', 'data-state') === 'active'
+      && (await page.textContent('[data-report-link-row="rl1"]')).includes('3 открытия') && await page.locator('[data-report-link-revoke="rl1"]').count() === 1
+      && await page.getAttribute('[data-report-link-row="rl2"]', 'data-state') === 'expired' && await page.locator('[data-report-link-revoke="rl2"]').count() === 0,
+    await page.textContent('[data-report-links]'));
+    if (width === 1280) {
+      // photos ticked → the note says they never go by link; the request carries no photos
+      await page.check('input[name="sec-photos"]').catch(() => {});
+      await page.waitForTimeout(300);
+      await page.selectOption('[data-report-link-days]', '30');
+      await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+      await page.click('[data-report-link-create]');
+      await page.locator('[data-report-link-url]').waitFor({ timeout: 8000 });
+      const made = (await calls(page)).find(([k]) => k === 'rpc.create_report_link')?.[1] || {};
+      check('RL: create_report_link(self, period of the report, 30 days, sections without photos)', made.p_client_id === 'k-rl' && made.p_days === 30
+        && made.p_from === '2026-11-24' && made.p_to === '2026-12-21' && Array.isArray(made.p_sections) && made.p_sections[0] === 'summary' && !made.p_sections.includes('photos'),
+      JSON.stringify(made));
+      const url = await page.inputValue('[data-report-link-url]');
+      check('RL: the address is <site>/report.html#t=<43 chars>', /^http:\/\/127\.0\.0\.1:\d+\/report\.html#t=[A-Za-z0-9_-]{43}$/.test(url), url);
+      check('RL: the new link is first in the list', await page.getAttribute('[data-report-links] li:first-child', 'data-report-link-row') === 'rl-new-1');
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.click('[data-report-link-copy]');
+      await page.waitForTimeout(300);
+      check('RL: «Копировать» puts the address in the clipboard', await page.evaluate(() => navigator.clipboard.readText()).catch(() => '') === url);
+      await page.click('[data-report-link-revoke="rl1"]');
+      await page.waitForFunction(() => document.querySelector('[data-report-link-row="rl1"]')?.getAttribute('data-state') === 'revoked', null, { timeout: 8000 });
+      const rv = (await calls(page)).find(([k]) => k === 'rpc.revoke_report_link')?.[1];
+      check('RL: «Отозвать» → revoke_report_link(rl1), the row reads «отозвана» without the button', rv?.p_id === 'rl1'
+        && (await page.textContent('[data-report-link-row="rl1"]')).includes('отозвана') && await page.locator('[data-report-link-revoke="rl1"]').count() === 0, JSON.stringify(rv));
+    }
+    check(`RL ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `report-link-${width}.png`), fullPage: true });
+    check(`RL ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // A trainer's report screen has no link block (only the client creates links).
+  {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/cr1/report', { hashValid: true, user: { id: 'tr1', email: 'tr1@example.com', user_metadata: {} }, storedSession: true,
+      profile: { id: 'tr1', account_role: 'trainer', full_name: 'Тренер Р', trainer_verified_at: '2026-12-01T00:00:00Z' },
+      tables: { trainer_clients: [{ id: 'lr1', status: 'active', started_at: '2026-11-01T10:00:00Z', client: { id: 'cr1', full_name: 'Анна' } }], client_packages: [], report_links: rows() },
+      rpc: { get_trainee_progress: { data: { client_id: 'cr1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null }, get_progress_report: { data: report, error: null } } });
+    await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+    check('RL trainer: no «Ссылка на отчёт» block, no create calls', await page.locator('[data-report-link-create]').count() === 0
+      && !(await calls(page)).some(([k]) => k === 'rpc.create_report_link') && errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // report.html: a valid token → the snapshot without signing in; a bad one → «Отчёт недоступен»; none → the same.
+  const TOK = 'T'.repeat(21) + '_-' + 'k'.repeat(20);
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + 'report.html#t=' + TOK, { rpc: { get_shared_report: { data: { report, sections: ['summary', 'weight'], expires_at: future,
+      created_at: '2026-12-21T10:00:00Z' }, error: null } } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-report-sheet]').waitFor({ timeout: 8000 });
+    const asked = (await calls(page)).find(([k]) => k === 'rpc.get_shared_report')?.[1];
+    check(`RL report.html ${width}px: get_shared_report(token), only the shared sections`, asked?.p_token === TOK
+      && await page.locator('[data-report-sec="summary"]').count() === 1 && await page.locator('[data-report-sec="weight"]').count() === 1
+      && await page.locator('[data-report-sec="exercises"]').count() === 0 && await page.locator('[data-report-sec="weeks"]').count() === 0, JSON.stringify(asked));
+    check(`RL report.html ${width}px: expiry note, «Скачать PDF» and «Печать», no sign-in calls`, (await page.textContent('[data-shared-expiry]')).includes('Ссылка действует до')
+      && await page.locator('[data-shared-download]').count() === 1 && await page.locator('[data-shared-print]').count() === 1
+      && !(await calls(page)).some(([k]) => k === 'signIn' || k.startsWith('profiles')));
+    check(`RL report.html ${width}px: no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `shared-report-${width}.png`), fullPage: true });
+    if (width === 1280) {
+      await page.click('[data-shared-download]');
+      await page.waitForFunction(() => /PDF скачан|Не удалось/.test(document.querySelector('[data-shared-message]')?.textContent || ''), null, { timeout: 20000 });
+      check('RL report.html: «Скачать PDF» builds the file', (await page.textContent('[data-shared-message]')).includes('PDF скачан'), await page.textContent('[data-shared-message]'));
+    }
+    check(`RL report.html ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, errors } = await open(BASE + 'report.html#t=' + TOK, { rpc: { get_shared_report: { data: null, error: { code: 'P0002', message: 'ссылка недействительна' } } } });
+    await page.locator('[data-shared-error]').waitFor({ timeout: 8000 });
+    check('RL report.html: a revoked/expired link → «Отчёт недоступен», no report', (await page.textContent('[data-shared-error]')).includes('Ссылка недействительна')
+      && await page.locator('[data-report-sheet]').count() === 0 && errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, errors } = await open(BASE + 'report.html', {});
+    await page.locator('[data-shared-error]').waitFor({ timeout: 8000 });
+    check('RL report.html: no token → «Отчёт недоступен», the server is not asked', (await page.textContent('[data-shared-error]')).includes('нет ключа')
+      && !(await calls(page)).some(([k]) => k === 'rpc.get_shared_report') && errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;
