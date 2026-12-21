@@ -182,6 +182,32 @@ export function createClient() {
         row.revoked_at = row.revoked_at || new Date().toISOString();
         return { data: row.revoked_at, error: null };
       }
+      // раунд 4, этап 2, пункт 4 (DBA-M21): check-ins — S.checkinRows answer list_checkins; submit marks the row done,
+      // create adds a schedule to S.tables.checkin_schedules, stop deactivates it, a template goes to S.tables.checkin_templates.
+      if (fn === 'list_checkins' && S.checkinRows) return { data: S.checkinRows, error: null };
+      if (fn === 'submit_checkin' && S.checkinRows) {
+        const row = S.checkinRows.find((r) => r.schedule_id === args.p_schedule_id && r.due_on === args.p_due_on);
+        if (!row || row.status !== 'due') return { data: null, error: { code: '22023', message: 'this check-in is not due today' } };
+        Object.assign(row, { status: 'done', response_id: 'resp-' + row.schedule_id, submitted_at: new Date().toISOString(), answers: args.p_answers });
+        return { data: row.response_id, error: null };
+      }
+      if (fn === 'create_checkin_schedule' && S.tables && S.tables.checkin_schedules) {
+        const id = `sch-new-${(S.schSeq = (S.schSeq || 0) + 1)}`;
+        S.tables.checkin_schedules.unshift({ id, client_id: args.p_client_id, trainer_id: S.user?.id, template_id: args.p_template_id, title: args.p_title,
+          questions_snapshot: args.p_questions, frequency: args.p_frequency, weekdays: args.p_weekdays, remind_at: args.p_remind_at, starts_on: args.p_starts_on,
+          ends_on: null, is_active: true, created_at: new Date().toISOString() });
+        return { data: id, error: null };
+      }
+      if (fn === 'stop_checkin_schedule' && S.tables && S.tables.checkin_schedules) {
+        const row = S.tables.checkin_schedules.find((r) => r.id === args.p_id);
+        if (row) row.is_active = false;
+        return { data: !!row, error: null };
+      }
+      if (fn === 'save_checkin_template' && S.tables && S.tables.checkin_templates) {
+        const id = `tpl-new-${(S.tplSeq = (S.tplSeq || 0) + 1)}`;
+        S.tables.checkin_templates.unshift({ id, title: args.p_title, questions: args.p_questions, created_at: new Date().toISOString() });
+        return { data: id, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },

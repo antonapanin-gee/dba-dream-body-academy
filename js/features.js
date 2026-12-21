@@ -62,4 +62,9 @@ window.DBA_FEATURES = Object.freeze({
   // no photos, the list of links with «Отозвать». false = no block (existing links keep working
   // until they expire or are revoked; report.html does not read this flag).
   reportLinks: true,
+  // Раунд 4, этап 2 (пункт 4, DBA-M21 v1.20.0): check-ins — «Чек-ины» in the trainer's client card
+  // (constructor of questions, daily / weekdays schedule, own templates, answers) and «Чек-ин на
+  // сегодня» on the client's card with the form #/checkin/<schedule>. false = no blocks, no route
+  // (the server functions and the stored answers stay).
+  checkins: true,
 });

@@ -174,6 +174,7 @@ function runClientCard({ trainer, progress }) {
     const myPackageBlock=()=>''; // раунд 3, этап 2 (M16): «Мой пакет» — tests/packages.test.js
     const uiFlag=()=>false; // раунд 3, этап 3 (M18): «Отчёт о прогрессе» link — scenario RP
     const clientClubBlock=()=>''; // раунд 3, этап 3 (M19-2): club notice — scenario CL
+    const clientCheckinBlock=()=>''; // раунд 4, этап 2, п. 4 (DBA-M21): «Чек-ин на сегодня» — scenario CI
     let rendered=0;
     const render=()=>{rendered++};
     const routeFromHash=()=>({type:'client'});

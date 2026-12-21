@@ -30,6 +30,7 @@ import * as progressWeeksView from './supabase/progress-weeks-view.js';
 import * as traineeActivityView from './supabase/trainee-activity.js';
 import * as reviewQueueView from './supabase/review-queue.js';
 import * as reportLinksView from './supabase/report-links.js';
+import * as checkinsView from './supabase/checkins.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -644,6 +645,9 @@ win().dbaReportApi = dba.progressReport;
 // Раунд 4, этап 2 (п. 6): «Ссылка на отчёт» — create / list / revoke (the client).
 win().dbaReportLinks = reportLinksView;
 win().dbaReportLinksApi = dba.reportLinks;
+// Раунд 4, этап 2 (п. 4, DBA-M21): check-ins — constructor, schedules, the client's form.
+win().dbaCheckins = checkinsView;
+win().dbaCheckinsApi = dba.checkins;
 // Раунд 3, этап 3: M19-2 club mode (pure views + bound services).
 win().dbaClub = clubView;
 win().dbaClubApi = dba.club;
