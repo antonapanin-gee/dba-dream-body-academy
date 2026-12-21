@@ -587,6 +587,16 @@ for (const width of [1280, 390]) {
     check(`R ${width}px: «В прошлый раз» shows the last fact`, ex.includes('В прошлый раз') && ex.includes('10 × 25 кг') && ex.includes('8 × 27,5 кг'));
     check(`R ${width}px: «В прошлый раз» asked for this session exercise`, (await calls(page)).some(([k, a]) => k === 'rpc.get_last_exercise_fact' && a.p_session_exercise_id === 'sre1'));
     check(`R ${width}px: a reps and a weight field per set (3 sets)`, await page.locator('[data-set-reps]').count() === 3 && await page.locator('[data-set-weight]').count() === 3);
+    // раунд 4 (пункт 1): «Было …» under every set — set N of the last time; nothing under set 3.
+    await page.waitForFunction(() => document.querySelector('[data-set-was="1"]')?.textContent.includes('Было'), null, { timeout: 8000 });
+    check(`R ${width}px: «Было 10 × 25 кг» under set 1, «Было 8 × 27,5 кг» under set 2, nothing under set 3`,
+      (await page.textContent('[data-set-was="1"]')) === 'Было 10 × 25 кг' && (await page.textContent('[data-set-was="2"]')) === 'Было 8 × 27,5 кг'
+      && (await page.textContent('[data-set-was="3"]')) === '' && !(await page.locator('[data-set-was="3"]').isVisible()));
+    // раунд 4 (пункт 8): an RPE choice per set (— and 1…10), ≥ 44 px.
+    const rpeBox = await page.locator('[data-set-rpe="a1"]').boundingBox();
+    check(`R ${width}px: an RPE choice per set (3), ≥ 44 px, «—» by default`, await page.locator('[data-set-rpe]').count() === 3 && !!rpeBox && rpeBox.height >= 44
+      && await page.inputValue('[data-set-rpe="a1"]') === '');
+    await page.selectOption('[data-set-rpe="a1"]', '8.5');
     check(`R ${width}px: rest presets 1:00 / 1:30 / 2:00, 1:30 by default`, await page.locator('[data-rest-preset]').count() === 3
       && await page.getAttribute('[data-rest-preset="90"]', 'aria-pressed') === 'true');
     await page.click('[data-rest-preset="60"]');
@@ -598,7 +608,9 @@ for (const width of [1280, 390]) {
     await page.click('[data-set-done="a1"]');
     await page.waitForSelector('[data-set-row="1"][data-done="true"]', { timeout: 8000 });
     const c1 = await calls(page);
-    check(`R ${width}px: «✓ Подход» saves the fact at once (12 × 22,5)`, c1.some(([k, a]) => k === 'session_sets.update' && a.reps === 12 && a.weight_kg === 22.5 && a.is_completed === true));
+    check(`R ${width}px: «✓ Подход» saves the fact at once (12 × 22,5) with RPE 8,5`, c1.some(([k, a]) => k === 'session_sets.update' && a.reps === 12 && a.weight_kg === 22.5 && a.is_completed === true && a.rpe === 8.5));
+    check(`R ${width}px: the done set shows «факт 12 × 22,5 кг · RPE 8,5» and keeps «Было»`, (await page.textContent('[data-set-row="1"] [data-set-compare]')) === 'факт 12 × 22,5 кг · RPE 8,5'
+      && (await page.textContent('[data-set-was="1"]')) === 'Было 10 × 25 кг' && await page.inputValue('[data-set-rpe="a1"]') === '8.5');
     check(`R ${width}px: the first ticked set starts the workout`, c1.some(([k, a]) => k === 'workout_sessions.update' && a.status === 'in_progress'));
     check(`R ${width}px: the rest timer started with the 60 s preset`, await page.getAttribute('[data-rest-timer]', 'data-running') === 'true'
       && /^0:(5\d|60)|^1:00/.test(await page.textContent('#rest-timer-value')), await page.textContent('#rest-timer-value'));
@@ -623,16 +635,19 @@ for (const width of [1280, 390]) {
     await page.locator('[data-finish-scale="energy"] .finish-option', { hasText: '4' }).click();
     await page.locator('[data-finish-scale="fatigue"] .finish-option', { hasText: '3' }).click();
     await page.locator('[data-finish-scale="next"] .finish-option', { hasText: 'Тяжелее' }).click();
+    check(`R ${width}px: the workout RPE 1–10 is offered, optional`, await page.locator('[data-finish-scale="effort"] input').count() === 10
+      && (await page.textContent('[data-finish-scale="effort"]')).includes('по желанию'));
+    await page.locator('[data-finish-scale="effort"] .finish-option', { hasText: /^8$/ }).click();
     await page.fill('#finish-notes', 'Последний подход тяжело');
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-finish-${width}.png`), fullPage: true });
     await page.click('[data-finish-submit]');
     await page.waitForSelector('.session-run[data-status="completed"]', { timeout: 8000 });
     const fin = (await calls(page)).filter(([k]) => k === 'rpc.complete_my_session');
     check(`R ${width}px: complete_my_session with the questionnaire`, fin.length === 1 && fin[0][1].p_session_id === 'sr1' && fin[0][1].p_energy === 4
-      && fin[0][1].p_fatigue === 3 && fin[0][1].p_next_load === 'harder' && fin[0][1].p_notes === 'Последний подход тяжело', JSON.stringify(fin));
+      && fin[0][1].p_fatigue === 3 && fin[0][1].p_next_load === 'harder' && fin[0][1].p_notes === 'Последний подход тяжело' && fin[0][1].p_effort === 8, JSON.stringify(fin));
     const done = await page.textContent('.session-run');
     check(`R ${width}px: «выполнена» with the client's answers, toast about the trainer`, done.includes('выполнена') && done.includes('Ваш отзыв') && done.includes('4 из 5')
-      && done.includes('Тяжелее') && (await page.textContent('#toast')).includes('тренер получил уведомление'));
+      && done.includes('Тяжелее') && done.includes('Тяжесть (RPE)') && done.includes('8 из 10') && (await page.textContent('#toast')).includes('тренер получил уведомление'));
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `run-done-${width}.png`), fullPage: true });
     check(`R ${width}px: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
@@ -822,9 +837,9 @@ for (const width of [1280, 390]) {
 // opens it from the chat: read-only, «создал сам». Without a trainer the button is disabled.
 {
   const ownSession = { id: 'own-t1', title: 'Грудь сама', scheduled_on: '2026-12-22', status: 'completed', source: 'client', client_id: 'ct1', trainer_id: null,
-    energy_level: 4, fatigue_level: 3, next_load: 'same', client_notes: null,
+    energy_level: 4, fatigue_level: 3, next_load: 'same', client_notes: null, perceived_effort: 7,
     session_exercises: [{ id: 'ot-se1', exercise_id: 'ea', name: 'Жим лёжа', position: 1, notes: null,
-      session_sets: [{ id: 'ot-1', set_number: 1, target_reps: 10, target_weight_kg: 40, reps: 10, weight_kg: 40, is_completed: true }] }] };
+      session_sets: [{ id: 'ot-1', set_number: 1, target_reps: 10, target_weight_kg: 40, reps: 10, weight_kg: 40, rpe: 8, is_completed: true }] }] };
   const progress = { data: { client_id: 'ct1', upcoming: [], recent: [{ id: 'own-t1', title: 'Грудь сама', scheduled_on: '2026-12-22', status: 'completed', source: 'client' }], weight: [], weeks: [], streak_weeks: 0 }, error: null };
   const conversations = [{ id: 'conv-t', kind: 'direct', title: null, conversation_participants: [
     { user_id: 'ct1', last_read_at: null, profiles: { id: 'ct1', full_name: 'Ольга', avatar_url: null } },
@@ -872,8 +887,12 @@ for (const width of [1280, 390]) {
     await tcard.click();
     await t.page.waitForSelector('.session-detail', { timeout: 8000 });
     check(`${T} trainer: the workout opens read-only, «создал сам», with the fact and the feedback`, (await t.page.textContent('.session-detail h1')).includes('создал сам')
-      && await t.page.locator('[data-session-edit]').count() === 0 && (await t.page.textContent('.session-detail')).includes('Факт: 10 × 40 кг')
-      && (await t.page.textContent('.session-detail')).includes('Отзыв клиента'));
+      && await t.page.locator('[data-session-edit]').count() === 0 && (await t.page.textContent('.session-detail')).includes('Отзыв клиента'));
+    // раунд 4 (пункты 1, 8): plan → fact per set with «=», the set's RPE and the workout's RPE.
+    const tdetail = await t.page.textContent('.session-detail');
+    check(`${T} trainer: plan → fact per set «план 10 × 40 кг → факт 10 × 40 кг = · RPE 8», workout RPE 7 из 10`,
+      tdetail.includes('план 10 × 40 кг → факт 10 × 40 кг') && await t.page.getAttribute('[data-set-compare]', 'data-trend') === 'same'
+      && tdetail.includes('RPE 8') && tdetail.includes('Тяжесть (RPE)') && tdetail.includes('7 из 10'), tdetail.slice(0, 300));
     check(`${T} no page errors (trainer)`, t.errors.length === 0, t.errors.join('; '));
     await t.ctx.close();
   }

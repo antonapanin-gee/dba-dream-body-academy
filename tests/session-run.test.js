@@ -73,7 +73,7 @@ test('progress, neighbours, who can run', () => {
 test('normalizeSessionDetail keeps set ids and the questionnaire', () => {
   const d = normalizeSessionDetail({ ...RAW, status: 'completed', energy_level: 4, fatigue_level: 2, next_load: 'harder', client_notes: 'ок' });
   assert.equal(d.exercises[0].sets[0].id, 'st1');
-  assert.deepEqual(d.feedback, { energy: 4, fatigue: 2, next_load: 'harder', notes: 'ок' });
+  assert.deepEqual(d.feedback, { energy: 4, fatigue: 2, next_load: 'harder', notes: 'ок', effort: null });
   assert.equal(normalizeSessionDetail(RAW).feedback, null, 'no questionnaire yet');
 });
 
@@ -136,7 +136,7 @@ test('getLastExerciseFact: sorted sets or null', async () => {
     on: '2026-12-11', done_at: null, sets: [{ set_number: 2, reps: 9, weight_kg: '62.5' }, { set_number: 1, reps: 10, weight_kg: 60 }],
   }, error: null } } });
   const f = await getLastExerciseFact(sb, 'se1');
-  assert.deepEqual(f?.sets, [{ set_number: 1, reps: 10, weight_kg: 60 }, { set_number: 2, reps: 9, weight_kg: 62.5 }]);
+  assert.deepEqual(f?.sets, [{ set_number: 1, reps: 10, weight_kg: 60, rpe: null }, { set_number: 2, reps: 9, weight_kg: 62.5, rpe: null }]);
   assert.deepEqual(sb.calls[0].args, { p_session_exercise_id: 'se1' });
   assert.equal(await getLastExerciseFact(createFakeSupabase(), 'se1'), null);
   assert.equal(await getLastExerciseFact(sb, ''), null);

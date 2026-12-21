@@ -37,7 +37,7 @@ const supabase = createDbaClient({ createClient });
 const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', 'validateOwnExercise', 'exerciseSearchFilter', 'withMuscleFilter', 'intakePromptDismissed', 'normalizeProgress', 'templatePayloadFromDraftExercises', 'cleanTrainerDetails', 'normalizeSessionDetail', 'canEditSession', 'sessionToDraft', 'sessionPayloadFromDraft',
   'cleanName', 'nameProblem', 'normalizeEmail', 'emailProblem', 'profileErrorMessage', 'emailState',
   'restPreset', 'formatRest', 'restTimerState', 'parseSetFact', 'factForTick', 'exerciseProgress', 'sessionProgress', 'canRunSession',
-  'exerciseNeighbours', 'questionnaireProblem', 'workoutNotificationText', 'repeatDraft', 'shareCardText', 'shareState',
+  'exerciseNeighbours', 'questionnaireProblem', 'parseRpe', 'rpeText', 'lastSetFor', 'setTrend', 'workoutNotificationText', 'repeatDraft', 'shareCardText', 'shareState',
   'avatarFileProblem', 'cropSquare', 'dragView', 'initials', 'avatarTone', 'safeAvatarUrl', 'avatarHtml', 'avatarPathFromUrl', 'avatarErrorMessage',
   'angleLabel', 'localDay', 'photoDateText', 'photoFileProblem', 'photoMetaProblem', 'fitWithin', 'groupByDate', 'sortPhotos', 'weightOn', 'measuresOn',
   'captionFor', 'reminderState', 'tileSummary', 'defaultCompare', 'photoChatText', 'photoErrorMessage', 'photoNotificationText',

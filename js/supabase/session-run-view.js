@@ -5,11 +5,12 @@
 // questionnaire. No I/O; index.html wires the handlers. All values escaped.
 import { esc } from './catalogue-cards.js';
 import { sourceTagHtml } from './own-workouts-view.js';
-import { exercisePlanText, feedbackHtml, sessionDateText, sessionStatusText } from './session-view.js';
+import { exercisePlanText, feedbackHtml, repsWeightText, sessionDateText, sessionStatusText, setCompareHtml } from './session-view.js';
 
 export { feedbackHtml };
 import {
-  NEXT_LOAD, REST_PRESETS, canRunSession, exerciseNeighbours, exerciseProgress, formatRest, sessionProgress,
+  NEXT_LOAD, REST_PRESETS, SESSION_RPE_OPTIONS, SET_RPE_OPTIONS, canRunSession, exerciseNeighbours, exerciseProgress, formatRest,
+  lastSetFor, rpeText, sessionProgress,
 } from './session-run.js';
 
 /** @param {unknown} v */
@@ -28,14 +29,27 @@ export function exerciseHref(sid, eid) {
 }
 
 /**
- * @typedef {{ energy?: string, fatigue?: string, nextLoad?: string, notes?: string }} FinishDraft
+ * @typedef {{ energy?: string, fatigue?: string, nextLoad?: string, notes?: string, effort?: string }} FinishDraft
  */
 
 /**
- * The questionnaire after «Завершить тренировку».
- * @param {FinishDraft} draft @param {{ busy?: boolean, message?: string }} [opts]
+ * Раунд 4 (пункт 1): «Было 8 × 37,5 кг · RPE 8» — set N of the last time, '' when there was none.
+ * @param {LastState | null | undefined} last @param {number} setNumber
  */
-export function questionnaireHtml(draft, { busy = false, message = '' } = {}) {
+export function setWasText(last, setNumber) {
+  if (!last || last.status !== 'ready') return '';
+  const prev = lastSetFor(last.fact, setNumber);
+  if (!prev) return '';
+  const rpe = rpeText(prev.rpe);
+  return `Было ${repsWeightText(prev.reps, prev.weight_kg)}${rpe ? ` · ${rpe}` : ''}`;
+}
+
+/**
+ * The questionnaire after «Завершить тренировку».
+ * @param {FinishDraft} draft @param {{ busy?: boolean, message?: string, rpe?: boolean }} [opts]
+ *   rpe — раунд 4 (флаг rpeInput): the optional «Тяжесть тренировки (RPE) 1–10».
+ */
+export function questionnaireHtml(draft, { busy = false, message = '', rpe = false } = {}) {
   const scale = (/** @type {'energy' | 'fatigue'} */ name, /** @type {string} */ legend, /** @type {string} */ hint) => `
     <fieldset class="finish-scale" data-finish-scale="${name}">
       <legend>${esc(legend)}</legend>
@@ -48,6 +62,13 @@ export function questionnaireHtml(draft, { busy = false, message = '' } = {}) {
     <h2>Как прошла тренировка?</h2>
     ${scale('energy', 'Энергия', '1 — сил не было · 5 — полон сил')}
     ${scale('fatigue', 'Усталость после тренировки', '1 — почти не устал · 5 — очень устал')}
+    ${rpe ? `<fieldset class="finish-scale" data-finish-scale="effort">
+      <legend>Тяжесть тренировки (RPE) <span class="mut">— по желанию</span></legend>
+      <div class="finish-options finish-options-rpe">${SESSION_RPE_OPTIONS.map((n) => `
+        <label class="finish-option"><input type="radio" name="finish-effort" value="${n}"${String(draft.effort ?? '') === String(n) ? ' checked' : ''} onchange="setFinishField('effort',this.value)"><span>${n}</span></label>`).join('')}
+      </div>
+      <p class="mut finish-hint">1 — очень легко · 7 — тяжело, но с запасом · 10 — максимум, больше не смог бы</p>
+    </fieldset>` : ''}
     <fieldset class="finish-scale" data-finish-scale="next">
       <legend>В следующий раз нагрузку сделать</legend>
       <div class="finish-options finish-options-wide">${NEXT_LOAD.map((o) => `
@@ -67,12 +88,12 @@ export function questionnaireHtml(draft, { busy = false, message = '' } = {}) {
 /**
  * The client's workout screen: every exercise is a button that opens it.
  * @param {import('./session-editor.js').SessionDetail} detail
- * @param {{ backHref: string, backLabel: string, finishing?: boolean, finishDraft?: FinishDraft,
+ * @param {{ backHref: string, backLabel: string, finishing?: boolean, finishDraft?: FinishDraft, rpe?: boolean,
  *   busy?: boolean, message?: string, own?: { canEdit: boolean, repeatHref: string, share?: { can: boolean, hint: string, busy?: boolean } } | null }} opts
  *   own — правка 2: the client's own workout gets «Редактировать» (until started), «Повторить» and
  *   «Показать тренеру» (share — disabled with a hint without an active trainer).
  */
-export function runSessionHtml(detail, { backHref, backLabel, finishing = false, finishDraft = {}, busy = false, message = '', own = null }) {
+export function runSessionHtml(detail, { backHref, backLabel, finishing = false, finishDraft = {}, busy = false, message = '', own = null, rpe = false }) {
   const p = sessionProgress(detail);
   const runnable = canRunSession(detail);
   const list = detail.exercises.length
@@ -93,7 +114,7 @@ export function runSessionHtml(detail, { backHref, backLabel, finishing = false,
         <span style="width:${Math.round((p.done / p.total) * 100)}%"></span></div>
        <p class="mut run-progress-text">Сделано подходов: ${p.done} из ${p.total}</p>` : '';
   let footer = '';
-  if (runnable && finishing) footer = questionnaireHtml(finishDraft, { busy, message });
+  if (runnable && finishing) footer = questionnaireHtml(finishDraft, { busy, message, rpe });
   else if (runnable) {
     footer = p.done
       ? '<button type="button" class="pri" data-session-finish onclick="openFinish()">Завершить тренировку</button>'
@@ -165,10 +186,12 @@ export function restTimerHtml(rest) {
  * every set and the rest timer.
  * @param {import('./session-editor.js').SessionDetail} detail
  * @param {string} exerciseId
- * @param {{ last: LastState, rest: RestView, inputs?: Record<string, { reps?: string, weight?: string }>,
- *   busySetId?: string, message?: string }} opts
+ * @param {{ last: LastState, rest: RestView, inputs?: Record<string, { reps?: string, weight?: string, rpe?: string }>,
+ *   busySetId?: string, message?: string, rpe?: boolean, compare?: boolean }} opts
+ *   rpe — раунд 4 (флаг rpeInput): an RPE choice per set; compare — раунд 4 (флаг setCompare):
+ *   «Было …» under every set and plan → fact with ↑ / ↓ / = for a done set.
  */
-export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '' }) {
+export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '', rpe = false, compare = false }) {
   const back = `#/client/sessions/${encodeURIComponent(detail.id)}`;
   const nb = exerciseNeighbours(detail, exerciseId);
   const ex = detail.exercises[nb.index];
@@ -189,6 +212,15 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
       const planHint = `${tr === null ? '—' : tr} × ${tw === null ? '—' : fmt(tw) + ' кг'}`;
       const busy = busySetId === id;
       const dis = !runnable || busy ? ' disabled' : '';
+      const rpeValue = String(typed.rpe ?? (s.rpe === null || s.rpe === undefined ? '' : s.rpe));
+      const rpeField = rpe && runnable
+        ? `<label>RPE<select data-set-rpe="${esc(id)}" onchange="setSetInput('${esc(id)}','rpe',this.value)" aria-label="Тяжесть подхода ${s.set_number}, RPE"${busy ? ' disabled' : ''}>
+            <option value="">—</option>${SET_RPE_OPTIONS.map((v) => `<option value="${v}"${rpeValue !== '' && Number(rpeValue) === v ? ' selected' : ''}>${String(v).replace('.', ',')}</option>`).join('')}
+          </select></label>` : '';
+      const was = compare ? `<span class="set-was mut" data-set-was="${s.set_number}">${esc(setWasText(last, s.set_number))}</span>` : '';
+      const planLine = compare && s.is_completed
+        ? setCompareHtml(s)
+        : (tr === null && tw === null ? '' : `<span class="set-plan mut">план ${esc(planHint)}</span>`);
       const btn = !runnable ? ''
         : s.is_completed
           ? `<button type="button" class="set-btn" data-set-save="${esc(id)}" onclick="tickSet('${esc(id)}',true)"${dis}>Сохранить</button>
@@ -199,8 +231,9 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
         <div class="set-fields">
           <label>Повторы<input type="text" inputmode="numeric" autocomplete="off" data-set-reps="${esc(id)}" value="${esc(reps)}" placeholder="${tr === null ? '' : tr}" oninput="setSetInput('${esc(id)}','reps',this.value)"${!runnable ? ' disabled' : ''}></label>
           <label>Вес, кг<input type="text" inputmode="decimal" autocomplete="off" data-set-weight="${esc(id)}" value="${esc(weight)}" placeholder="${tw === null ? '' : fmt(tw)}" oninput="setSetInput('${esc(id)}','weight',this.value)"${!runnable ? ' disabled' : ''}></label>
+          ${rpeField}
         </div>
-        ${tr === null && tw === null ? '' : `<span class="set-plan mut">план ${esc(planHint)}</span>`}
+        ${planLine}${was}
         <div class="set-actions">${btn}</div>
       </li>`;
     }).join('')}</ol>`
@@ -220,6 +253,7 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
     ${lastFactHtml(last)}
     <section class="ex-sets"><h2>Подходы <span class="mut">· сделано ${ep.done} из ${ep.total}</span></h2>
       ${runnable ? '<p class="mut">Впишите, сколько сделали, и нажмите «✓ Подход». Пустое поле = как в плане.</p>' : ''}
+      ${runnable && rpe ? '<p class="mut set-rpe-hint">RPE — насколько тяжело: 10 — больше ни одного повтора, 8 — оставалось 2 в запасе. По желанию.</p>' : ''}
       ${message ? `<p class="form-msg" role="alert" data-state="error">${esc(message)}</p>` : ''}
       ${sets}
     </section>

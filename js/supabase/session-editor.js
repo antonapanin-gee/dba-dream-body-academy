@@ -11,19 +11,19 @@ import { templatePayloadFromDraftExercises } from './trainee-assign.js';
 // post-workout questionnaire (migration 20261218110000).
 // Раунд 3, этап 2 (M17): scheduled_at — the start time (migration 20261220110000).
 const DETAIL_SELECT = 'id, title, scheduled_on, scheduled_at, status, client_id, trainer_id, source, completed_at, '
-  + 'energy_level, fatigue_level, next_load, client_notes, '
+  + 'energy_level, fatigue_level, next_load, client_notes, perceived_effort, '
   + 'session_exercises(id, exercise_id, name, position, notes, recommendation, '
-  + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, is_completed))';
+  + 'session_sets(id, set_number, target_reps, target_weight_kg, reps, weight_kg, rpe, is_completed))';
 
 /**
  * @typedef {{ id?: string, set_number: number, target_reps: number | null, target_weight_kg: number | string | null,
- *   reps: number | null, weight_kg: number | string | null, is_completed: boolean }} SessionSet
+ *   reps: number | null, weight_kg: number | string | null, rpe?: number | null, is_completed: boolean }} SessionSet
  * @typedef {{ id: string, exercise_id: string | null, name: string, position: number, notes: string | null,
  *   recommendation: string | null, sets: SessionSet[] }} SessionExercise
  * @typedef {{ id: string, title: string, scheduled_on: string | null, scheduled_at?: string | null, status: string, client_id: string,
  *   trainer_id: string | null, source?: 'trainer' | 'client', exercises: SessionExercise[], completed_at?: string | null,
  *   feedback?: SessionFeedback | null }} SessionDetail
- * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null }} SessionFeedback
+ * @typedef {{ energy: number | null, fatigue: number | null, next_load: string | null, notes: string | null, effort?: number | null }} SessionFeedback
  */
 
 /**
@@ -50,6 +50,8 @@ export function normalizeSessionDetail(row) {
           target_weight_kg: s.target_weight_kg ?? null,
           reps: s.reps ?? null,
           weight_kg: s.weight_kg ?? null,
+          // раунд 4: how hard the set was (RPE 1..10, 0.5 steps), null when not rated.
+          rpe: s.rpe === null || s.rpe === undefined ? null : Number(s.rpe),
           is_completed: !!s.is_completed,
         }))
         .sort((a, b) => a.set_number - b.set_number),
@@ -78,8 +80,9 @@ export function normalizeSessionDetail(row) {
  */
 function normalizeFeedback(r) {
   const n = (/** @type {any} */ v) => (v === null || v === undefined ? null : Number(v));
-  const fb = { energy: n(r.energy_level), fatigue: n(r.fatigue_level), next_load: r.next_load ?? null, notes: r.client_notes ?? null };
-  return fb.energy === null && fb.fatigue === null && !fb.next_load && !fb.notes ? null : fb;
+  const fb = { energy: n(r.energy_level), fatigue: n(r.fatigue_level), next_load: r.next_load ?? null, notes: r.client_notes ?? null,
+    effort: n(r.perceived_effort) };
+  return fb.energy === null && fb.fatigue === null && !fb.next_load && !fb.notes && fb.effort === null ? null : fb;
 }
 
 /**

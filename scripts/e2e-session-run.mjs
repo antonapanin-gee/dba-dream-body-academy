@@ -5,6 +5,8 @@
 //   the fact and ticks sets (saved at once; the rest timer starts) -> «Завершить тренировку» ->
 //   questionnaire -> the trainer gets a live toast and a notification row, and sees the fact
 //   and the answers in the opened workout; progress counts the finished workouts.
+// Раунд 4, этап 1 (v1.16.0): RPE of a set and of the workout; «Было …» under every set; plan → fact
+//   with ↑ / = per done set, on the exercise screen and in the trainer's opened workout.
 // Temporary, pre-confirmed trainer and client (dba-e2e-test+…@example.com) are created with
 // the admin key and deleted at the end; everything else uses the public key, like a browser.
 //
@@ -112,10 +114,17 @@ try {
   check('the recommendation reached the client\'s workout', earlier.exercises[0].recommendation === REC, String(earlier.exercises[0].recommendation));
   await startMySession(clientApi, earlier);
   const [s1, s2] = earlier.exercises[0].sets;
-  await saveSetFact(clientApi, { setId: s1.id, reps: '10', weight: '30' });
-  await saveSetFact(clientApi, { setId: s2.id, reps: '8', weight: '27,5' });
-  const done0 = await completeMySession(clientApi, { sessionId: earlierId, energy: 3, fatigue: 4, nextLoad: 'same' });
+  await saveSetFact(clientApi, { setId: s1.id, reps: '10', weight: '30', rpe: '8' });
+  await saveSetFact(clientApi, { setId: s2.id, reps: '8', weight: '27,5', rpe: '9,5' });
+  const done0 = await completeMySession(clientApi, { sessionId: earlierId, energy: 3, fatigue: 4, nextLoad: 'same', effort: '7' });
   check('API: the earlier workout finished with the questionnaire', done0?.completed_sets === 2, JSON.stringify(done0));
+  const e0 = (await clientApi.from('workout_sessions').select('perceived_effort').eq('id', earlierId).single()).data;
+  const e0sets = (await clientApi.from('session_sets').select('rpe').in('id', [s1.id, s2.id]).order('set_number')).data || [];
+  check('API: RPE of the workout (7) and of the sets (8; 9,5) saved', e0?.perceived_effort === 7
+    && e0sets.map((x) => Number(x.rpe)).join(',') === '8,9.5', JSON.stringify({ e0, e0sets }));
+  let badRpe = '';
+  try { await completeMySession(clientApi, { sessionId, energy: 3, fatigue: 3, nextLoad: 'same', effort: '11' }); } catch (e) { badRpe = e.message; }
+  check('API: workout RPE 11 is refused before the call', /RPE/.test(badRpe), badRpe);
   let twice = '';
   try { await completeMySession(clientApi, { sessionId: earlierId, energy: 3, fatigue: 4, nextLoad: 'same' }); } catch (e) { twice = e.message; }
   check('API: a finished workout cannot be finished again', /уже завершена/.test(twice), twice);
@@ -159,8 +168,15 @@ try {
   const ex = await page.textContent('[data-session-exercise]');
   check('exercise screen: plan, recommendation', ex.includes(exA.name) && ex.includes('3 × 10 · 30 кг') && ex.includes(`Рекомендация тренера: ${REC}`), ex.replace(/\s+/g, ' ').slice(0, 240));
   check('exercise screen: «В прошлый раз» = the earlier fact 10 × 30, 8 × 27,5', ex.includes('В прошлый раз') && ex.includes('10 × 30 кг') && ex.includes('8 × 27,5 кг'));
+  // раунд 4 (пункт 1): «Было …» under each set, with the RPE of the last time.
+  await page.waitForFunction(() => /Было/.test(document.querySelector('[data-set-was="1"]')?.textContent || ''), null, { timeout: 30000 });
+  const was = await page.evaluate(() => [1, 2, 3].map((n) => document.querySelector(`[data-set-was="${n}"]`)?.textContent ?? null));
+  check('exercise screen: «Было 10 × 30 кг · RPE 8» / «Было 8 × 27,5 кг · RPE 9,5» under sets 1–2, nothing under set 3',
+    was[0] === 'Было 10 × 30 кг · RPE 8' && was[1] === 'Было 8 × 27,5 кг · RPE 9,5' && was[2] === '', JSON.stringify(was));
   await page.locator('[data-rest-preset="60"]').tap();
   const [setA1, setA2] = (await getSessionDetail(clientApi, sessionId)).exercises[0].sets;
+  check('exercise screen: an RPE choice per set', await page.locator('[data-set-rpe]').count() === 3);
+  await page.selectOption(`[data-set-rpe="${setA1.id}"]`, '8');
   await page.fill(`[data-set-reps="${setA1.id}"]`, '11');
   await page.fill(`[data-set-weight="${setA1.id}"]`, '32,5');
   await page.locator(`[data-set-done="${setA1.id}"]`).tap();
@@ -169,6 +185,9 @@ try {
     && /^(1:00|0:[0-5]\d)$/.test((await page.textContent('#rest-timer-value')).trim()), await page.textContent('#rest-timer-value'));
   await page.locator(`[data-set-done="${setA2.id}"]`).tap(); // nothing typed = as planned
   await page.waitForSelector('[data-set-row="2"][data-done="true"]', { timeout: 30000 });
+  const cmp1 = await page.textContent('[data-set-row="1"] [data-set-compare]'), cmp2 = await page.textContent('[data-set-row="2"] [data-set-compare]');
+  check('exercise screen: plan → fact per set «… → факт 11 × 32,5 кг ↑ · RPE 8» and «… 10 × 30 кг =»',
+    cmp1 === 'план 10 × 30 кг → факт 11 × 32,5 кг ↑ · RPE 8' && cmp2 === 'план 10 × 30 кг → факт 10 × 30 кг =', `${cmp1} | ${cmp2}`);
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-run-exercise-390.png'), fullPage: true });
   await page.locator('[data-ex-next]').tap();
   await page.waitForFunction(() => /Упражнение 2 из 2/.test(document.querySelector('.ex-kicker')?.textContent || ''), null, { timeout: 30000 });
@@ -181,24 +200,29 @@ try {
   await page.locator('[data-finish-scale="energy"] .finish-option', { hasText: '4' }).tap();
   await page.locator('[data-finish-scale="fatigue"] .finish-option', { hasText: '2' }).tap();
   await page.locator('[data-finish-scale="next"] .finish-option', { hasText: 'Тяжелее' }).tap();
+  await page.locator('[data-finish-scale="effort"] .finish-option', { hasText: /^7$/ }).tap();
   await page.fill('#finish-notes', 'Последний подход тяжело (e2e)');
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-run-finish-390.png'), fullPage: true });
   await page.locator('[data-finish-submit]').tap();
   await page.waitForSelector('.session-run[data-status="completed"]', { timeout: 30000 });
   const fin = await page.textContent('.session-run');
-  check('client: «выполнена» with their answers', fin.includes('выполнена') && fin.includes('Ваш отзыв') && fin.includes('4 из 5') && fin.includes('Тяжелее'));
+  check('client: «выполнена» with their answers and the RPE 7 из 10', fin.includes('выполнена') && fin.includes('Ваш отзыв') && fin.includes('4 из 5') && fin.includes('Тяжелее')
+    && fin.includes('Тяжесть (RPE)') && fin.includes('7 из 10'));
+  await page.goto(`${base}#/client`);
+  await page.waitForSelector(`[data-session-row="${sessionId}"]`, { timeout: 30000 });
+  check('client: «Выполненные» shows «RPE 7» on the finished workout', (await page.textContent(`[data-session-row="${sessionId}"]`)).includes('RPE 7'));
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'live-run-done-390.png'), fullPage: true });
   check('client: no page errors', cerrors.length === 0, cerrors.join(' | '));
   await cctx.close();
 
   // ---- database
-  const row = (await clientApi.from('workout_sessions').select('status, energy_level, fatigue_level, next_load, client_notes, completed_at').eq('id', sessionId).single()).data;
-  check('database: completed with the questionnaire', row?.status === 'completed' && row.energy_level === 4 && row.fatigue_level === 2
+  const row = (await clientApi.from('workout_sessions').select('status, energy_level, fatigue_level, next_load, client_notes, completed_at, perceived_effort').eq('id', sessionId).single()).data;
+  check('database: completed with the questionnaire and RPE 7', row?.status === 'completed' && row.energy_level === 4 && row.fatigue_level === 2 && row.perceived_effort === 7
     && row.next_load === 'harder' && row.client_notes === 'Последний подход тяжело (e2e)' && !!row.completed_at, JSON.stringify(row));
-  const sets = (await clientApi.from('session_sets').select('id, reps, weight_kg, is_completed').in('id', [setA1.id, setA2.id])).data || [];
+  const sets = (await clientApi.from('session_sets').select('id, reps, weight_kg, rpe, is_completed').in('id', [setA1.id, setA2.id])).data || [];
   const byId = Object.fromEntries(sets.map((x) => [x.id, x]));
-  check('database: the typed fact (11 × 32,5) and the plan for an untyped set (10 × 30)', byId[setA1.id]?.reps === 11 && Number(byId[setA1.id]?.weight_kg) === 32.5
-    && byId[setA2.id]?.reps === 10 && Number(byId[setA2.id]?.weight_kg) === 30, JSON.stringify(sets));
+  check('database: the typed fact (11 × 32,5, RPE 8) and the plan for an untyped set (10 × 30, no RPE)', byId[setA1.id]?.reps === 11 && Number(byId[setA1.id]?.weight_kg) === 32.5
+    && Number(byId[setA1.id]?.rpe) === 8 && byId[setA2.id]?.reps === 10 && Number(byId[setA2.id]?.weight_kg) === 30 && byId[setA2.id]?.rpe === null, JSON.stringify(sets));
   const notes = (await trainerApi.from('notifications').select('kind, workout_session_id').eq('kind', 'workout_completed')).data || [];
   check('trainer: one «workout completed» notification per finished workout', notes.filter((n) => n.workout_session_id === sessionId).length === 1
     && notes.filter((n) => n.workout_session_id === earlierId).length === 1, JSON.stringify(notes));
@@ -210,9 +234,14 @@ try {
   await tpage.goto(`${base}#/trainees/${clientId}/sessions/${sessionId}`);
   await tpage.waitForSelector('.session-detail [data-session-feedback]', { timeout: 30000 });
   const tv = await tpage.textContent('.session-detail');
-  check('trainer: the opened workout shows the fact and the client\'s answers', tv.includes('Факт: 11 × 32,5 кг, 10 × 30 кг') && tv.includes('Отзыв клиента')
-    && tv.includes('4 из 5') && tv.includes('Тяжелее') && tv.includes('Последний подход тяжело (e2e)'), tv.replace(/\s+/g, ' ').slice(0, 300));
+  check('trainer: the opened workout shows plan → fact per set with RPE and the client\'s answers', tv.includes('план 10 × 30 кг → факт 11 × 32,5 кг ↑ · RPE 8')
+    && tv.includes('план 10 × 30 кг → факт 10 × 30 кг =') && tv.includes('Отзыв клиента')
+    && tv.includes('4 из 5') && tv.includes('Тяжелее') && tv.includes('Тяжесть (RPE)') && tv.includes('7 из 10') && tv.includes('Последний подход тяжело (e2e)'), tv.replace(/\s+/g, ' ').slice(0, 300));
   if (shotDir) await tpage.screenshot({ path: path.join(shotDir, 'live-run-trainer-1280.png'), fullPage: true });
+  await tpage.goto(`${base}#/trainees/${clientId}`);
+  await tpage.waitForSelector(`[data-session-row="${sessionId}"]`, { timeout: 30000 });
+  check('trainer: the client card «Выполненные» shows «RPE 7»', (await tpage.textContent(`[data-session-row="${sessionId}"]`)).includes('RPE 7')
+    && (await tpage.textContent(`[data-session-row="${earlierId}"]`)).includes('RPE 7'));
   const progress = (await trainerApi.rpc('get_trainee_progress', { p_client_id: clientId })).data;
   const completed = (progress?.weeks || []).reduce((n, w) => n + Number(w.completed || 0), 0);
   check('progress counts both finished workouts', completed >= 2, `completed=${completed}`);

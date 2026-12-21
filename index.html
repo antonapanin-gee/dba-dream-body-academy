@@ -371,6 +371,21 @@ body.menu-open{overflow:hidden}
 .set-fields label{display:flex;flex-direction:column;font-size:12px}
 .set-fields input{margin:2px 0 0;padding:var(--space-2) var(--space-3);min-height:44px;font-variant-numeric:tabular-nums}
 .set-plan{grid-area:plan;margin-top:2px}
+/* Раунд 4 (пункты 1, 8): «Было …» под подходом, план → факт со стрелкой, RPE подхода и тренировки. */
+.set-row{grid-template-areas:"num fields actions" ". plan plan" ". was was"}
+.set-fields:has(select){grid-template-columns:1fr 1fr minmax(64px,.8fr)}
+.set-fields select{margin:2px 0 0;min-height:44px;padding:var(--space-2);font-variant-numeric:tabular-nums}
+.set-was{grid-area:was;margin-top:2px;font-size:13px;font-variant-numeric:tabular-nums}.set-was:empty{display:none}
+.set-compare{grid-area:plan;margin-top:2px;font-size:13px;font-variant-numeric:tabular-nums}
+.set-trend{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:6px;font-weight:800;background:#eef1e6;color:#3f4636}
+.set-compare[data-trend="up"] .set-trend{background:#e5f5c2;color:#3d5a00}
+.set-compare[data-trend="down"] .set-trend{background:#fbe3df;color:#8a1c12}
+.set-compare-list{list-style:none;padding:0;margin:var(--space-1) 0 0;display:grid;gap:var(--space-1)}
+.set-compare-list li{display:flex;align-items:center;gap:var(--space-2)}
+.set-compare-list .set-num{width:24px;height:24px;font-size:12px;flex:none}
+.set-rpe-hint{margin-top:0}
+.finish-options-rpe{grid-template-columns:repeat(10,minmax(28px,1fr))}
+@media (max-width:480px){.finish-options-rpe{grid-template-columns:repeat(5,1fr)}}
 .set-actions{grid-area:actions;display:flex;flex-direction:column;gap:var(--space-1)}
 .set-btn{min-height:44px;white-space:nowrap}
 .set-undo{font-size:12px;padding:var(--space-1) var(--space-2)}
@@ -385,7 +400,7 @@ body.menu-open{overflow:hidden}
 .rest-presets button[aria-pressed="true"]{background:#172012;color:#fff;border-color:#172012}
 .ex-nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-5)}
 .btnlink.ghost{background:#fff;border-color:#d5dcc9;font-weight:600}.btnlink.ghost:hover{background:#f7faef}
-@media (max-width:480px){.set-row{grid-template-columns:32px 1fr;grid-template-areas:"num fields" ". plan" ". actions"}.set-actions{flex-direction:row;margin-top:var(--space-2)}.set-btn{flex:1}.ex-nav .btnlink{flex:1 1 100%;text-align:center}}
+@media (max-width:480px){.set-row{grid-template-columns:32px 1fr;grid-template-areas:"num fields" ". plan" ". was" ". actions"}.set-actions{flex-direction:row;margin-top:var(--space-2)}.set-btn{flex:1}.ex-nav .btnlink{flex:1 1 100%;text-align:center}}
 @media (prefers-reduced-motion:reduce){.run-progress span{transition:none}}
 @media(max-width:600px){.trainer-card-list{grid-template-columns:1fr}.trainer-card-list dd{margin-bottom:var(--space-2)}.client-head-actions button{flex:1 1 100%}}
 .chat-badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:#7aa600;color:#fff;font-size:13px;font-weight:700;text-align:center;vertical-align:middle}
@@ -1882,7 +1897,7 @@ function client(route){
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
  const list=tab==='own'?split.own:split.trainer,href=s=>'#/client/sessions/'+encodeURIComponent(s.id);
- const rows=sessionListsHtml(list,{href,extra:s=>O.sourceTagHtml(s.source,'client')});
+ const rows=sessionListsHtml(list,{href,extra:s=>O.sourceTagHtml(s.source,'client'),effort:uiFlag('rpeInput')});
  const empty=tab==='own'?'<p>Вы ещё не создавали своих тренировок. Соберите тренировку из каталога упражнений и занимайтесь по ней — с фактом по подходам и опросником.</p>'
   :hasTrainer?'<p>Тренер пока ничего не назначил: тренировки от тренера появятся здесь.</p>':'<p>Тренировки от тренера появятся здесь, когда у вас будет тренер.</p>';
  const create=tab==='own'?'<a class="btnlink" href="#/client/workouts/new" data-own-create>＋ Создать тренировку</a>':'';
@@ -2387,7 +2402,7 @@ function traineeSessionView(cid,sid){
   :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer'}),detail,
+ return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
 // экран упражнения: план и рекомендация тренера, «В прошлый раз», факт по подходам, таймер отдыха
@@ -2404,7 +2419,7 @@ function mySessionView(sid){
    'Упражнения выбирайте из каталога — так считается прогресс по рабочим весам.',date,{forClient:true})}`;
  }
  return message+withSessionTime(window.dbaSessionRunView.runSessionHtml(detail,{backHref:back,backLabel,finishing:runUi.finishing,
-  finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message,
+  finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message,rpe:uiFlag('rpeInput'),
   own:own?{canEdit:window.dbaCanEditSession(detail,'client'),repeatHref:'#/client/workouts/new?repeat='+encodeURIComponent(detail.id),share:ownShareState(detail)}:null}),detail,false)}
 // правка 2(в): «Показать тренеру» — карточка своей тренировки в диалоге с активным тренером (DBA-M09).
 let shareBusy=false;
@@ -2471,7 +2486,9 @@ function ensureLastFact(eid){
   .finally(()=>{const r=routeFromHash();if(r.type==='my-session-exercise'&&r.exerciseId===eid)paintLastFact()})}
 function paintLastFact(){
  const el=document.querySelector('[data-ex-last]');
- if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.lastFactHtml(lastFact)}
+ if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.lastFactHtml(lastFact);
+ // раунд 4 (пункт 1): «Было …» под каждым подходом дорисовывается, поля ввода не трогаются.
+ if(window.dbaSessionRunView?.setWasText)document.querySelectorAll('[data-set-was]').forEach(w=>{w.textContent=window.dbaSessionRunView.setWasText(lastFact,Number(w.dataset.setWas))})}
 function restView(){
  const st=window.dbaSessionRun?window.dbaSessionRun.restTimerState(restTimer,Date.now()):{running:false,done:false,text:''};
  return{preset:restTimer.preset,running:st.running,done:restTimer.doneShown&&!st.running,text:st.running?st.text:window.dbaSessionRun?.formatRest(restTimer.preset)||''}}
@@ -2481,7 +2498,7 @@ function mySessionExerciseView(sid,eid){
  if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,'← К тренировке');
  ensureLastFact(eid);
  return window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
-  busySetId:runUi.busySetId,message:runUi.message})}
+  busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare')})}
 function findRunSet(setId){
  for(const e of sessionUi.detail?.exercises||[])for(const st of e.sets)if(st.id===setId)return st;
  return null}
@@ -2499,8 +2516,10 @@ async function tickSet(setId,done){
  runUi.busySetId=setId;runUi.message='';render();
  try{
   if(done&&detail.status==='planned')detail.status=await window.dbaStartMySession(detail)||'in_progress';
-  const row=await window.dbaSaveSetFact({setId,reps:fact.reps,weight:fact.weight_kg,done});
-  Object.assign(set,{reps:row.reps,weight_kg:row.weight_kg,is_completed:!!row.is_completed});
+  // раунд 4 (пункт 8): RPE подхода уходит, только если клиент его выбирал (иначе прежнее значение остаётся).
+  const rpe=uiFlag('rpeInput')&&typed.rpe!==undefined?typed.rpe:undefined;
+  const row=await window.dbaSaveSetFact({setId,reps:fact.reps,weight:fact.weight_kg,done,...(rpe!==undefined?{rpe}:{})});
+  Object.assign(set,{reps:row.reps,weight_kg:row.weight_kg,is_completed:!!row.is_completed},row.rpe!==undefined?{rpe:row.rpe===null?null:Number(row.rpe)}:{});
   delete runUi.inputs[setId];
   if(done&&!wasDone)startRest();
  }catch(err){runUi.message=err?.message||String(err)}
