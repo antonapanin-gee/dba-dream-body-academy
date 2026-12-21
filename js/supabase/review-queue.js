@@ -6,17 +6,19 @@
 // Pure helpers are exported for tests and the page.
 import { unwrap } from './client.js';
 import { esc } from './catalogue-cards.js';
+import { answerText, shortDay } from './checkins.js';
 
 /**
  * @typedef {{ sets_done?: number, sets_planned?: number, effort?: number | null, energy?: number | null,
  *   fatigue?: number | null, next_load?: string | null, comment?: string | null,
- *   progress?: { name: string, was: number | string, now: number | string }[] }} ReviewSummary
+ *   progress?: { name: string, was: number | string, now: number | string }[],
+ *   questions?: { id: string, type: string, label: string, required?: boolean, unit?: string, measure?: string }[], answers?: Record<string, any> | null }} ReviewSummary
  * @typedef {{ kind: string, id: string, client_id: string, client_name: string | null, client_avatar_url: string | null,
  *   submitted_at: string, title: string | null, scheduled_on: string | null, summary: ReviewSummary, total_count: number }} ReviewItem
  */
 
-/** The kinds the filter offers; only «Тренировки» exist in v1.18.0. */
-export const REVIEW_KINDS = /** @type {const} */ ([['', 'Все'], ['workout', 'Тренировки']]);
+/** The kinds the filter offers: workouts (v1.18.0) and check-ins (v1.21.0). */
+export const REVIEW_KINDS = /** @type {const} */ ([['', 'Все'], ['workout', 'Тренировки'], ['checkin', 'Чек-ины']]);
 
 /** @param {any} err */
 const missingRpc = (err) => !!err && (err.code === 'PGRST202' || err.code === '42883');
@@ -75,6 +77,8 @@ export function normalizeReviewItem(r) {
       next_load: s.next_load ?? null,
       comment: s.comment ?? null,
       progress: Array.isArray(s.progress) ? s.progress.filter((/** @type {any} */ p) => p && p.name) : [],
+      questions: Array.isArray(s.questions) ? s.questions.filter((/** @type {any} */ q) => q && q.id) : [],
+      answers: s.answers && typeof s.answers === 'object' ? s.answers : null,
     },
     total_count: Number(r?.total_count) || 0,
   };
@@ -116,19 +120,33 @@ export function reviewSummaryLines(s) {
 }
 
 /**
+ * The answer lines of a check-in in the queue: «Вопрос: ответ» (up to 6).
+ * @param {ReviewSummary} s @returns {string[]}
+ */
+export function checkinSummaryLines(s) {
+  const a = s.answers || {};
+  return (s.questions || []).filter((q) => a[q.id] !== undefined && a[q.id] !== null && a[q.id] !== '').slice(0, 6)
+    .map((q) => `${q.label}: ${answerText(/** @type {any} */ (q), a[q.id])}`);
+}
+
+/**
  * One card of the queue.
  * @param {ReviewItem} item @param {{ busy?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
 export function reviewItemHtml(item, { busy = false, now = new Date(), avatarHtml } = {}) {
-  const open = `#/trainees/${encodeURIComponent(item.client_id)}/sessions/${encodeURIComponent(item.id)}`;
-  const lines = reviewSummaryLines(item.summary);
+  const checkin = item.kind === 'checkin';
+  const open = checkin ? `#/trainees/${encodeURIComponent(item.client_id)}`
+    : `#/trainees/${encodeURIComponent(item.client_id)}/sessions/${encodeURIComponent(item.id)}`;
+  const lines = checkin ? checkinSummaryLines(item.summary) : reviewSummaryLines(item.summary);
   const when = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(item.submitted_at));
+  const what = checkin ? `Чек-ин «${esc(item.title || 'Чек-ин')}» за ${esc(shortDay(item.scheduled_on || ''))} отправлен ${esc(when)}`
+    : `Тренировка «${esc(item.title || 'Тренировка')}» выполнена ${esc(when)}`;
   return `<li class="review-item" data-review-item="${esc(item.id)}" data-review-kind="${esc(item.kind)}">
   <div class="review-item-head">${avatarHtml ? avatarHtml(item.client_name, item.client_avatar_url, 40) : ''}<div class="review-item-who"><b>${esc(item.client_name || 'Клиент')}</b>
-   <span class="mut">Тренировка «${esc(item.title || 'Тренировка')}» выполнена ${esc(when)} · <span data-review-wait>${esc(waitingText(item.submitted_at, now))}</span></span></div></div>
+   <span class="mut">${what} · <span data-review-wait>${esc(waitingText(item.submitted_at, now))}</span></span></div></div>
   <div class="review-item-body">${lines.map((l, i) => `<p class="${i === 0 ? 'review-facts' : 'mut'}">${esc(l)}</p>`).join('')}</div>
   <div class="review-item-actions"><a class="btnlink" href="${esc(open)}">Открыть</a>
-   <button type="button" class="pri" data-review-done onclick="markReviewItem('${esc(item.id)}')"${busy ? ' disabled' : ''}>${busy ? 'Отмечаю…' : 'Разобрано'}</button></div>
+   <button type="button" class="pri" data-review-done onclick="markReviewItem('${esc(item.id)}','${esc(item.kind)}')"${busy ? ' disabled' : ''}>${busy ? 'Отмечаю…' : 'Разобрано'}</button></div>
 </li>`;
 }
 
@@ -148,7 +166,7 @@ export function reviewQueueHtml(st, opts = {}) {
   const filter = `<div class="review-filter"><label>Что <select data-review-filter-kind onchange="setReviewFilter('kind',this.value)">${kinds}</select></label>
    <label>Клиент <select data-review-filter-client onchange="setReviewFilter('client',this.value)">${who}</select></label></div>`;
   const shown = st.items.filter((i) => (!st.kind || i.kind === st.kind) && (!st.clientId || i.client_id === st.clientId));
-  if (!st.items.length) return `${filter}<p class="review-empty" data-review-empty>Всё разобрано — новых тренировок от клиентов нет.</p>`;
+  if (!st.items.length) return `${filter}<p class="review-empty" data-review-empty>Всё разобрано — новых тренировок и чек-инов от клиентов нет.</p>`;
   const list = shown.length
     ? `<ol class="review-list" data-review-list>${shown.map((i) => reviewItemHtml(i, { ...opts, busy: st.busyId === i.id })).join('')}</ol>`
     : '<p class="mut">По этому фильтру ничего нет.</p>';

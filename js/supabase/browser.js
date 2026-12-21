@@ -51,7 +51,7 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'clubDay', 'clubErrorMessage', 'reminderDefaultsText', 'clubPackagesHtml', 'clubRemindersHtml', 'clubDefaultsNoteHtml', 'clubPeriod', 'clubDashboardHtml', 'auditActionLabel', 'clubAuditHtml', 'clientConsentHtml', 'myClubsHtml', 'linkClubHtml', 'clientClubHtml', 'clubDirectoryHtml', 'clubCabinetHtml',
   'activityState', 'sortByActivity', 'activityLineHtml', 'inactiveSummaryHtml',
   'linkSections', 'sectionsFromList', 'reportLinkUrl', 'tokenFromHash', 'linkState', 'linkExpiryText', 'viewsText', 'reportLinkErrorMessage', 'reportLinkFormHtml', 'reportLinksHtml',
-  'dayIso', 'newQuestion', 'normalizeQuestions', 'questionsProblem', 'frequencyText', 'answersFromForm', 'answerText', 'checkinErrorMessage', 'shortDay', 'answerLinesHtml', 'checkinBuilderHtml', 'trainerCheckinsHtml', 'clientCheckinCardHtml', 'checkinFormHtml',
+  'dayIso', 'newQuestion', 'normalizeQuestions', 'questionsProblem', 'frequencyText', 'answersFromForm', 'answerText', 'checkinErrorMessage', 'shortDay', 'answerLinesHtml', 'checkinBuilderHtml', 'trainerCheckinsHtml', 'clientCheckinCardHtml', 'checkinFormHtml', 'missedText', 'missesTagHtml', 'checkinStripHtml', 'checkinReminderText', 'checkinSummaryLines',
   'normalizeReviewItem', 'waitingText', 'reviewSummaryLines', 'reviewItemHtml', 'reviewQueueHtml', 'sessionReviewHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage']);
 

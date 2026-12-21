@@ -73,7 +73,7 @@ test('reviewItemHtml: escaped name, open link, «Разобрано» button and
   assert.match(h, /data-review-item="s1"/);
   assert.match(h, /Анна &lt;b&gt;/);
   assert.match(h, /href="#\/trainees\/c1\/sessions\/s1"/);
-  assert.match(h, /onclick="markReviewItem\('s1'\)"[^>]*>Разобрано</);
+  assert.match(h, /onclick="markReviewItem\('s1','workout'\)"[^>]*>Разобрано</);
   assert.match(h, /ждёт 2 ч/);
   assert.match(reviewItemHtml(normalizeReviewItem(row()), { busy: true }), /disabled>Отмечаю…/);
 });
@@ -105,4 +105,19 @@ test('sessionReviewHtml: only finished assigned workouts; reviewed note; no butt
 test('normalizeSessionDetail keeps reviewed_at (null when absent)', () => {
   assert.equal(normalizeSessionDetail({ id: 'a', reviewed_at: '2026-12-21T11:00:00Z' }).reviewed_at, '2026-12-21T11:00:00Z');
   assert.equal(normalizeSessionDetail({ id: 'a' }).reviewed_at, null);
+});
+
+test('a check-in in the queue: answers, the client card link, kind in «Разобрано»', () => {
+  const item = normalizeReviewItem({ kind: 'checkin', id: 'r1', client_id: 'c1', client_name: 'Анна', submitted_at: '2026-12-21T09:00:00Z', title: 'Утро',
+    scheduled_on: '2026-12-21', total_count: 1, summary: { questions: [{ id: 'q1', type: 'scale5', label: 'Сон', required: true },
+      { id: 'q2', type: 'measure', measure: 'weight', label: 'Вес', required: false }, { id: 'q3', type: 'text', label: 'Комментарий', required: false }],
+    answers: { q1: 4, q2: 70.5 } } });
+  const h = reviewItemHtml(item, { now: new Date('2026-12-21T10:00:00Z') });
+  assert.match(h, /data-review-kind="checkin"/);
+  assert.match(h, /Чек-ин «Утро» за 21 дек/);
+  assert.match(h, /Сон: 4 из 5/);
+  assert.match(h, /Вес: 70,5 кг/);
+  assert.doesNotMatch(h, /Комментарий/);
+  assert.match(h, /href="#\/trainees\/c1"/);
+  assert.match(h, /markReviewItem\('r1','checkin'\)/);
 });
