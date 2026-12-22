@@ -2824,8 +2824,143 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
       tables: { trainer_clients: [] }, weekRows: weekRows() });
     await page.waitForFunction(() => /Раздел доступен тренеру/.test(document.querySelector('#app')?.textContent || ''), null, { timeout: 8000 });
     check('CW client: «Календарь» is not in the menu and the screen is for trainers', await page.locator('#nav a[href="#/calendar"]').count() === 0
-      && !(await calls(page)).some(([k]) => k === 'rpc.list_trainer_week'));
+      && !((await calls(page)) ?? []).some(([k]) => k === 'rpc.list_trainer_week'));
     check('CW client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
+// PT. Раунд 5 (DBA-M16 v1.25.0, флаг packageTemplates): «Мои тренировки» и «Мои пакеты» из базы — the list, edit,
+// a new package with repeats, sessions and term, the active switch, duplicate, «Перенести из этого браузера»; flag
+// off = the prototype in the browser, no database calls.
+{
+  const tables = () => ({
+    exercises: [{ id: 'pe1', name: 'Присед БД', name_en: '', owner_id: null, muscle_group: 'Ноги', muscle_groups: ['legs'], is_archived: false, video_url: null }],
+    workout_templates: [{ id: 'pw1', title: 'Ноги из базы', is_draft: false, is_archived: false, updated_at: '2026-12-21T10:00:00Z',
+      workout_template_exercises: [{ id: 'pwe1', position: 1, exercise_id: 'pe1', target_sets: 4, target_reps: 8, target_weight_kg: '60.00', notes: null, recommendation: null, video_url: null, exercises: { name: 'Присед БД' } }] }],
+    package_templates: [{ id: 'pp1', title: 'Пакет из базы', sessions_total: 8, valid_days: 14, note: null, is_active: true, updated_at: '2026-12-21T10:00:00Z',
+      package_template_workouts: [{ position: 1, workout_template_id: 'pw1' }, { position: 2, workout_template_id: 'pw1' }] }],
+  });
+  const trainer = { id: 'tp1', email: 'tp1@example.com', user_metadata: { account_role: 'trainer' } };
+  const profile = { id: 'tp1', account_role: 'trainer', full_name: 'Тренер Пакетов', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  const rpcs = async (page, fn) => (await calls(page)).filter(([k]) => k === 'rpc.' + fn).map(([, a]) => a);
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/workouts', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables() });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForSelector('.workoutItem', { timeout: 10000 });
+    const list = await page.textContent('#app');
+    check(`PT ${width}px: «Мои тренировки» come from the database, not the prototype`, list.includes('Ноги из базы') && list.includes('Присед БД · 4×8 · 60 кг') && !list.includes('Тренировка ног'), list.slice(0, 200));
+    check(`PT ${width}px: nothing to move — no «Перенести» banner (the seed has no catalogue exercises)`, !(await page.locator('[data-tpl-import]').count()));
+    // edit a workout → save_workout_template with the id
+    await page.click('.workoutItem');
+    await page.waitForFunction(() => location.hash === '#/workouts/pw1');
+    await page.fill('#workoutTitle, input[oninput*="updDraftTitle"]', 'Ноги из базы v2');
+    await page.getByRole('button', { name: 'Сохранить изменения' }).click();
+    await page.waitForFunction(() => location.hash === '#/workouts' && document.querySelector('.workoutItem')?.textContent.includes('v2'), null, { timeout: 8000 });
+    const sw = await rpcs(page, 'save_workout_template');
+    check(`PT ${width}px: editing saves to the database by id, catalogue exercise kept`, sw.length === 1 && sw[0].p_id === 'pw1' && sw[0].p_title === 'Ноги из базы v2'
+      && sw[0].p_exercises[0].exercise_id === 'pe1' && sw[0].p_exercises[0].target_sets === 4, JSON.stringify(sw));
+    // packages
+    await page.evaluate(() => { location.hash = '#/packages'; });
+    await page.waitForSelector('[data-pkg="pp1"]', { timeout: 8000 });
+    const tile = await page.textContent('[data-pkg="pp1"]');
+    check(`PT ${width}px: the package tile — workouts ×2, «8 занятий · 14 дней»`, tile.includes('Пакет из базы') && tile.includes('×2') && tile.includes('8 занятий · 14 дней'), tile);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `package-templates-list-${width}.png`), fullPage: true });
+    await page.click('[data-pkg="pp1"] .pkgToggle');
+    await page.waitForFunction(() => document.querySelector('[data-pkg="pp1"]')?.classList.contains('is-off'), null, { timeout: 8000 });
+    check(`PT ${width}px: the switch calls set_package_template_active(false)`, JSON.stringify(await rpcs(page, 'set_package_template_active')) === JSON.stringify([{ p_id: 'pp1', p_active: false }]));
+    // duplicate → editor of the copy → sessions 10 → save
+    await page.click('[data-pkg="pp1"]');
+    await page.waitForFunction(() => location.hash === '#/packages/pp1');
+    await page.getByRole('button', { name: '⧉ Дублировать пакет' }).click();
+    await page.waitForSelector('#pkgEditSessions', { timeout: 8000 });
+    check(`PT ${width}px: duplicate opens the copy «(копия)» with its term`, (await page.inputValue('#pkgEditName')) === 'Пакет из базы (копия)' && (await page.inputValue('#pkgEditDays')) === '14'
+      && (await page.inputValue('#pkgEditSessions')) === '8', await page.inputValue('#pkgEditName'));
+    await page.fill('#pkgEditSessions', '10');
+    await page.getByRole('button', { name: /Сохранить/ }).first().click();
+    await page.waitForFunction(() => /^#\/packages\/pt-new-/.test(location.hash) && !location.hash.endsWith('/edit'), null, { timeout: 8000 });
+    const sp = await rpcs(page, 'save_package_template');
+    check(`PT ${width}px: the copy is saved with 10 sessions, the same workouts`, sp.length === 1 && sp[0].p_sessions_total === 10 && sp[0].p_valid_days === 14
+      && JSON.stringify(sp[0].p_workout_ids) === '["pw1","pw1"]' && sp[0].p_title === 'Пакет из базы (копия)', JSON.stringify(sp));
+    check(`PT ${width}px: the opened copy shows «10 занятий · 14 дней»`, (await page.textContent('[data-pkg-terms]')).includes('10 занятий · 14 дней'));
+    // a new package: the workout twice, term 21 days
+    await page.evaluate(() => { location.hash = '#/packages/new'; });
+    await page.waitForSelector('#pkgNewName');
+    await page.fill('#pkgNewName', 'Три недели');
+    await page.fill('#pt_pw1', '3');
+    await page.fill('#pkgNewDays', '21');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `package-templates-new-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Создать пакет' }).click();
+    await page.waitForFunction(() => /^#\/packages\/pt-new-/.test(location.hash) && document.querySelector('[data-pkg-terms]')?.textContent.includes('21 день'), null, { timeout: 8000 });
+    const np = (await rpcs(page, 'save_package_template')).at(-1);
+    check(`PT ${width}px: a new package — 3 repeats, sessions by default, 21 days`, np.p_id === null && np.p_title === 'Три недели' && np.p_sessions_total === null && np.p_valid_days === 21
+      && JSON.stringify(np.p_workout_ids) === '["pw1","pw1","pw1"]', JSON.stringify(np));
+    check(`PT ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // «Перенести из этого браузера»: a prototype workout with a catalogue exercise and its package move; a hand-typed one stays.
+  {
+    const { page, ctx, errors } = await open(BASE + '#/packages', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables() });
+    await page.waitForSelector('[data-pkg="pp1"]', { timeout: 10000 });
+    await page.evaluate(() => {
+      /* global S, save, render */
+      S.trainerWorkouts.unshift({ id: 'twx', title: 'Локальная из каталога', exercises: [{ name: 'Присед БД', exerciseId: 'pe1', sets: '3', reps: '10', weight: '', note: '' }] });
+      S.packageTemplates.unshift({ id: 'ptx', name: 'Локальный пакет', workoutIds: ['twx', 'twx'], active: true });
+      save(); render();
+    });
+    await page.waitForSelector('[data-tpl-import] button', { timeout: 5000 });
+    await page.click('[data-tpl-import] button');
+    await page.waitForSelector('[data-tpl-import-result]', { timeout: 8000 });
+    const msg = await page.textContent('[data-tpl-import-result]');
+    check('PT import: the report says what moved and what stayed', msg.includes('Перенесено: 1 тренировка, 1 пакет') && msg.includes('«Тренировка ног»') && msg.includes('«Пакет две недели · тренировка ног»'), msg);
+    const pk = (await rpcs(page, 'save_package_template')).at(-1);
+    check('PT import: the moved package keeps the repeat of the moved workout', pk?.p_title === 'Локальный пакет' && pk.p_workout_ids.length === 2 && pk.p_workout_ids[0] === pk.p_workout_ids[1]
+      && pk.p_workout_ids[0].startsWith('wt-new-'), JSON.stringify(pk));
+    check('PT import: the moved package is in the list, the banner button is gone', (await page.textContent('#app')).includes('Локальный пакет') && !(await page.locator('[data-tpl-import] button').count()));
+    check('PT import: the browser copy stays (nothing deleted locally)', await page.evaluate(() => S.trainerWorkouts.some((w) => w.id === 'twx')));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'package-templates-import.png'), fullPage: true });
+    check('PT import: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // a load error: a message and «Повторить», no reload loop; the constructor is never redrawn under the user's hands.
+  {
+    const { page, ctx, errors } = await open(BASE + '#/packages', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables(),
+      tableErrors: { package_templates: { code: 'XX000', message: 'сбой сервера' } } });
+    await page.waitForSelector('[role="alert"]', { timeout: 10000 });
+    await page.waitForTimeout(1500);
+    const reads = await page.evaluate(() => window.__stub.tableReads?.package_templates || 0);
+    check('PT error: «Не удалось загрузить» with «Повторить», read once (no loop)', (await page.textContent('[role="alert"]')).includes('сбой сервера') && reads === 1, `reads=${reads}`);
+    await page.evaluate(() => { window.__stub.tableErrors = {}; });
+    await page.getByRole('button', { name: 'Повторить' }).click();
+    await page.waitForSelector('[data-pkg="pp1"]', { timeout: 8000 });
+    check('PT error: «Повторить» loads the packages', true);
+    // the constructor keeps what was typed while the lists load in the background
+    await page.evaluate(() => { location.hash = '#/workouts/new'; });
+    await page.waitForSelector('input[oninput*="updDraftTitle"]');
+    await page.fill('input[oninput*="updDraftTitle"]', 'Не потерять');
+    await page.evaluate(() => /* global loadTplDb */ loadTplDb(true));
+    await page.waitForTimeout(300);
+    check('PT: a background reload does not redraw the constructor', (await page.inputValue('input[oninput*="updDraftTitle"]')) === 'Не потерять');
+    check('PT: «Избранное» counts only this browser\'s workouts (the database ones are counted by the server)',
+      await page.evaluate(() => /* global dbaLocalWorkouts */ dbaLocalWorkouts() === S.trainerWorkouts));
+    check('PT error: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // flag off = the prototype (v1.24.0): no database reads or writes for templates.
+  {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, packageTemplates: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user: trainer, storedSession: true, profile, tables: tables() });
+    await page.goto(BASE + '#/packages');
+    await page.waitForSelector('.pkgTile', { timeout: 10000 });
+    const txt = await page.textContent('#app');
+    check('PT flag off: the prototype packages, not the database ones', txt.includes('Пакет две недели · тренировка ног') && !txt.includes('Пакет из базы') && !(await page.locator('[data-tpl-import]').count()), txt.slice(0, 200));
+    check('PT flag off: the database list is never loaded', await page.evaluate(() => /* global tplDb */ tplDb.status === 'idle')
+      && !(await calls(page)).some(([k]) => String(k).includes('_template')));
+    check('PT flag off: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
 }
