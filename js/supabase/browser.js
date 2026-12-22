@@ -33,6 +33,7 @@ import * as reviewQueue from './review-queue.js';
 import * as reportLinks from './report-links.js';
 import * as checkins from './checkins.js';
 import * as trainerWeek from './trainer-week.js';
+import * as packageTemplates from './package-templates.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -55,7 +56,8 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'dayIso', 'newQuestion', 'normalizeQuestions', 'questionsProblem', 'frequencyText', 'answersFromForm', 'answerText', 'checkinErrorMessage', 'shortDay', 'answerLinesHtml', 'checkinBuilderHtml', 'trainerCheckinsHtml', 'clientCheckinCardHtml', 'checkinFormHtml', 'missedText', 'missesTagHtml', 'checkinStripHtml', 'checkinReminderText', 'checkinSummaryLines',
   'normalizeReviewItem', 'waitingText', 'reviewSummaryLines', 'reviewItemHtml', 'reviewQueueHtml', 'sessionReviewHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage',
-  'isoDay', 'isoWeek', 'weekMonday', 'weekFromParam', 'weekDays', 'shiftWeek', 'dayText', 'weekTitle', 'calendarStatus', 'weekSummary', 'timeText', 'calendarHref', 'trainerWeekHtml', 'rescheduleHtml', 'calendarErrorMessage']);
+  'isoDay', 'isoWeek', 'weekMonday', 'weekFromParam', 'weekDays', 'shiftWeek', 'dayText', 'weekTitle', 'calendarStatus', 'weekSummary', 'timeText', 'calendarHref', 'trainerWeekHtml', 'rescheduleHtml', 'calendarErrorMessage',
+  'workoutFromTemplate', 'packageFromRow', 'templateErrorMessage', 'packageFieldsFromForm', 'packageTermsText', 'importPlan', 'importResultText']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -90,4 +92,5 @@ export const dba = {
   reportLinks: bind(reportLinks),
   checkins: bind(checkins),
   trainerWeek: bind(trainerWeek),
+  packageTemplates: bind(packageTemplates),
 };

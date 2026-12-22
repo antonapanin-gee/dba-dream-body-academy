@@ -33,6 +33,7 @@ import * as reportLinksView from './supabase/report-links.js';
 import * as checkinsView from './supabase/checkins.js';
 import * as exerciseVideoView from './supabase/exercise-video.js';
 import * as trainerWeekView from './supabase/trainer-week.js';
+import * as packageTemplatesView from './supabase/package-templates.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -701,6 +702,9 @@ win().dbaCheckinsApi = dba.checkins;
 // Раунд 4, этап 2 (п. 7, DBA-M11): the trainer's week calendar «Календарь».
 win().dbaTrainerWeek = trainerWeekView;
 win().dbaTrainerWeekApi = dba.trainerWeek;
+// Раунд 5, v1.25.0 (DBA-M16): «Мои тренировки» и «Мои пакеты» в базе (флаг packageTemplates).
+win().dbaTemplates = packageTemplatesView;
+win().dbaTemplatesApi = dba.packageTemplates;
 // Раунд 3, этап 3: M19-2 club mode (pure views + bound services).
 win().dbaClub = clubView;
 win().dbaClubApi = dba.club;

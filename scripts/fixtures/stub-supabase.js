@@ -228,6 +228,36 @@ export function createClient() {
         for (const r of S.weekRows || []) if (r.id === args.p_session_id) r.scheduled_on = args.p_on;
         return { data: args.p_on, error: null };
       }
+      // раунд 5 (DBA-M16, v1.25.0): «Мои тренировки» / «Мои пакеты» in S.tables.workout_templates / package_templates.
+      if (fn === 'save_workout_template' && S.tables && S.tables.workout_templates) {
+        const names = Object.fromEntries(((S.tables.exercises) || []).map((e) => [e.id, e.name]));
+        const rows = (args.p_exercises || []).map((e, i) => ({ id: `wte-${i}`, position: i + 1, exercise_id: e.exercise_id, target_sets: e.target_sets, target_reps: e.target_reps ?? null,
+          target_weight_kg: e.target_weight_kg ?? null, notes: e.notes ?? null, recommendation: e.recommendation ?? null, video_url: e.video_url ?? null, exercises: { name: names[e.exercise_id] || e.exercise_id } }));
+        let w = args.p_id && S.tables.workout_templates.find((x) => x.id === args.p_id);
+        if (args.p_id && !w) return { data: null, error: { code: '42501', message: 'not your workout' } };
+        if (!w) { w = { id: `wt-new-${(S.tplSeq = (S.tplSeq || 0) + 1)}`, is_draft: false, is_archived: false }; S.tables.workout_templates.unshift(w); }
+        Object.assign(w, { title: args.p_title, updated_at: new Date().toISOString(), workout_template_exercises: rows });
+        return { data: w.id, error: null };
+      }
+      if (fn === 'save_package_template' && S.tables && S.tables.package_templates) {
+        let p = args.p_id && S.tables.package_templates.find((x) => x.id === args.p_id);
+        if (args.p_id && !p) return { data: null, error: { code: '42501', message: 'not your package' } };
+        if (!p) { p = { id: `pt-new-${(S.tplSeq = (S.tplSeq || 0) + 1)}`, is_active: true }; S.tables.package_templates.unshift(p); }
+        Object.assign(p, { title: args.p_title, sessions_total: args.p_sessions_total ?? args.p_workout_ids.length, valid_days: args.p_valid_days, note: args.p_note,
+          package_template_workouts: args.p_workout_ids.map((w, i) => ({ position: i + 1, workout_template_id: w })) });
+        return { data: p.id, error: null };
+      }
+      if (fn === 'set_package_template_active' && S.tables && S.tables.package_templates) {
+        const p = S.tables.package_templates.find((x) => x.id === args.p_id);
+        if (p) p.is_active = args.p_active;
+        return { data: args.p_active, error: null };
+      }
+      if (fn === 'duplicate_package_template' && S.tables && S.tables.package_templates) {
+        const p = S.tables.package_templates.find((x) => x.id === args.p_id);
+        const copy = { ...structuredClone(p), id: `pt-new-${(S.tplSeq = (S.tplSeq || 0) + 1)}`, title: `${p.title} (копия)`, is_active: true };
+        S.tables.package_templates.unshift(copy);
+        return { data: copy.id, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },
