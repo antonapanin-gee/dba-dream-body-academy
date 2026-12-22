@@ -2921,6 +2921,30 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     check('PT import: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+  // a load error: a message and «Повторить», no reload loop; the constructor is never redrawn under the user's hands.
+  {
+    const { page, ctx, errors } = await open(BASE + '#/packages', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables(),
+      tableErrors: { package_templates: { code: 'XX000', message: 'сбой сервера' } } });
+    await page.waitForSelector('[role="alert"]', { timeout: 10000 });
+    await page.waitForTimeout(1500);
+    const reads = await page.evaluate(() => window.__stub.tableReads?.package_templates || 0);
+    check('PT error: «Не удалось загрузить» with «Повторить», read once (no loop)', (await page.textContent('[role="alert"]')).includes('сбой сервера') && reads === 1, `reads=${reads}`);
+    await page.evaluate(() => { window.__stub.tableErrors = {}; });
+    await page.getByRole('button', { name: 'Повторить' }).click();
+    await page.waitForSelector('[data-pkg="pp1"]', { timeout: 8000 });
+    check('PT error: «Повторить» loads the packages', true);
+    // the constructor keeps what was typed while the lists load in the background
+    await page.evaluate(() => { location.hash = '#/workouts/new'; });
+    await page.waitForSelector('input[oninput*="updDraftTitle"]');
+    await page.fill('input[oninput*="updDraftTitle"]', 'Не потерять');
+    await page.evaluate(() => /* global loadTplDb */ loadTplDb(true));
+    await page.waitForTimeout(300);
+    check('PT: a background reload does not redraw the constructor', (await page.inputValue('input[oninput*="updDraftTitle"]')) === 'Не потерять');
+    check('PT: «Избранное» counts only this browser\'s workouts (the database ones are counted by the server)',
+      await page.evaluate(() => /* global dbaLocalWorkouts */ dbaLocalWorkouts() === S.trainerWorkouts));
+    check('PT error: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
   // flag off = the prototype (v1.24.0): no database reads or writes for templates.
   {
     const ctx = await browser.newContext();

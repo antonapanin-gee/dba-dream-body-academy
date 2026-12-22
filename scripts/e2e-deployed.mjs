@@ -467,9 +467,11 @@ try {
   }
   await page.fill('input[oninput^="updDraftTitle"]', 'E2E autocomplete (temporary)');
   await page.locator('#app button.pri', { hasText: 'Сохранить тренировку' }).click();
-  await page.waitForTimeout(400);
+  // v1.25.0 (packageTemplates): the workout is saved in the database first, then the list is drawn.
+  await page.waitForFunction(() => [...document.querySelectorAll('#app .workoutItem')].some((b) => b.textContent.includes('E2E autocomplete (temporary)')), null, { timeout: 20000 }).catch(() => {});
   const listText = (await page.textContent('#app')) || '';
-  check('saved workout lists the picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName) && (!truth.own || listText.includes(ownName)));
+  check('saved workout lists the picked exercises', listText.includes('E2E autocomplete (temporary)') && listText.includes(picked) && listText.includes(kbdName) && (!truth.own || listText.includes(ownName)),
+    `${await page.evaluate(() => location.hash)} ${((await page.textContent('#toast')) || '').slice(0, 160)}`);
   }
 
   // «Выйти» in the app menu signs out of the single Supabase session too.

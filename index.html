@@ -1772,13 +1772,15 @@ function TW(){return tplDbActive()&&tplDb.uid===user?.id?tplDb.workouts:tplDbAct
 function PT(){return tplDbActive()&&tplDb.uid===user?.id?tplDb.packages:tplDbActive()?[]:S.packageTemplates}
 function loadTplDb(force=false){
  if(!tplDbOn())return Promise.resolve();
- if(!force&&tplDb.uid===user.id&&['loading','ready','unavailable'].includes(tplDb.status))return tplDbPromise||Promise.resolve();
+ // An error is not retried by itself (no render loop): «Повторить» or a save forces the reload.
+ if(!force&&tplDb.uid===user.id&&['loading','ready','unavailable','error'].includes(tplDb.status))return tplDbPromise||Promise.resolve();
  const uid=user.id,api=window.dbaTemplatesApi,keep=force&&tplDb.uid===uid&&tplDb.status==='ready';
  tplDb={...tplDb,uid,status:keep?'ready':'loading',error:''};
  tplDbPromise=Promise.all([api.listWorkouts(),api.listPackages()]).then(([w,pk])=>{if(user?.id!==uid)return;
   tplDb={...tplDb,uid,status:pk===null?'unavailable':'ready',workouts:w||[],packages:pk||[],error:''}})
   .catch(err=>{if(user?.id===uid)tplDb={...tplDb,uid,status:'error',error:err?.message||String(err)}})
-  .finally(()=>{if(TPL_ROUTES.includes(routeFromHash().type))render()});
+  // Redraw only the screen that waits for the lists — never the constructor someone is filling in.
+  .finally(()=>{if(document.querySelector('[data-tpl-loading]'))render()});
  return tplDbPromise}
 async function tplSaveWorkout(id,title,exercises){
  if(tplDb.busy)return null;tplDb.busy=true;
@@ -1806,7 +1808,9 @@ async function importTplFromBrowser(){if(tplDb.busy||!window.dbaTemplatesApi)ret
   try{localStorage.setItem(tplImportKey(),new Date().toISOString())}catch{}
   tplDb.importMsg=window.dbaTemplates.importResultText(r);tplDb.busy=false;await loadTplDb(true);toast('Перенос завершён')}
  catch(err){toast(err?.message||String(err))}finally{tplDb.busy=false;render()}}
-function dbaLocalWorkouts(){return TW()}
+// «Избранные упражнения» add the use counts of the workouts kept only in this browser (the prototype); the
+// database workouts are already counted by the server (use_count), so they are not added again.
+function dbaLocalWorkouts(){return S.trainerWorkouts}
 Object.assign(window,{workoutHasExercise,pickCatalogExercise,pickFavouriteExercise,dbaLocalWorkouts,dbaSetSessionUser});
 function addExerciseBlock(){workoutDraft.exercises.push(blankExercise());render()}
 function removeExerciseBlock(i){workoutDraft.exercises.splice(i,1);
@@ -3329,9 +3333,9 @@ function prepareRoute(route){
 function routeContent(route){
  const needsTrainer=['trainer','trainees','review','calendar','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
- if(needsTrainer&&TPL_ROUTES.includes(route.type)&&tplDbActive()){
+ if(needsTrainer&&TPL_ROUTES.includes(route.type)&&route.type!=='workout-new'&&tplDbActive()){
   if(tplDb.uid!==user.id||tplDb.status==='idle'||tplDb.status==='loading')return `<h1>${route.type.startsWith('work')?'Мои тренировки':'Мои пакеты'}</h1><div class="card mut" data-tpl-loading>Загрузка…</div>`;
-  if(tplDb.status==='error')return `<h1>${route.type.startsWith('work')?'Мои тренировки':'Мои пакеты'}</h1><div class="card"><p role="alert">Не удалось загрузить: ${esc(tplDb.error)}</p><button onclick="loadTplDb(true)">Повторить</button></div>`;
+  if(tplDb.status==='error')return `<h1>${route.type.startsWith('work')?'Мои тренировки':'Мои пакеты'}</h1><div class="card"><p role="alert">Не удалось загрузить: ${esc(tplDb.error)}</p><button onclick="loadTplDb(true);render()">Повторить</button></div>`;
  }
  if(route.type==='workout-edit'&&!TW().some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
  if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){

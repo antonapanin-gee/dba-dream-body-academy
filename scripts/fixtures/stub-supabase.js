@@ -23,6 +23,9 @@ export function createClient() {
   // profiles: S.profiles[id] answers .eq('id', id) (e.g. a trainer card); otherwise the
   // signed-in user's S.profile, which an update changes like the database would.
   const result = (table, op, arg, filters) => {
+    // S.tableErrors[table]: every select of that table fails (counted in S.tableReads[table]).
+    if (op === 'select') { S.tableReads = S.tableReads || {}; S.tableReads[table] = (S.tableReads[table] || 0) + 1; }
+    if (op === 'select' && S.tableErrors && S.tableErrors[table]) return { data: null, error: S.tableErrors[table] };
     if (table === 'profiles') {
       // DBA-M19-2: the trainer search of the club screen (.eq('account_role', 'trainer')).
       if (filters.account_role === 'trainer' && S.trainerSearch) return { data: S.trainerSearch, error: null };
