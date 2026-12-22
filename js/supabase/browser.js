@@ -60,7 +60,8 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'isoDay', 'isoWeek', 'weekMonday', 'weekFromParam', 'weekDays', 'shiftWeek', 'dayText', 'weekTitle', 'calendarStatus', 'weekSummary', 'timeText', 'calendarHref', 'trainerWeekHtml', 'rescheduleHtml', 'calendarErrorMessage',
   'workoutFromTemplate', 'packageFromRow', 'templateErrorMessage', 'packageFieldsFromForm', 'packageTermsText', 'importPlan', 'importResultText',
   'addDays', 'proposeSchedule', 'endsOnFor', 'scheduleProblem', 'schedulePayload', 'assignErrorMessage', 'packagePlaqueHtml', 'templatePickerHtml',
-  'assignFormHtml', 'nextAssignDraft', 'assignDraftFromTemplate', 'assignedText', 'packageAssignedNotificationText']);
+  'assignFormHtml', 'nextAssignDraft', 'assignDraftFromTemplate', 'assignedText', 'packageAssignedNotificationText',
+  'unassignConfirmText', 'unassignedText', 'clientPickerHtml', 'templateClientsHtml']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(

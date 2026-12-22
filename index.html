@@ -534,7 +534,13 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 .pkg-pick{list-style:none;margin:var(--space-2) 0;padding:0;display:grid;gap:var(--space-2)}
 .pkg-pick-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left}
 .pkg-plan{list-style:none;margin:var(--space-2) 0;padding:0;display:grid;gap:6px}
-.pkg-plan-row{display:flex;align-items:center;gap:var(--space-2)}.pkg-plan-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkg-plan-row{display:flex;align-items:center;gap:var(--space-2)}
+.pkg-tclients{margin-top:var(--space-3)}.pkg-tc-list,.pkg-client-list{list-style:none;margin:0 0 var(--space-2);padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.pkg-tc{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) 0;border-top:1px solid var(--line,#e6e6e0)}.pkg-tc-main{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}
+.pkg-tc-confirm{flex-basis:100%;background:#fff7e6;border-radius:12px;padding:var(--space-2)}.pkg-tc-confirm p{margin:0 0 var(--space-2)}
+.pkg-client{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}.pkg-client label{display:flex;flex:1 1 200px;align-items:center;gap:var(--space-2);margin:0;min-height:44px;font-size:16px;color:inherit}
+.pkg-client input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;margin:0}.pkg-client label span{flex:1;min-width:0}
+.pkg-client--off label{opacity:.55}.pkg-plan-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pkg-plan-date input{width:auto}.pkg-plan-every label{flex:0 0 120px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pkg-remaining{font-size:18px}.pkg-actions{flex-wrap:wrap}.pkg-check{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-2) 0}
@@ -821,6 +827,57 @@ function pkgAssignView(){const A=window.dbaPackageAssign;
  if(pkgCard.form==='assign'&&pkgCard.assign){const titles=Object.fromEntries(TW().map(w=>[w.id,w.title]));
   return A.assignFormHtml({draft:pkgCard.assign,titles,busy:pkgCard.busy,message:pkgCard.message,heading:'Назначить пакет'})}
  return ''}
+// Раунд 5 (DBA-M16, v1.27.0, флаг packageAssignMany): «Назначить клиенту» из карточки пакета, «Клиенты пакета», снятие.
+let pkgMany={tplId:'',status:'idle',busyIds:[],draft:null,picked:[],busy:false,message:''},
+ pkgTc={tplId:'',status:'idle',rows:[],error:'',confirm:null,busy:false,message:''},pkgCopies={uid:'',status:'idle',map:{}};
+function pkgManyOn(){return uiFlag('packageAssignMany')&&pkgAssignOn()&&tplDbActive()&&!!window.dbaPackagesApi}
+function pkgAssignChanged(){pkgTc={...pkgTc,tplId:''};pkgCopies={uid:'',status:'idle',map:{}};pkgList={status:'idle',map:{}};pkgCard={...NO_PKG_CARD};
+ traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''}}
+function pkgCopiesCount(id){
+ if(pkgCopies.uid!==user?.id){const uid=user?.id;pkgCopies={uid,status:'loading',map:{}};
+  window.dbaPackageAssignApi.countActiveCopies().then(map=>{if(pkgCopies.uid===uid)pkgCopies={uid,status:'ready',map:map||{}}})
+   .catch(()=>{if(pkgCopies.uid===uid)pkgCopies={uid,status:'error',map:{}}})
+   .finally(()=>{if(routeFromHash().type==='packages')render()})}
+ return pkgCopies.status==='ready'?pkgCopies.map[id]||0:null}
+function packageClientsBlock(t){const A=window.dbaPackageAssign,api=window.dbaPackageAssignApi;
+ if(pkgTc.tplId!==t.id){pkgTc={tplId:t.id,status:'loading',rows:[],error:'',confirm:null,busy:false,message:''};
+  api.listTemplateClients(t.id).then(rows=>{if(pkgTc.tplId===t.id)pkgTc={...pkgTc,status:'ready',rows:rows||[]}})
+   .catch(err=>{if(pkgTc.tplId===t.id)pkgTc={...pkgTc,status:'error',error:err?.message||String(err)}})
+   .finally(()=>{if(routeFromHash().type==='package')render()})}
+ if(pkgTc.status==='loading')return '<section class="pkg-tclients" data-pkg-clients><h3>Клиенты пакета</h3><p class="mut">Загрузка клиентов…</p></section>';
+ if(pkgTc.status==='error')return `<section class="pkg-tclients" data-pkg-clients><h3>Клиенты пакета</h3><p class="pkg-message" role="alert">Не удалось загрузить клиентов пакета: ${esc(pkgTc.error)}</p><button type="button" data-pkg-tc-retry>Повторить</button></section>`;
+ const href=pkgActive(t)&&(t.workoutIds||[]).length?'#/packages/'+t.id+'/assign':'';
+ return A.templateClientsHtml({rows:pkgTc.rows,confirm:pkgTc.confirm,busy:pkgTc.busy,message:pkgTc.message,assignHref:href})}
+function askUnassign(id){if(pkgTc.busy)return;pkgTc={...pkgTc,confirm:{packageId:id,future:null},message:''};render();
+ window.dbaPackageAssignApi.countFutureSessions(id,pkgTodayIso()).then(n=>n,()=>-1)
+  .then(n=>{if(pkgTc.confirm?.packageId===id){pkgTc={...pkgTc,confirm:{packageId:id,future:n}};render()}})}
+async function confirmUnassign(id){const A=window.dbaPackageAssign;if(pkgTc.busy)return;pkgTc={...pkgTc,busy:true,message:''};render();
+ try{const res=await window.dbaPackageAssignApi.unassignPackage(id);pkgAssignChanged();toast(A.unassignedText(res));render()}
+ catch(err){pkgTc={...pkgTc,busy:false,confirm:null,message:A.assignErrorMessage(err)};render()}}
+function pkgManyClients(){return calendarClients()}
+function packageAssignScreen(t){const A=window.dbaPackageAssign;
+ const back=`<button type="button" onclick="navigate('/packages/${esc(t.id)}')">← Пакет «${esc(t.name)}»</button>`;
+ if(!pkgActive(t)||!(t.workoutIds||[]).length)return `<div class="card">${back}<h1>Пакет нельзя назначить</h1><p class="mut">${pkgActive(t)?'В пакете нет тренировок.':'Пакет не активен — включите его в карточке пакета.'}</p></div>`;
+ if(pkgMany.tplId!==t.id){pkgMany={tplId:t.id,status:'loading',busyIds:[],draft:A.assignDraftFromTemplate(t,pkgTodayIso()),picked:[],busy:false,message:''};
+  window.dbaPackagesApi.listActivePackages().then(map=>{if(pkgMany.tplId===t.id)pkgMany={...pkgMany,status:'ready',busyIds:Object.keys(map||{})}})
+   .catch(err=>{if(pkgMany.tplId===t.id)pkgMany={...pkgMany,status:'ready',message:'Не удалось проверить текущие пакеты клиентов: '+(err?.message||err)}})
+   .finally(()=>{if(routeFromHash().type==='package-assign')render()})}
+ const head=`<div class="card pkg-many-head" data-pkg-many-screen>${back}<h1>Назначить пакет «${esc(t.name)}»</h1><p class="mut">Каждый клиент получит свою копию пакета и тренировки по плану; клиент увидит их в «Мои тренировки».</p></div>`;
+ if(pkgMany.status==='loading'||trainerData.status==='loading')return head+'<section class="card" data-pkg-many-loading><p class="mut">Загрузка клиентов…</p></section>';
+ const titles=Object.fromEntries(TW().map(w=>[w.id,w.title]));
+ return head+A.clientPickerHtml({clients:pkgManyClients(),busyIds:pkgMany.busyIds,picked:pkgMany.picked,busy:pkgMany.busy})
+  +A.assignFormHtml({draft:pkgMany.draft,titles,busy:pkgMany.busy,message:pkgMany.message,heading:'Условия и план',submitLabel:'Назначить выбранным',attrs:' data-pkg-many'})}
+function pickedManyClients(){return[...document.querySelectorAll('[data-pkg-client]:checked')].map(i=>i.dataset.pkgClient)}
+async function submitManyForm(form){const A=window.dbaPackageAssign,api=window.dbaPackageAssignApi;if(pkgMany.busy||!pkgMany.draft)return;
+ const picked=pickedManyClients();pkgMany={...pkgMany,picked};
+ const d=assignReady(form,m=>{pkgMany={...pkgMany,message:m};render()});if(!d)return;
+ if(!picked.length){pkgMany={...pkgMany,message:'Выберите хотя бы одного клиента'};return render()}
+ const tplId=pkgMany.tplId;pkgMany={...pkgMany,busy:true,message:''};render();
+ try{const res=await api.assignPackage({templateId:tplId,clientIds:picked,title:d.title.trim(),sessionsTotal:Number(d.total),
+   startsOn:d.startsOn,endsOn:d.endsOn,paid:d.paid,note:d.note,schedule:d.rows});
+  pkgAssignChanged();pkgMany={...pkgMany,tplId:'',busy:false};toast(A.assignedText(d.title.trim(),res?.sessions||0,picked.length));navigate('/packages/'+tplId)}
+ catch(err){const busy=err?.cause?.code==='P0001'?String(err.cause.details||'').split(/[\s,{}]+/).filter(Boolean):[];
+  pkgMany={...pkgMany,busy:false,message:err?.message||String(err),busyIds:[...new Set([...pkgMany.busyIds,...busy])],picked:picked.filter(id=>!busy.includes(id))};render()}}
 function readAssignForm(form){const fd=new FormData(form);
  return{title:String(fd.get('title')||''),total:String(fd.get('total')||''),startsOn:String(fd.get('startsOn')||''),endsOn:String(fd.get('endsOn')||''),
   paid:fd.get('paid')==='on',note:String(fd.get('note')||''),every:String(fd.get('every')||''),
@@ -828,21 +885,26 @@ function readAssignForm(form){const fd=new FormData(form);
 function pickPackageTemplate(id){const t=PT().find(x=>x.id===id);if(!t)return;
  pkgCard={...pkgCard,form:'assign',message:'',assign:window.dbaPackageAssign.assignDraftFromTemplate(t,pkgTodayIso())};render()}
 // Ввод: поля без перепланирования; изменение числа занятий / начала / интервала — новые даты в плане.
-function updateAssignDraft(form,replan){const prev=pkgCard.assign;if(!prev)return;const f=readAssignForm(form);
+// Черновик формы назначения: в карточке клиента — pkgCard.assign, на экране «Назначить пакет» — pkgMany.draft.
+function assignDraftOf(form){return form.closest('[data-pkg-many]')?{get:()=>pkgMany.draft,set:d=>{pkgMany={...pkgMany,draft:d}}}:{get:()=>pkgCard.assign,set:d=>{pkgCard={...pkgCard,assign:d}}}}
+function updateAssignDraft(form,replan){const st=assignDraftOf(form),prev=st.get();if(!prev)return;const f=readAssignForm(form);
  const t=PT().find(x=>x.id===prev.templateId);const ids=t?t.workoutIds:[];
- if(!replan){pkgCard={...pkgCard,assign:window.dbaPackageAssign.nextAssignDraft(prev,{...f,total:prev.total,startsOn:prev.startsOn,every:prev.every},ids)};return}
+ if(!replan){st.set(window.dbaPackageAssign.nextAssignDraft(prev,{...f,total:prev.total,startsOn:prev.startsOn,every:prev.every},ids));return}
  const next=window.dbaPackageAssign.nextAssignDraft(prev,f,ids);const changed=next.rows!==prev.rows&&JSON.stringify(next.rows)!==JSON.stringify(prev.rows);
- pkgCard={...pkgCard,assign:next};if(changed)render()}
-async function submitAssignForm(form){const A=window.dbaPackageAssign,api=window.dbaPackageAssignApi,P=window.dbaPackages;if(!A||!api||pkgCard.busy||!pkgCard.assign)return;
- const before=JSON.stringify(pkgCard.assign.rows);updateAssignDraft(form,true);const d=pkgCard.assign;
- if(JSON.stringify(d.rows)!==before&&!d.rows.every((r,i)=>r.on===readAssignForm(form).rowDates[i])){pkgCard={...pkgCard,message:'Даты в плане пересчитаны — проверьте их и нажмите «Назначить пакет» ещё раз'};return render()}
- const f={title:d.title,sessionsTotal:Number(d.total),startsOn:d.startsOn,endsOn:d.endsOn,note:d.note};
- const problem=P.packageFormProblem(f)||A.scheduleProblem(d.rows,{startsOn:d.startsOn,endsOn:d.endsOn});
- if(problem){pkgCard={...pkgCard,message:problem};return render()}
+ st.set(next);if(changed)render()}
+// Перед отправкой: даты пересчитаны — показать их ещё раз; поля и план в сроке пакета. null — отправлять нельзя.
+function assignReady(form,say){const A=window.dbaPackageAssign,P=window.dbaPackages,st=assignDraftOf(form);
+ const before=JSON.stringify(st.get().rows),typed=readAssignForm(form).rowDates;updateAssignDraft(form,true);const d=st.get();
+ if(JSON.stringify(d.rows)!==before&&!d.rows.every((r,i)=>r.on===typed[i])){say('Даты в плане пересчитаны — проверьте их и нажмите кнопку ещё раз');return null}
+ const problem=P.packageFormProblem({title:d.title,sessionsTotal:Number(d.total),startsOn:d.startsOn,endsOn:d.endsOn,note:d.note})||A.scheduleProblem(d.rows,{startsOn:d.startsOn,endsOn:d.endsOn});
+ if(problem){say(problem);return null}
+ return d}
+async function submitAssignForm(form){const A=window.dbaPackageAssign,api=window.dbaPackageAssignApi;if(!A||!api||pkgCard.busy||!pkgCard.assign)return;
+ const d=assignReady(form,m=>{pkgCard={...pkgCard,message:m};render()});if(!d)return;
  pkgCard={...pkgCard,busy:true,message:''};render();
  try{const res=await api.assignPackage({templateId:d.templateId,clientIds:[pkgCard.clientId],title:d.title.trim(),sessionsTotal:Number(d.total),
    startsOn:d.startsOn,endsOn:d.endsOn,paid:d.paid,note:d.note,schedule:d.rows});
-  traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+  traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};pkgTc={...pkgTc,tplId:''};pkgCopies={uid:'',status:'idle',map:{}};
   await reloadPackageCard(A.assignedText(d.title.trim(),res?.sessions||0))}
  catch(err){pkgCard={...pkgCard,busy:false,message:err?.message||String(err)};render()}}
 const uiFlag=name=>!!window.DBA_FEATURES?.[name];
@@ -944,8 +1006,14 @@ async function saveSessionTime(form,clear){
  catch(err){sessionTimeUi={id:detail.id,busy:false,message:R.reminderErrorMessage(err),draft:typed}}
  render()}
 document.addEventListener('click',event=>{
+ const many=event.target.closest?.('[data-pkg-many] [data-pkg-action="cancel"]');
+ if(many){event.preventDefault();if(!many.disabled){const id=pkgMany.tplId;pkgMany={...pkgMany,tplId:''};navigate('/packages/'+id)}return}
  const pkg=event.target.closest?.('[data-pkg-action]');
  if(pkg){event.preventDefault();if(!pkg.disabled)packageAction(pkg.dataset.pkgAction);return}
+ const un=event.target.closest?.('[data-pkg-unassign],[data-pkg-unassign-confirm],[data-pkg-unassign-cancel],[data-pkg-tc-retry]');
+ if(un){event.preventDefault();if(un.disabled)return;
+  if(un.dataset.pkgUnassign)askUnassign(un.dataset.pkgUnassign);else if(un.dataset.pkgUnassignConfirm)confirmUnassign(un.dataset.pkgUnassignConfirm);
+  else if('pkgTcRetry' in un.dataset){pkgTc={...pkgTc,tplId:''};render()}else{pkgTc={...pkgTc,confirm:null};render()}return}
  const pick=event.target.closest?.('[data-pkg-template]');
  if(pick){event.preventDefault();if(!pick.disabled)pickPackageTemplate(pick.dataset.pkgTemplate);return}
  const off=event.target.closest?.('[data-reminder-off]');
@@ -961,9 +1029,10 @@ function keepFormDraft(event){const f=event.target?.closest?.('form[data-pkg-for
 document.addEventListener('input',keepFormDraft);document.addEventListener('change',keepFormDraft);
 document.addEventListener('input',e=>{const f=e.target?.closest?.('form[data-pkg-assign-form]');if(f&&!['pa-total','pa-start','pa-every'].includes(e.target.id))updateAssignDraft(f,false)});
 document.addEventListener('change',e=>{const f=e.target?.closest?.('form[data-pkg-assign-form]');if(f)updateAssignDraft(f,['pa-total','pa-start','pa-every'].includes(e.target.id))});
+document.addEventListener('change',e=>{if(e.target?.matches?.('[data-pkg-client]'))pkgMany={...pkgMany,picked:pickedManyClients()}});
 document.addEventListener('submit',event=>{const f=event.target;
  if(f.matches?.('form[data-pkg-form]')){event.preventDefault();submitPackageForm(f)}
- if(f.matches?.('form[data-pkg-assign-form]')){event.preventDefault();submitAssignForm(f)}
+ if(f.matches?.('form[data-pkg-assign-form]')){event.preventDefault();if(f.closest('[data-pkg-many]'))submitManyForm(f);else submitAssignForm(f)}
  else if(f.matches?.('form[data-reminder-form]')){event.preventDefault();saveReminderForm(f,false)}
  else if(f.matches?.('form[data-session-time-form]')){event.preventDefault();saveSessionTime(f,false)}});
 // Раунд 3, этап 3 — DBA-M18 «Отчёт о прогрессе» (флаг progressReports): период, разделы, лист A4, печать / PDF.
@@ -1383,6 +1452,7 @@ function routeFromHash(){
  if(page==='packages'&&id==='new'&&parts.length===2)return{type:'package-new',key:'packages:new'};
  if(page==='packages'&&id&&parts.length===2)return{type:'package',id,key:'package:'+id};
  if(page==='packages'&&id&&sub==='edit'&&parts.length===3)return{type:'package-edit',id,key:'package-edit:'+id};
+ if(page==='packages'&&id&&sub==='assign'&&parts.length===3)return{type:'package-assign',id,key:'package-assign:'+id};
  if(page==='packages'&&id&&sub==='edit'&&extra==='workouts'&&detail!==undefined&&parts.length===5&&/^\d+$/.test(detail))
   return{type:'package-workout-edit',id,index:Number(detail),key:'package-workout-edit:'+id+':'+detail};
  if(page==='packages'&&id&&sub==='workouts'&&extra!==undefined&&parts.length===4&&/^\d+$/.test(extra))
@@ -1820,7 +1890,7 @@ function pickFavouriteExercise(ex){if(!workoutDraft)return false;
 // Trainer's constructor workouts, used to rank favourites by real use.
 // Раунд 5 (DBA-M16, v1.25.0, флаг packageTemplates): «Мои тренировки» и «Мои пакеты» в базе. TW() / PT()
 // дают базу, когда флаг включён и сервер готов, иначе — прототип в localStorage (S), как раньше.
-const TPL_ROUTES=['workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'];
+const TPL_ROUTES=['workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-assign','package-workout','package-workout-edit'];
 const TPL_DB_HINT='Тренировка хранится в аккаунте: упражнения выбирайте из каталога, тогда её можно назначить клиенту и положить в пакет.';
 let tplDb={status:'idle',uid:'',workouts:[],packages:[],error:'',busy:false,importMsg:''},tplDbPromise=null;
 function tplDbOn(){return uiFlag('packageTemplates')&&user?.role==='trainer'&&!!window.dbaTemplatesApi}
@@ -1968,13 +2038,13 @@ function pkgTitles(t){const m=new Map();pkgWorkouts(t).forEach(w=>m.set(w.title,
  return[...m].map(([k,c])=>esc(k)+(c>1?' ×'+c:'')).join(', ')}
 function pkgToggle(t){const on=pkgActive(t);
  return `<button class="pkgToggle${on?' is-on':''}" role="switch" aria-checked="${on}" onclick="event.stopPropagation();togglePackageActive('${t.id}')" title="${on?'Пакет можно назначить клиенту. Нажмите, чтобы выключить':'Пакет нельзя назначить клиенту. Нажмите, чтобы включить'}"><span class="pkgKnob"></span>${on?'Активен':'Не активен'}</button>`}
-function pkgTile(t){const n=pkgClientIds(t).length,on=pkgActive(t);
+function pkgTile(t){const n=pkgManyOn()?pkgCopiesCount(t.id):pkgClientIds(t).length,on=pkgActive(t);
  return `<div class="pkgTile${on?'':' is-off'}" role="button" tabindex="0" data-pkg="${t.id}" aria-label="Открыть пакет ${esc(t.name)}"
  onclick="openPackage('${t.id}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openPackage('${t.id}')}">
  <div class="pkgName">${esc(t.name)}</div>
  <div class="pkgSum">${pkgSummary(t)}</div>${tplTermsHtml(t)}
  <div class="mut pkgTitles">${pkgTitles(t)||'В пакете пока нет тренировок'}</div>
- <div class="pkgMeta"><span class="tag">👥 ${pkgClientsText(n)}</span>${on?'':'<span class="mut">Нельзя назначить клиенту</span>'}</div>
+ <div class="pkgMeta">${n===null?'':`<span class="tag" data-pkg-count>👥 ${pkgClientsText(n)}</span>`}${on?'':'<span class="mut">Нельзя назначить клиенту</span>'}</div>
  <div class="pkgActions">${pkgToggle(t)}
  <button onclick="event.stopPropagation();editPackage('${t.id}')">✎ Редактировать</button>
  <button onclick="event.stopPropagation();duplicatePackage('${t.id}')">⧉ Дублировать пакет</button></div></div>`}
@@ -2003,14 +2073,15 @@ function trainerPackageCreate(){return `<h1>Создать пакет</h1><div c
  <button onclick="cancelPackageCreate()" style="flex:0 0 auto">Отмена</button></div>`
  :'<p class="mut">Сначала создайте тренировку в разделе «Мои тренировки», затем добавьте её в пакет.</p><a class="btnlink" href="#/workouts/new">Создать тренировку</a>'}
  </div>`}
-function packageView(t){const ids=pkgClientIds(t),on=pkgActive(t);
+function packageView(t){const ids=pkgClientIds(t),on=pkgActive(t),many=pkgManyOn();
  const names=ids.map(id=>(S.clients.find(c=>c.id===id)||{}).name).filter(Boolean);
  return `<div class="card"><button onclick="backToPackages()">← Мои пакеты</button>
  <div class="pkgHead"><div><div class="pkgName pkgName--big">${esc(t.name)}</div><div class="pkgSum">${pkgSummary(t)}</div>${tplTermsHtml(t)}</div>${pkgToggle(t)}</div>
- <div class="pkgMeta"><span class="tag">👥 ${pkgClientsText(ids.length)}</span>${names.length?`<span class="mut">${names.map(esc).join(', ')}</span>`:''}</div>
+ ${many?'':`<div class="pkgMeta"><span class="tag">👥 ${pkgClientsText(ids.length)}</span>${names.length?`<span class="mut">${names.map(esc).join(', ')}</span>`:''}</div>`}
  ${on?'':'<div class="mut">Пакет не активен: его нельзя назначить клиенту, но можно редактировать и дублировать.</div>'}
  <div class="pkgActions"><button class="pri" onclick="editPackage('${t.id}')">✎ Редактировать пакет</button>
  <button onclick="duplicatePackage('${t.id}')">⧉ Дублировать пакет</button></div>
+ ${many?packageClientsBlock(t):''}
  <h3 style="margin-top:var(--space-3)">Тренировки в пакете</h3>
  ${t.workoutIds.map((id,i)=>{const w=TW().find(x=>x.id===id);if(!w)return'';
   return `<div class="pkgWorkout"><span class="exNum">${i+1}</span><div class="pkgWorkoutMain"><b>${esc(w.title)}</b>
@@ -3375,6 +3446,7 @@ function prepareRoute(route){
  if(route.type==='packages'){
   packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null;workoutDraft=null;
  }
+ if(route.type==='package-assign'){packageMode='list';openPackageId=null;packageDraft=null;packageWorkoutIdx=null;workoutDraft=null}
  if(route.type==='package'){
   packageMode='open';openPackageId=route.id;packageDraft=null;packageWorkoutIdx=null;workoutDraft=null;
  }
@@ -3396,14 +3468,14 @@ function prepareRoute(route){
  }
 }
 function routeContent(route){
- const needsTrainer=['trainer','trainees','review','calendar','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-workout','package-workout-edit'].includes(route.type);
+ const needsTrainer=['trainer','trainees','review','calendar','trainee','trainee-assign','trainee-session','trainee-photos','trainee-report','workouts','workout-new','workout-edit','packages','package-new','package','package-edit','package-assign','package-workout','package-workout-edit'].includes(route.type);
  if(needsTrainer&&user?.role!=='trainer')return `<div class="card"><h1>Раздел доступен тренеру</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт тренера</a></div>`;
  if(needsTrainer&&TPL_ROUTES.includes(route.type)&&route.type!=='workout-new'&&tplDbActive()){
   if(tplDb.uid!==user.id||tplDb.status==='idle'||tplDb.status==='loading')return `<h1>${route.type.startsWith('work')?'Мои тренировки':'Мои пакеты'}</h1><div class="card mut" data-tpl-loading>Загрузка…</div>`;
   if(tplDb.status==='error')return `<h1>${route.type.startsWith('work')?'Мои тренировки':'Мои пакеты'}</h1><div class="card"><p role="alert">Не удалось загрузить: ${esc(tplDb.error)}</p><button onclick="loadTplDb(true);render()">Повторить</button></div>`;
  }
  if(route.type==='workout-edit'&&!TW().some(item=>item.id===route.id))return `<div class="card"><h1>Тренировка не найдена</h1><a class="btnlink" href="#/workouts">Вернуться к тренировкам</a></div>`;
- if(['package','package-edit','package-workout','package-workout-edit'].includes(route.type)){
+ if(['package','package-edit','package-assign','package-workout','package-workout-edit'].includes(route.type)){
   const item=PT().find(candidate=>candidate.id===route.id);
   const workoutIds=route.type==='package-workout-edit'&&packageDraft?packageDraft.workoutIds:item&&item.workoutIds;
   if(!item||['package-workout','package-workout-edit'].includes(route.type)&&(!Number.isInteger(route.index)||!TW().some(workout=>workout.id===workoutIds[route.index])))
@@ -3431,6 +3503,7 @@ function routeContent(route){
   case'chat-thread':return user?chatThreadView(route.id):`<div class="card"><h1>Сообщения</h1><a class="btnlink" href="account.html?next=./">Войти в аккаунт</a></div>`;
   case'workouts':case'workout-new':case'workout-edit':return `<h1>Мои тренировки</h1>${trainerWorkouts()}`;
   case'package-new':return trainerPackageCreate();
+  case'package-assign':{const t=PT().find(x=>x.id===route.id);return pkgManyOn()?packageAssignScreen(t):(navigate('/packages/'+route.id),'')}
   case'packages':case'package':case'package-edit':case'package-workout':case'package-workout-edit':
    return `<h1>Мои пакеты</h1>${trainerPackages()}`;
   case'client':return user?.role==='client'?client(route):`<div class="card"><h1>Мои тренировки</h1><a class="btnlink" href="account.html?next=./">Войти как клиент</a></div>`;

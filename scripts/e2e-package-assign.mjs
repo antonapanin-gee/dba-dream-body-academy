@@ -143,6 +143,35 @@ try {
   check('browser: assigned — the plaque «Пакет: … · осталось 3 занятия» in the card', (await page.textContent('[data-pkg-plaque]')).includes('Назначение e2e: старт · осталось 3 занятия'));
   const annaSessions = (await api.anna.from('workout_sessions').select('id, trainer_id').not('assigned_package_id', 'is', null)).data || [];
   check('browser: the three workouts are in Anna\'s plan (this trainer\'s only)', annaSessions.length === 3 && annaSessions.every((s) => s.trainer_id === trainerId));
+  // ---- v1.27.0 (packageAssignMany): the package card — Boris's closed copy is gone, Anna is listed;
+  // «＋ Назначить клиенту» → Anna disabled («Завершите текущий пакет»), Boris + Dina picked → one call.
+  if (await page.evaluate(() => !!window.DBA_FEATURES?.packageAssignMany)) {
+    await page.goto(`${base}#/packages/${tpl}`);
+    await page.waitForSelector('[data-pkg-tc]', { timeout: 30000 });
+    check('package card: «Клиенты пакета» — Anna only (Boris unassigned), осталось 3 из 3', await page.locator('[data-pkg-tc]').count() === 1
+      && (await page.textContent('[data-pkg-clients]')).includes('Анна Назначение') && (await page.textContent('[data-pkg-clients]')).includes('осталось 3 из 3'));
+    await page.click('[data-pkg-assign-many]');
+    await page.waitForSelector('[data-pkg-clients-pick]', { timeout: 30000 });
+    check('assign screen: Anna (active package) is disabled, Boris and Dina free', await page.isDisabled(`[data-pkg-client="${annaId}"]`)
+      && !(await page.isDisabled(`[data-pkg-client="${borisId}"]`)) && !(await page.isDisabled(`[data-pkg-client="${dinaId}"]`)));
+    await page.check(`[data-pkg-client="${borisId}"]`);
+    await page.check(`[data-pkg-client="${dinaId}"]`);
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    await page.waitForFunction(() => /^#\/packages\/[^/]+$/.test(location.hash) && document.querySelectorAll('[data-pkg-tc]').length === 3, null, { timeout: 30000 });
+    const mine = async (capi) => ((await capi.from('client_packages').select('id, status, template_id').eq('status', 'active')).data || []);
+    const [bp, dp] = [await mine(api.boris), await mine(api.dina)];
+    check('assign many: Boris and Dina got an active copy of the template', bp.length === 1 && dp.length === 1 && bp[0].template_id === tpl && dp[0].template_id === tpl);
+    // «Снять назначение» Dina, with the count
+    await page.click(`[data-pkg-unassign="${dp[0].id}"]`);
+    await page.waitForFunction(() => /Будет отменено 3 будущих тренировки/.test(document.querySelector('.pkg-tc-confirm')?.textContent || ''), null, { timeout: 30000 });
+    check('unassign: the confirmation counts 3 future workouts', true);
+    await page.click(`[data-pkg-unassign-confirm="${dp[0].id}"]`);
+    await page.waitForFunction(() => document.querySelectorAll('[data-pkg-tc]').length === 2, null, { timeout: 30000 });
+    const dinaLeft = (await api.dina.from('workout_sessions').select('status').eq('assigned_package_id', dp[0].id)).data || [];
+    check('unassign from the card: Dina\'s three workouts cancelled, her copy closed', dinaLeft.length === 3 && dinaLeft.every((x) => x.status === 'cancelled')
+      && (await mine(api.dina)).length === 0);
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, 'package-card-clients-1280.png'), fullPage: true });
+  } else console.log('packageAssignMany is off on the site — the package card part skipped');
   check('browser: no page errors', errors.length === 0, errors.join('; ').slice(0, 300));
   await ctx.close();
 

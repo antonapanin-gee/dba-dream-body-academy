@@ -113,3 +113,63 @@ test('texts', () => {
   assert.equal(packageAssignedNotificationText({ title: 'Старт', sessions_total: 8 }), 'Тренер назначил пакет «Старт»: 8 занятий');
   assert.equal(packageAssignedNotificationText(null), 'Тренер назначил вам пакет');
 });
+
+// ---- v1.27.0
+import { countFutureSessions, unassignConfirmText, unassignedText, clientPickerHtml, templateClientsHtml, countActiveCopies } from '../js/supabase/package-assign.js';
+
+const querySb = (result) => {
+  const calls = [];
+  const b = new Proxy({}, { get(_t, prop) { if (prop === 'then') return (res) => res(result); return (...a) => { calls.push([prop, ...a]); return b; }; } });
+  return { calls, from: (t) => { calls.push(['from', t]); return b; } };
+};
+
+test('countFutureSessions: the same rule as unassign_package — planned, not started, from today', async () => {
+  const sb = querySb({ data: null, count: 2, error: null });
+  assert.equal(await countFutureSessions(sb, 'p', '2027-01-05'), 2);
+  const c = JSON.stringify(sb.calls);
+  for (const part of ['["eq","assigned_package_id","p"]', '["eq","status","planned"]', '["is","started_at",null]', '["gte","scheduled_on","2027-01-05"]']) assert.ok(c.includes(part), part);
+  await assert.rejects(countFutureSessions(querySb({ data: null, error: { code: '42501', message: 'x' } }), 'p', 'd'));
+});
+
+test('countActiveCopies: active copies per template', async () => {
+  const sb = querySb({ data: [{ template_id: 'a', status: 'active' }, { template_id: 'a', status: 'active' }, { template_id: 'b', status: 'active' }, { template_id: 'c', status: 'closed' }], error: null });
+  assert.deepEqual(await countActiveCopies(sb), { a: 2, b: 1 });
+});
+
+test('unassign texts (owner\'s В5)', () => {
+  assert.equal(unassignConfirmText(3), 'Будет отменено 3 будущих тренировки, выполненные останутся');
+  assert.equal(unassignConfirmText(1), 'Будет отменена 1 будущая тренировка, выполненные останутся');
+  assert.equal(unassignConfirmText(5), 'Будет отменено 5 будущих тренировок, выполненные останутся');
+  assert.match(unassignConfirmText(0), /Будущих тренировок по плану нет/);
+  assert.match(unassignConfirmText(-1), /Незапущенные будущие тренировки/);
+  assert.equal(unassignedText({ cancelled: 2, kept: 1 }), 'Назначение снято: отменено 2 тренировки');
+  assert.equal(unassignedText({ cancelled: 0 }), 'Назначение снято');
+});
+
+test('clientPickerHtml: a client with an active package is disabled — «Завершите текущий пакет» (owner\'s В3)', () => {
+  const html = clientPickerHtml({ clients: [{ id: 'a', name: 'Анна' }, { id: 'b', name: 'Борис <b>' }], busyIds: ['a'], picked: ['b', 'a'] });
+  assert.match(html, /data-pkg-client="a" disabled>/);
+  assert.match(html, /data-pkg-client="b" checked>/);
+  assert.equal((html.match(/Завершите текущий пакет/g) || []).length, 1);
+  assert.match(html, /Борис &lt;b&gt;/);
+  assert.match(clientPickerHtml({ clients: [{ id: 'a', name: 'А' }], busyIds: ['a'] }), /У всех клиентов уже есть активный пакет/);
+  assert.match(clientPickerHtml({ clients: [] }), /Активных клиентов пока нет/);
+});
+
+test('templateClientsHtml: left of total, end, paid; «Снять назначение» → the confirmation with the count', () => {
+  const rows = [{ package_id: 'p1', client_name: 'Анна', sessions_total: 8, sessions_left: 5, ends_on: '2027-01-31', paid: true },
+    { package_id: 'p2', client_name: 'Борис', sessions_total: 3, sessions_left: 3, ends_on: null, paid: false }];
+  const html = templateClientsHtml({ rows, assignHref: '#/packages/t/assign' });
+  assert.match(html, /Анна<\/b><span class="mut">осталось 5 из 8 · до 31 янв\. · оплачен/);
+  assert.match(html, /осталось 3 из 3 · не оплачен/);
+  assert.equal((html.match(/data-pkg-unassign="/g) || []).length, 2);
+  assert.match(html, /href="#\/packages\/t\/assign" data-pkg-assign-many/);
+  const counting = templateClientsHtml({ rows, confirm: { packageId: 'p1', future: null } });
+  assert.match(counting, /Считаем будущие тренировки/);
+  assert.match(counting, /data-pkg-unassign-confirm="p1" disabled/);
+  const ready = templateClientsHtml({ rows, confirm: { packageId: 'p1', future: 2 } });
+  assert.match(ready, /Будет отменено 2 будущих тренировки, выполненные останутся/);
+  assert.match(ready, /data-pkg-unassign-confirm="p1">/);
+  assert.match(templateClientsHtml({ rows: [] }), /Пакет пока никому не назначен/);
+  assert.doesNotMatch(templateClientsHtml({ rows: [] }), /data-pkg-assign-many/);
+});

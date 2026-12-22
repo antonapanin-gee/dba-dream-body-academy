@@ -98,6 +98,8 @@ export function createClient() {
     if (table === 'checkin_schedules' && filters.id) {
       return { data: ((S.tables || {}).checkin_schedules || []).find((r) => r.id === filters.id) ?? null, error: null };
     }
+    // раунд 5 (v1.27.0): «Снять назначение» counts the future planned workouts of a copy (S.futureCounts[package id]).
+    if (table === 'workout_sessions' && op === 'select' && filters.assigned_package_id) return { data: null, count: (S.futureCounts || {})[filters.assigned_package_id] ?? 0, error: null };
     return { data: (S.tables || {})[table] ?? [], count: 0, error: null };
   };
   const builder = (table) => {
@@ -272,6 +274,18 @@ export function createClient() {
           return { client_id, package_id: row.id };
         });
         return { data: { packages, sessions: (args.p_schedule || []).length * packages.length }, error: null };
+      }
+      // v1.27.0: unassign_package closes the copy in S.tables.client_packages; list_package_template_clients reads them.
+      if (fn === 'unassign_package' && S.tables && S.tables.client_packages) {
+        const row = S.tables.client_packages.find((p) => p.id === args.p_client_package_id);
+        if (row) Object.assign(row, { status: 'closed', closed_at: new Date().toISOString() });
+        return { data: { cancelled: (S.futureCounts || {})[args.p_client_package_id] ?? 0, kept: 1 }, error: null };
+      }
+      if (fn === 'list_package_template_clients' && S.tables && S.tables.client_packages && !(S.rpc || {})[fn]) {
+        const names = Object.fromEntries(((S.tables.trainer_clients) || []).map((l) => [l.client?.id, l.client?.full_name]));
+        return { data: S.tables.client_packages.filter((p) => p.status === 'active' && p.template_id === args.p_template_id).map((p) => ({ package_id: p.id, client_id: p.client_id,
+          client_name: names[p.client_id] || 'Клиент', client_avatar_url: null, sessions_total: p.sessions_total, sessions_used: p.sessions_used, sessions_left: p.sessions_total - p.sessions_used,
+          starts_on: p.starts_on, ends_on: p.ends_on, paid: !!p.paid_at })), error: null };
       }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },

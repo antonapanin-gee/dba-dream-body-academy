@@ -3065,6 +3065,97 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     check('PA client: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+  // PM. v1.27.0 (флаг packageAssignMany): карточка пакета — «Клиенты пакета», «Снять назначение» с подтверждением,
+  // «＋ Назначить клиенту» → выбор нескольких клиентов (с активным пакетом — недоступен) → assign_package(ids).
+  const manyTables = () => {
+    const t = tables();
+    t.trainer_clients = [{ id: 'la1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ca1', full_name: 'Анна Пакет' } },
+      { id: 'lb1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'cb1', full_name: 'Борис Пакет' } },
+      { id: 'ld1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'cd1', full_name: 'Дина Пакет' } }];
+    t.client_packages = [{ id: 'cpb', trainer_id: 'ta1', client_id: 'cb1', title: 'Старт', sessions_total: 3, sessions_used: 0, starts_on: day(0), ends_on: day(9), paid_at: null, note: null,
+      status: 'active', closed_at: null, template_id: 'ap1', created_at: '2026-12-21T10:00:00Z' }];
+    return t;
+  };
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/packages', { hashValid: true, user: trainer, storedSession: true, profile, tables: manyTables(), futureCounts: { cpb: 2 } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-pkg="ap1"] [data-pkg-count]').waitFor({ timeout: 10000 });
+    check(`PM ${width}px: the tile counts the active copies — «Назначен 1 клиенту»`, (await page.textContent('[data-pkg="ap1"] [data-pkg-count]')).includes('Назначен 1 клиенту'));
+    await page.goto(BASE + '#/packages/ap1');
+    await page.locator('[data-pkg-tc="cpb"]').waitFor({ timeout: 10000 });
+    check(`PM ${width}px: «Клиенты пакета» — Борис, осталось 3 из 3, не оплачен`, (await page.textContent('[data-pkg-tc="cpb"]')).includes('осталось 3 из 3') && (await page.textContent('[data-pkg-tc="cpb"]')).includes('не оплачен'));
+    // «＋ Назначить клиенту»
+    await page.click('[data-pkg-assign-many]');
+    await page.locator('[data-pkg-clients-pick]').waitFor({ timeout: 10000 });
+    check(`PM ${width}px: the route is #/packages/ap1/assign`, (await page.evaluate(() => location.hash)) === '#/packages/ap1/assign');
+    check(`PM ${width}px: Борис (active package) is disabled — «Завершите текущий пакет»; Анна, Дина free`, await page.isDisabled('[data-pkg-client="cb1"]')
+      && !(await page.isDisabled('[data-pkg-client="ca1"]')) && !(await page.isDisabled('[data-pkg-client="cd1"]')) && await page.locator('[data-pkg-client-busy]').count() === 1);
+    check(`PM ${width}px: the form is prefilled from the package`, await page.inputValue('#pa-title') === 'Старт' && await page.locator('[data-plan-row]').count() === 3);
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    await page.locator('[data-pkg-many] .pkg-message').waitFor({ timeout: 5000 });
+    check(`PM ${width}px: no client picked — explained, nothing sent`, (await page.textContent('[data-pkg-many] .pkg-message')).includes('Выберите хотя бы одного клиента')
+      && !(await calls(page)).some(([k]) => k === 'rpc.assign_package'));
+    await page.check('[data-pkg-client="ca1"]');
+    await page.check('[data-pkg-client="cd1"]');
+    await page.fill('#pa-every', '3');
+    await page.dispatchEvent('#pa-every', 'change');
+    await page.waitForFunction((d) => document.querySelectorAll('[data-plan-row]')[2]?.value === d, day(6), { timeout: 5000 });
+    check(`PM ${width}px: a redraw keeps the picked clients`, await page.isChecked('[data-pkg-client="ca1"]') && await page.isChecked('[data-pkg-client="cd1"]'));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `package-assign-many-${width}.png`), fullPage: true });
+    check(`PM ${width}px: the screen fits`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    const args = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.assign_package')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    check(`PM ${width}px: «Назначить выбранным» — assign_package(ap1, [Анна, Дина], plan every 3 days)`, args.p_template_id === 'ap1' && JSON.stringify(args.p_client_ids) === '["ca1","cd1"]'
+      && JSON.stringify(args.p_schedule.map((r) => r.scheduled_on)) === JSON.stringify([day(0), day(3), day(6)]), JSON.stringify(args));
+    await page.waitForFunction(() => location.hash === '#/packages/ap1' && document.querySelectorAll('[data-pkg-tc]').length === 3, null, { timeout: 8000 });
+    check(`PM ${width}px: back on the package — 3 clients, the toast`, (await page.textContent('#toast')).includes('Пакет «Старт» назначен 2 клиентам: 3 тренировки в плане'), await page.textContent('#toast'));
+    // «Снять назначение» Борис
+    await page.click('[data-pkg-unassign="cpb"]');
+    await page.locator('.pkg-tc-confirm').waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('.pkg-tc-confirm')?.textContent.includes('Будет'), null, { timeout: 5000 });
+    check(`PM ${width}px: the confirmation — «Будет отменено 2 будущих тренировки, выполненные останутся»`, (await page.textContent('.pkg-tc-confirm')).includes('Будет отменено 2 будущих тренировки, выполненные останутся'));
+    await page.click('[data-pkg-unassign-cancel]');
+    check(`PM ${width}px: «Отмена» closes it, nothing sent`, await page.locator('.pkg-tc-confirm').count() === 0 && !(await calls(page)).some(([k]) => k === 'rpc.unassign_package'));
+    await page.click('[data-pkg-unassign="cpb"]');
+    await page.waitForFunction(() => !document.querySelector('[data-pkg-unassign-confirm]')?.disabled, null, { timeout: 5000 });
+    await page.click('[data-pkg-unassign-confirm="cpb"]');
+    const un = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.unassign_package')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    await page.waitForFunction(() => document.querySelectorAll('[data-pkg-tc]').length === 2, null, { timeout: 8000 });
+    check(`PM ${width}px: unassign_package(Борис) — he leaves the list, the toast`, un.p_client_package_id === 'cpb' && await page.locator('[data-pkg-tc="cpb"]').count() === 0
+      && (await page.textContent('#toast')).includes('Назначение снято: отменено 2 тренировки'));
+    check(`PM ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // the server refuses one client (an active package elsewhere): the message, that client becomes disabled
+    const { page, ctx, errors } = await open(BASE + '#/packages/ap1/assign', { hashValid: true, user: trainer, storedSession: true, profile, tables: manyTables(),
+      assignError: { code: 'P0001', message: 'active_package_exists', details: 'cd1' } });
+    await page.locator('[data-pkg-clients-pick]').waitFor({ timeout: 10000 });
+    await page.check('[data-pkg-client="ca1"]');
+    await page.check('[data-pkg-client="cd1"]');
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    await page.locator('[data-pkg-many] .pkg-message').waitFor({ timeout: 8000 });
+    check('PM refused: «завершите текущий пакет», Дина disabled, Анна still picked', (await page.textContent('[data-pkg-many] .pkg-message')).includes('завершите текущий пакет')
+      && await page.isDisabled('[data-pkg-client="cd1"]') && await page.isChecked('[data-pkg-client="ca1"]'));
+    check('PM refused: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  {
+    // packageAssignMany off: the package card as in v1.25.0; #/packages/<id>/assign goes back to the card
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, payments: true, packageTemplates: true, packageAssign: true, packageAssignMany: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user: trainer, storedSession: true, profile, tables: manyTables() });
+    await page.goto(BASE + '#/packages/ap1/assign');
+    await page.waitForFunction(() => location.hash === '#/packages/ap1', null, { timeout: 10000 });
+    await page.locator('.pkgName--big').waitFor({ timeout: 10000 });
+    check('PM flag off: /assign goes back to the card; no «Клиенты пакета»', await page.locator('[data-pkg-clients]').count() === 0 && await page.locator('[data-pkg-assign-many]').count() === 0);
+    check('PM flag off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
   // flag off: «＋ Новый пакет» opens the old form at once, no plaque
   {
     const ctx = await browser.newContext();
