@@ -7,6 +7,9 @@ import { unwrap } from './client.js';
 
 const esc = (/** @type {any} */ s) => String(s ?? '').replace(/[&<>"']/g, (c) => /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** @param {number} n @param {[string, string, string]} f */
+const MONTHS = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+/** «31 дек.» from YYYY-MM-DD @param {string} iso */
+const shortRu = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : String(iso || ''); };
 const plural = (n, f) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b > 1 && b < 5 ? f[1] : f[2]; };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -171,4 +174,79 @@ export function assignedText(title, sessions, clients = 1) {
 /** The client's toast for a package_assigned notification. @param {any} pkg the client_packages row (or null) */
 export function packageAssignedNotificationText(pkg) {
   return pkg?.title ? `Тренер назначил пакет «${pkg.title}»: ${pkg.sessions_total} ${plural(Number(pkg.sessions_total), ['занятие', 'занятия', 'занятий'])}` : 'Тренер назначил вам пакет';
+}
+
+// ---- v1.27.0 (флаг packageAssignMany): назначение из карточки пакета, клиенты пакета, снятие назначения.
+
+/**
+ * How many workouts «Снять назначение» would cancel: the plan's planned, not started, from today on — the same rule
+ * as unassign_package. RLS: the trainer reads the sessions of his clients.
+ * @param {any} sb @param {string} packageId @param {string} today YYYY-MM-DD
+ */
+export async function countFutureSessions(sb, packageId, today) {
+  const res = await sb.from('workout_sessions').select('id', { count: 'exact', head: true })
+    .eq('assigned_package_id', packageId).eq('status', 'planned').is('started_at', null).gte('scheduled_on', today);
+  if (res.error) unwrap(res);
+  return res.count || 0;
+}
+
+/** «Будет отменено N будущих тренировок, выполненные останутся» (n < 0 — the count is unknown) @param {number} n */
+export function unassignConfirmText(n) {
+  if (n < 0) return 'Незапущенные будущие тренировки по плану будут отменены, выполненные останутся';
+  if (!n) return 'Будущих тренировок по плану нет — пакет будет закрыт, выполненные тренировки останутся';
+  return `Будет ${plural(n, ['отменена', 'отменено', 'отменено'])} ${n} ${plural(n, ['будущая тренировка', 'будущих тренировки', 'будущих тренировок'])}, выполненные останутся`;
+}
+
+/** @param {{ cancelled?: number, kept?: number } | null} res */
+export function unassignedText(res) {
+  const c = res?.cancelled || 0;
+  return c ? `Назначение снято: ${plural(c, ['отменена', 'отменено', 'отменено'])} ${c} ${plural(c, ['тренировка', 'тренировки', 'тренировок'])}` : 'Назначение снято';
+}
+
+/**
+ * The clients picker of «Назначить клиенту»: active clients; one with an active package is disabled (owner's В3).
+ * @param {{ clients: { id: string, name: string }[], busyIds?: string[], picked?: string[], busy?: boolean }} o
+ */
+export function clientPickerHtml({ clients, busyIds = [], picked = [], busy = false }) {
+  const taken = new Set(busyIds), chosen = new Set(picked);
+  const rows = clients.map((c) => {
+    const off = taken.has(c.id);
+    return `<li class="pkg-client${off ? ' pkg-client--off' : ''}"><label><input type="checkbox" data-pkg-client="${esc(c.id)}"${off ? ' disabled' : ''}${!off && chosen.has(c.id) ? ' checked' : ''}${busy ? ' disabled' : ''}>
+   <span>${esc(c.name || 'Клиент')}</span></label>${off ? '<span class="mut" data-pkg-client-busy>Завершите текущий пакет</span>' : ''}</li>`;
+  }).join('');
+  const free = clients.filter((c) => !taken.has(c.id)).length;
+  return `<section class="card pkg-card pkg-clients-pick" data-pkg-clients-pick role="group" aria-labelledby="pkg-pick-h"><h2 id="pkg-pick-h">Кому назначить</h2>
+ ${clients.length ? `<ul class="pkg-client-list">${rows}</ul>` : '<p class="mut">Активных клиентов пока нет — пригласите клиента в разделе «Мои подопечные».</p>'}
+ ${clients.length && !free ? '<p class="mut">У всех клиентов уже есть активный пакет.</p>' : ''}</section>`;
+}
+
+/**
+ * «Клиенты пакета» in the package card: who has an active copy, left of total, the end, paid; «Снять назначение»
+ * with the confirmation (owner's В5).
+ * @param {{ rows: any[], confirm?: { packageId: string, future: number | null } | null, busy?: boolean, message?: string, assignHref?: string }} o
+ */
+export function templateClientsHtml({ rows, confirm = null, busy = false, message = '', assignHref = '' }) {
+  const dis = busy ? ' disabled' : '';
+  const list = rows.map((r) => {
+    const open = confirm && confirm.packageId === r.package_id;
+    const meta = [`осталось ${r.sessions_left} из ${r.sessions_total}`, r.ends_on ? `до ${shortRu(r.ends_on)}` : '', r.paid ? 'оплачен' : 'не оплачен'].filter(Boolean).join(' · ');
+    return `<li class="pkg-tc" data-pkg-tc="${esc(r.package_id)}"><div class="pkg-tc-main"><b>${esc(r.client_name || 'Клиент')}</b><span class="mut">${esc(meta)}</span></div>
+   ${open ? `<div class="pkg-tc-confirm" role="alert"><p>${confirm.future === null ? 'Считаем будущие тренировки…' : esc(unassignConfirmText(confirm.future))}</p>
+    <div class="row"><button type="button" class="danger" data-pkg-unassign-confirm="${esc(r.package_id)}"${dis}${confirm.future === null ? ' disabled' : ''}>Снять назначение</button><button type="button" data-pkg-unassign-cancel${dis}>Отмена</button></div></div>`
+    : `<button type="button" data-pkg-unassign="${esc(r.package_id)}"${dis}>Снять назначение</button>`}</li>`;
+  }).join('');
+  return `<section class="pkg-tclients" data-pkg-clients><h3>Клиенты пакета</h3>${message ? `<p class="pkg-message" role="alert">${esc(message)}</p>` : ''}
+ ${rows.length ? `<ul class="pkg-tc-list">${list}</ul>` : '<p class="mut" data-pkg-clients-none>Пакет пока никому не назначен.</p>'}
+ ${assignHref ? `<a class="btnlink" href="${esc(assignHref)}" data-pkg-assign-many>＋ Назначить клиенту</a>` : ''}</section>`;
+}
+
+/**
+ * How many clients have an active copy of each template: { template id: n } (the «Мои пакеты» tiles).
+ * @param {any} sb @returns {Promise<Record<string, number>>}
+ */
+export async function countActiveCopies(sb) {
+  const rows = unwrap(await sb.from('client_packages').select('template_id, status').eq('status', 'active').not('template_id', 'is', null)) || [];
+  /** @type {Record<string, number>} */ const m = {};
+  for (const r of rows) if (r.template_id && r.status === 'active') m[r.template_id] = (m[r.template_id] || 0) + 1;
+  return m;
 }
