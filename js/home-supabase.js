@@ -34,6 +34,7 @@ import * as checkinsView from './supabase/checkins.js';
 import * as exerciseVideoView from './supabase/exercise-video.js';
 import * as trainerWeekView from './supabase/trainer-week.js';
 import * as packageTemplatesView from './supabase/package-templates.js';
+import * as packageAssignView from './supabase/package-assign.js';
 
 const $ = (id) => document.getElementById(id);
 const authBox = $('dba-auth');
@@ -705,6 +706,9 @@ win().dbaTrainerWeekApi = dba.trainerWeek;
 // Раунд 5, v1.25.0 (DBA-M16): «Мои тренировки» и «Мои пакеты» в базе (флаг packageTemplates).
 win().dbaTemplates = packageTemplatesView;
 win().dbaTemplatesApi = dba.packageTemplates;
+// Раунд 5, v1.26.0 (DBA-M16): назначение пакета клиенту (флаг packageAssign).
+win().dbaPackageAssign = packageAssignView;
+win().dbaPackageAssignApi = dba.packageAssign;
 // Раунд 3, этап 3: M19-2 club mode (pure views + bound services).
 win().dbaClub = clubView;
 win().dbaClubApi = dba.club;

@@ -34,6 +34,7 @@ import * as reportLinks from './report-links.js';
 import * as checkins from './checkins.js';
 import * as trainerWeek from './trainer-week.js';
 import * as packageTemplates from './package-templates.js';
+import * as packageAssign from './package-assign.js';
 import * as voiceUtils from './voice-utils.js';
 import { VoiceRecorder } from './voice-recorder.js';
 
@@ -57,7 +58,9 @@ const PURE = new Set(['macrosForPortion', 'caloriesFromMacros', 'validateSet', '
   'normalizeReviewItem', 'waitingText', 'reviewSummaryLines', 'reviewItemHtml', 'reviewQueueHtml', 'sessionReviewHtml',
   'sessionTimeValue', 'sessionTimeIso', 'reminderSettingsHtml', 'sessionTimeHtml', 'reminderNotificationText', 'reminderErrorMessage',
   'isoDay', 'isoWeek', 'weekMonday', 'weekFromParam', 'weekDays', 'shiftWeek', 'dayText', 'weekTitle', 'calendarStatus', 'weekSummary', 'timeText', 'calendarHref', 'trainerWeekHtml', 'rescheduleHtml', 'calendarErrorMessage',
-  'workoutFromTemplate', 'packageFromRow', 'templateErrorMessage', 'packageFieldsFromForm', 'packageTermsText', 'importPlan', 'importResultText']);
+  'workoutFromTemplate', 'packageFromRow', 'templateErrorMessage', 'packageFieldsFromForm', 'packageTermsText', 'importPlan', 'importResultText',
+  'addDays', 'proposeSchedule', 'endsOnFor', 'scheduleProblem', 'schedulePayload', 'assignErrorMessage', 'packagePlaqueHtml', 'templatePickerHtml',
+  'assignFormHtml', 'nextAssignDraft', 'assignDraftFromTemplate', 'assignedText', 'packageAssignedNotificationText']);
 
 /** @param {Record<string, any>} mod */
 const bind = (mod) => Object.fromEntries(
@@ -93,4 +96,5 @@ export const dba = {
   checkins: bind(checkins),
   trainerWeek: bind(trainerWeek),
   packageTemplates: bind(packageTemplates),
+  packageAssign: bind(packageAssign),
 };
