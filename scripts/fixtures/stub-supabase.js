@@ -261,6 +261,18 @@ export function createClient() {
         S.tables.package_templates.unshift(copy);
         return { data: copy.id, error: null };
       }
+      // раунд 5 (DBA-M16, v1.26.0): assign_package — a copy per client in S.tables.client_packages.
+      if (fn === 'assign_package' && S.tables && S.tables.client_packages) {
+        if (S.assignError) return { data: null, error: S.assignError };
+        const packages = args.p_client_ids.map((client_id) => {
+          const row = { id: `cp-new-${(S.tplSeq = (S.tplSeq || 0) + 1)}`, trainer_id: S.user?.id, client_id, title: args.p_title, sessions_total: args.p_sessions_total, sessions_used: 0,
+            starts_on: args.p_starts_on, ends_on: args.p_ends_on, paid_at: args.p_paid ? new Date().toISOString() : null, note: args.p_note, status: 'active', closed_at: null,
+            template_id: args.p_template_id, created_at: new Date().toISOString() };
+          S.tables.client_packages.unshift(row);
+          return { client_id, package_id: row.id };
+        });
+        return { data: { packages, sessions: (args.p_schedule || []).length * packages.length }, error: null };
+      }
       return (S.rpc || {})[fn] || { data: [], error: null };
     },
     functions: { invoke: async (name, { body }) => { S.calls.push(['invoke', name, body]); const r = (S.functions || {})[body.action || 'token']; return r || { data: {}, error: null }; } },

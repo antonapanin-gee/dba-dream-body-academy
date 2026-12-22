@@ -2964,6 +2964,125 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     await ctx.close();
   }
 }
+// PA. Раунд 5 (DBA-M16 v1.26.0, флаг packageAssign): «＋ Новый пакет» в карточке клиента — пакеты из «Мои пакеты»,
+// форма с планом (каждые N дней, даты по строкам), assign_package, плашка «Пакет: … · осталось N занятий»;
+// «＋ Создать новый пакет» — прежняя форма; флаг выключен — прежняя форма сразу.
+{
+  const now = new Date();
+  const day = (d) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const tables = () => ({
+    trainer_clients: [{ id: 'la1', status: 'active', started_at: '2026-12-14T10:00:00Z', client: { id: 'ca1', full_name: 'Анна Пакет' } }],
+    client_packages: [],
+    exercises: [{ id: 'ae1', name: 'Присед', name_en: '', owner_id: null, muscle_group: 'Ноги', muscle_groups: ['legs'], is_archived: false, video_url: null }],
+    workout_templates: [
+      { id: 'aw1', title: 'Ноги', is_draft: false, is_archived: false, updated_at: '2026-12-21T10:00:00Z', workout_template_exercises: [{ id: 'awe1', position: 1, exercise_id: 'ae1', target_sets: 3, target_reps: 10, exercises: { name: 'Присед' } }] },
+      { id: 'aw2', title: 'Спина', is_draft: false, is_archived: false, updated_at: '2026-12-21T09:00:00Z', workout_template_exercises: [{ id: 'awe2', position: 1, exercise_id: 'ae1', target_sets: 2, target_reps: 12, exercises: { name: 'Присед' } }] }],
+    package_templates: [
+      { id: 'ap1', title: 'Старт', sessions_total: 3, valid_days: 10, note: 'Без пропусков', is_active: true, updated_at: '2026-12-21T10:00:00Z',
+        package_template_workouts: [{ position: 1, workout_template_id: 'aw1' }, { position: 2, workout_template_id: 'aw2' }] },
+      { id: 'ap2', title: 'Выключенный', sessions_total: 2, valid_days: null, note: null, is_active: false, updated_at: '2026-12-20T10:00:00Z',
+        package_template_workouts: [{ position: 1, workout_template_id: 'aw1' }] }],
+  });
+  const progress = { data: { client_id: 'ca1', upcoming: [], recent: [], weight: [], weeks: [], streak_weeks: 0 }, error: null };
+  const trainer = { id: 'ta1', email: 'ta1@example.com', user_metadata: {} };
+  const profile = { id: 'ta1', account_role: 'trainer', full_name: 'Тренер А', trainer_verified_at: '2026-12-01T00:00:00Z' };
+  const dates = (page) => page.$$eval('[data-plan-row]', (els) => els.map((e) => e.value));
+  for (const width of [1280, 390]) {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/ca1', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables(), rpc: { get_trainee_progress: progress } });
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-pkg-none]').waitFor({ timeout: 10000 });
+    check(`PA ${width}px: no active package — no plaque`, await page.locator('[data-pkg-plaque]').count() === 0);
+    await page.click('[data-pkg-action="new"]');
+    await page.locator('[data-pkg-template="ap1"]').waitFor({ timeout: 8000 });
+    const pick = await page.textContent('[data-pkg-pick]');
+    check(`PA ${width}px: «＋ Новый пакет» lists the active templates with sessions and term`, pick.includes('Старт') && pick.includes('3 занятия · 10 дней')
+      && await page.locator('[data-pkg-template="ap2"]').count() === 0, pick);
+    // «＋ Создать новый пакет» = the old form; «Отмена» back
+    await page.click('[data-pkg-action="blank"]');
+    await page.locator('form[data-pkg-form="new"]').waitFor({ timeout: 8000 });
+    check(`PA ${width}px: «＋ Создать новый пакет» opens the old empty form`, true);
+    await page.click('form[data-pkg-form] [data-pkg-action="cancel"]');
+    await page.click('[data-pkg-action="new"]');
+    await page.click('[data-pkg-template="ap1"]');
+    await page.locator('form[data-pkg-assign-form]').waitFor({ timeout: 8000 });
+    const titles = await page.$$eval('.pkg-plan-title', (els) => els.map((e) => e.textContent));
+    check(`PA ${width}px: the form is prefilled — title, 3 sessions, today, end = +9, the note`, await page.inputValue('#pa-title') === 'Старт' && await page.inputValue('#pa-total') === '3'
+      && await page.inputValue('#pa-start') === day(0) && await page.inputValue('#pa-end') === day(9) && await page.inputValue('#pa-note') === 'Без пропусков');
+    check(`PA ${width}px: the plan — the workouts in a cycle, every 2 days`, JSON.stringify(titles) === '["Ноги","Спина","Ноги"]'
+      && JSON.stringify(await dates(page)) === JSON.stringify([day(0), day(2), day(4)]), `${titles} ${await dates(page)}`);
+    await page.fill('#pa-every', '3');
+    await page.dispatchEvent('#pa-every', 'change');
+    await page.waitForFunction((d) => document.querySelectorAll('[data-plan-row]')[2]?.value === d, day(6), { timeout: 5000 });
+    check(`PA ${width}px: «Каждые 3» moves the dates`, JSON.stringify(await dates(page)) === JSON.stringify([day(0), day(3), day(6)]));
+    await page.fill('[data-plan-row="1"]', day(4));
+    await page.dispatchEvent('[data-plan-row="1"]', 'change');
+    await page.evaluate(() => render());
+    check(`PA ${width}px: a row date is editable and survives a redraw`, (await dates(page))[1] === day(4));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `package-assign-form-${width}.png`), fullPage: true });
+    check(`PA ${width}px: the form fits the screen`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.fill('#pa-end', day(5));
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    await page.locator('[data-pkg-assign] .pkg-message').waitFor({ timeout: 5000 });
+    check(`PA ${width}px: a workout after the end is explained, nothing is sent`, (await page.textContent('[data-pkg-assign] .pkg-message')).includes('позже окончания')
+      && !(await calls(page)).some(([k]) => k === 'rpc.assign_package'));
+    await page.fill('#pa-end', day(9));
+    await page.check('#pa-paid');
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    const args = await page.waitForFunction(() => window.__stub.calls.find(([k]) => k === 'rpc.assign_package')?.[1], null, { timeout: 8000 }).then((h) => h.jsonValue());
+    check(`PA ${width}px: «Назначить пакет» — assign_package(template, [client], fields, plan)`, args.p_template_id === 'ap1' && JSON.stringify(args.p_client_ids) === '["ca1"]'
+      && args.p_sessions_total === 3 && args.p_starts_on === day(0) && args.p_ends_on === day(9) && args.p_paid === true && args.p_note === 'Без пропусков'
+      && JSON.stringify(args.p_schedule) === JSON.stringify([{ workout_template_id: 'aw1', scheduled_on: day(0) }, { workout_template_id: 'aw2', scheduled_on: day(4) },
+        { workout_template_id: 'aw1', scheduled_on: day(6) }]), JSON.stringify(args));
+    await page.locator('[data-pkg-plaque]').waitFor({ timeout: 8000 });
+    check(`PA ${width}px: the plaque «Пакет: Старт · осталось 3 занятия» in the card header`, (await page.textContent('[data-pkg-plaque]')).includes('Пакет: Старт · осталось 3 занятия')
+      && (await page.textContent('#toast')).includes('Пакет «Старт» назначен: 3 тренировки в плане'), await page.textContent('#toast'));
+    check(`PA ${width}px: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // the server refuses (the client got a package elsewhere meanwhile): the message, the form stays
+  {
+    const { page, ctx, errors } = await open(BASE + '#/trainees/ca1', { hashValid: true, user: trainer, storedSession: true, profile, tables: tables(), rpc: { get_trainee_progress: progress },
+      assignError: { code: 'P0001', message: 'active_package_exists', details: 'ca1' } });
+    await page.locator('[data-pkg-none]').waitFor({ timeout: 10000 });
+    await page.click('[data-pkg-action="new"]');
+    await page.click('[data-pkg-template="ap1"]');
+    await page.click('form[data-pkg-assign-form] button[type="submit"]');
+    await page.locator('[data-pkg-assign] .pkg-message').waitFor({ timeout: 8000 });
+    check('PA refused: «У клиента уже есть активный пакет — завершите текущий пакет»', (await page.textContent('[data-pkg-assign] .pkg-message')).includes('завершите текущий пакет'));
+    check('PA refused: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // the client sees the plaque on «Мои тренировки»
+  {
+    const cuser = { id: 'ca1', email: 'ca1@example.com', user_metadata: { account_role: 'client' } };
+    const t = tables();
+    t.client_packages = [{ id: 'cpa', trainer_id: 'ta1', client_id: 'ca1', title: 'Старт', sessions_total: 3, sessions_used: 1, starts_on: day(0), ends_on: day(9), paid_at: null, note: null, status: 'active', closed_at: null, created_at: '2026-12-21T10:00:00Z' }];
+    t.trainer_clients = [{ id: 'la1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'ta1', full_name: 'Тренер А', avatar_url: null } }];
+    const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: cuser, storedSession: true, profile: { id: 'ca1', account_role: 'client', full_name: 'Анна', timezone: 'UTC' },
+      tables: t, rpc: { get_trainee_progress: progress, get_last_exercise_fact: { data: null, error: null } } });
+    await page.locator('[data-pkg-plaque]').waitFor({ timeout: 10000 });
+    check('PA client: «Пакет: Старт · осталось 2 занятия» on «Мои тренировки»', (await page.textContent('[data-pkg-plaque]')).includes('Пакет: Старт · осталось 2 занятия'));
+    check('PA client: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+  // flag off: «＋ Новый пакет» opens the old form at once, no plaque
+  {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://esm.sh/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await page.route('**/js/features.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.DBA_FEATURES = Object.freeze({ foodCatalogue: false, payments: true, packageTemplates: true, packageAssign: false });' }));
+    await page.addInitScript((st) => { window.__stub = st; }, { hashValid: true, user: trainer, storedSession: true, profile, tables: tables(), rpc: { get_trainee_progress: progress } });
+    await page.goto(BASE + '#/trainees/ca1');
+    await page.locator('[data-pkg-none]').waitFor({ timeout: 10000 });
+    await page.click('[data-pkg-action="new"]');
+    await page.locator('form[data-pkg-form="new"]').waitFor({ timeout: 8000 });
+    check('PA flag off: «＋ Новый пакет» opens the old form, no template list', await page.locator('[data-pkg-pick]').count() === 0);
+    check('PA flag off: no page errors', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r).length;

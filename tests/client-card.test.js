@@ -172,6 +172,7 @@ function runClientCard({ trainer, progress }) {
     const intakeReminder=()=>'';
     const photoReminder=()=>'';
     const myPackageBlock=()=>''; // раунд 3, этап 2 (M16): «Мой пакет» — tests/packages.test.js
+    const myPackagePlaque=()=>''; // раунд 5 (M16 v1.26.0): плашка пакета — tests/package-assign.test.js
     const uiFlag=()=>false; // раунд 3, этап 3 (M18): «Отчёт о прогрессе» link — scenario RP
     const clientClubBlock=()=>''; // раунд 3, этап 3 (M19-2): club notice — scenario CL
     const clientCheckinBlock=()=>''; // раунд 4, этап 2, п. 4 (DBA-M21): «Чек-ин на сегодня» — scenario CI
