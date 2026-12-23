@@ -259,6 +259,11 @@ try {
       }
       if (groupOpts.some(([v]) => v === '_none')) {
         await page.selectOption('#dba-fav-muscle', '_none');
+        // Like the named group above, wait for the filtered list before reading it.
+        await page.waitForFunction((name) =>
+          document.querySelector('#dba-fav-muscle')?.value === '_none' &&
+          [...document.querySelectorAll('#dba-fav-list .dba-draft-name')].some(el => el.textContent === name),
+          ownName, { timeout: 10000 });
         check('«Без группы» holds the own exercise created without a group', (await favNames()).includes(ownName), (await favNames()).join(' | '));
       }
       await page.selectOption('#dba-fav-muscle', '');
