@@ -612,6 +612,7 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
  .report-sheet{border:0;border-radius:0;padding:0;margin:0;max-width:none}.report-kpis{grid-template-columns:repeat(4,1fr)}}
 .session-time-form{align-items:end;flex-wrap:wrap;margin:var(--space-2) 0}.session-time-form input{width:auto}.session-time{margin:var(--space-2) 0}
 </style><script src="js/features.js"></script>
+<link rel="stylesheet" href="assets/design-v2.css">
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -620,6 +621,7 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
  <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
+<script src="js/design-v2.js"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -3534,6 +3536,9 @@ function render(){
  const catalogVisible=route.type==='catalogue'||route.type==='favorites';
  $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
  $('app').innerHTML=routeContent(route);
+ window.dbaV2?.render({route,role:user?.role,
+  progress:route.type==='client'&&user?.role==='client'&&myCard.userId===user.id&&myCard.status==='ready'?myCard.progress:null,
+  club:route.type==='club'&&user?.role==='club'&&clubOn()&&clubUi.uid===user.id&&clubUi.status==='ready'?clubUi.overview:null});
  centerWeekStrips();
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
 }

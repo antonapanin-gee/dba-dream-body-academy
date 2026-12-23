@@ -1,0 +1,49 @@
+// DBA-M15. Exercise the same classic script the two entry points include.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const read = name => readFileSync(new URL('../'+name,import.meta.url),'utf8');
+function shell(flags) {
+  const window = /** @type {any} */ ({DBA_FEATURES: flags});
+  const document = {documentElement:{classList:{add(){}}},body:{prepend(){}},
+    getElementById(){return null},createElement(){return {}},addEventListener(){}};
+  runInNewContext(read('js/design-v2.js'),{window,document});
+  return window.dbaV2;
+}
+test('M15: classic entry points survive missing/disabled design flag',()=>{
+  for(const flags of [undefined,{}, {designV2:false}])assert.equal(shell(flags),undefined);
+  for(const p of ['index.html','account.html']){
+    const page=read(p);
+    assert.ok(page.indexOf('js/features.js')<page.indexOf('js/design-v2.js'));
+    assert.match(page,/window\.dbaV2\?\.render/);
+  }
+});
+test('M15: navigation by role respects calendar and club availability',()=>{
+  const v=shell({designV2:true});
+  const links=(role,ready=false)=>JSON.stringify(v.links(role,ready));
+  assert.doesNotMatch(links('client'),/trainees|calendar|admin|review/);
+  assert.doesNotMatch(links('trainer'),/calendar/);
+  assert.match(JSON.stringify(shell({designV2:true,trainerCalendar:true}).links('trainer')),/calendar/);
+  assert.doesNotMatch(links('club'),/trainers|photos|intake/);
+  assert.match(links('club',true),/trainers/);
+  assert.doesNotMatch(links(''),/client|trainer|intake|chat/);
+});
+test('M15: current session wins over upcoming and overdue, no changes to response',()=>{
+  const v=shell({designV2:true});
+  const upcoming=[{id:'old',status:'planned',scheduled_on:'2026-11-10'},
+    {id:'today',status:'planned',scheduled_on:'2026-12-23'},
+    {id:'x/y',status:'in_progress',title:'<img onerror=bad>'}];
+  const result=v.clientDashboard({upcoming,recent:[]},new Date(2026,11,23));
+  assert.match(result,/sessions\/x%2Fy/);
+  assert.doesNotMatch(result,/<img/);
+  assert.match(result,/Продолжить/);
+  assert.equal(result.match(/data-v2-day=/g).length,7);
+  assert.equal(v.upcoming(upcoming.slice(0,2),'2026-12-23')[0].id,'today');
+  assert.equal(upcoming[0].id,'old');
+});
+test('M15: no fabricated sessions, package, or progress for a new client',()=>{
+  const html=shell({designV2:true}).clientDashboard({upcoming:[],recent:[],weeks:[]});
+  assert.match(html,/Нет назначений/);
+  assert.doesNotMatch(html,/sessions\/|За 4 недели|Пакет|undefined/);
+});

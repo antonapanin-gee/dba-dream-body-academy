@@ -51,6 +51,7 @@ button:disabled{opacity:.6;cursor:default}
 @media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
 </style><script src="js/features.js"></script>
+<link rel="stylesheet" href="assets/design-v2.css">
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -62,6 +63,7 @@ button:disabled{opacity:.6;cursor:default}
     <a href="./#/catalogue">Каталог упражнений</a><a href="account.html" aria-current="page">Аккаунт</a>
   </nav>
 </aside>
+<script src="js/design-v2.js"></script>
 <main id="account-main">
   <p id="status" data-state="loading">Подключение к Supabase…</p>
 
@@ -219,12 +221,13 @@ function renderNav(role) {
   const navEl = $('account-nav');
   navEl.innerHTML = navLinksHtml(role);
   navEl.dataset.role = role || '';
+  window.dbaV2?.render({role,route:{type:'account'},account:true});
 }
 async function render() {
   const session = await dba.auth.getSession();
   $('signed-out').hidden = !!session;
   $('signed-in').hidden = !session;
-  if (!session) { renderNav(''); setStatus('Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
+  if (!session) { renderNav(''); setStatus(window.dbaV2 ? 'Войдите или зарегистрируйтесь' : 'Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
   me = await dba.auth.getMyProfile();
   renderNav(me?.account_role);
   // getUser (not the cached session) carries new_email while a change waits for its link.

@@ -94,4 +94,6 @@ window.DBA_FEATURES = Object.freeze({
   // подтверждением «Будет отменено N будущих тренировок, выполненные останутся». Нужен packageAssign.
   // false = карточка пакета как в v1.25.0.
   packageAssignMany: true,
+  // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
+  designV2: false,
 });

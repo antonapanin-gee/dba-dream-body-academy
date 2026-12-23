@@ -1,0 +1,103 @@
+/* DBA-M15. The classic shell remains the fallback when designV2 is off. */
+.design-v2{--lime:#c0f657;--ink:#191d19;--line:#e2e6df;--paper:#f5f6f3;--sub:#586255;scroll-padding:86px 0}
+.design-v2 body{background:var(--paper);color:var(--ink);font:16px/1.48 system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 0 calc(80px + env(safe-area-inset-bottom))}
+.design-v2 :is(main,#dba-catalogue){max-width:1170px;padding:76px clamp(15px,3.4vw,48px) 28px;overflow-wrap:anywhere}
+.design-v2 :is(h1,h2,h3){line-height:1.2;letter-spacing:-.035em}
+.design-v2 h1{font-size:clamp(25px,3vw,38px)}
+.design-v2 h2{font-size:clamp(20px,2vw,23px)}
+.design-v2 .card,.v2-week{min-width:0;background:#fff;border:1px solid var(--line);border-radius:21px;padding:clamp(16px,2vw,26px);box-shadow:0 2px 3px #20282003}
+.design-v2 .grid>.card{margin:0}
+.design-v2 .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.design-v2 .mut,.design-v2 label{color:var(--sub);font-size:14px}
+.design-v2 :is(input,textarea,select){font-size:16px;border-radius:12px}
+.design-v2 :is(button,.btnlink):not(.menu-toggle){border-radius:12px;min-height:44px}
+.design-v2 :is(button.pri,.btnlink:not(.btnlink--ghost),.set-row[data-done=true] .set-num){background:var(--lime);border-color:#a4d946;color:var(--ink);font-weight:700}
+.design-v2 :focus-visible{outline:3px solid #538902;outline-offset:3px}
+.design-v2 :is(.wk-bar-val,.wk-date,.cal-chip,.set-fields label,.session-row-date){font-size:13px}
+.design-v2 .set-fields input{font-weight:650;text-align:center;font-size:19px}
+.design-v2 .rest-timer{background:var(--paper);border:1px solid var(--line);border-radius:15px}
+.design-v2 .run-progress span{background:#93ce2a}
+.design-v2 .toast{bottom:calc(90px + env(safe-area-inset-bottom));max-width:90vw;z-index:39}
+.design-v2 :is(.drawer,.drawer-backdrop){z-index:50}
+.design-v2 .drawer{z-index:51}
+.design-v2 #menu-toggle{position:absolute;top:11px;right:max(15px,3vw);width:44px;height:44px;border:1px solid var(--line);border-radius:50%;box-shadow:none}
+.design-v2 .drawer a{min-height:44px}
+.design-v2 .client-head{margin-top:5px}
+.design-v2 .client-head-name{margin-top:6px}
+.design-v2 .pkg-plaque{padding:16px 20px;border-radius:16px;background:#1a211a;color:#fff}
+.design-v2 .pkg-plaque b{color:var(--lime)}
+.design-v2 .chat-composer{padding-bottom:6px}
+.design-v2 #account-main{max-width:1020px}
+.design-v2 #status[data-state=signed-out]{background:none;font-weight:650;font-size:21px;margin:0 0 18px;padding:0;color:var(--ink)}
+.design-v2 :is(#signed-out,#signed-in) .card{border-radius:20px}
+.design-v2 .club-table{font-size:14px}
+.design-v2 [data-club-clients],.design-v2 [data-club-dashboard]{overflow-x:auto}
+#v2-shell svg,.v2-hero svg,.v2-actions svg,.v2-week svg,.v2-features svg{width:22px;height:22px;flex:none}
+.v2-brand{display:flex;align-items:center;gap:9px;color:var(--ink);font:italic 1000 26px/1 Arial,sans-serif;-webkit-text-stroke:1px;letter-spacing:-2px;text-decoration:none;position:absolute;left:max(20px,4vw);top:19px}
+.v2-brand i{width:21px;height:20px;transform:skew(-20deg);background:linear-gradient(90deg,#9dd928 25%,transparent 25% 37%,#9dd928 37% 62%,transparent 62% 75%,#9dd928 75%)}
+#v2-shell nav{background:#fff;position:fixed;bottom:0;left:0;right:0;display:flex;gap:2px;z-index:31;border-top:1px solid var(--line);padding:6px 5px calc(6px + env(safe-area-inset-bottom))}
+#v2-shell nav :is(a,button){font:600 12px/1.2 system-ui,sans-serif;flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-decoration:none;position:relative;color:#50594d;border:0;background:none;padding:8px 1px;min-width:0;border-radius:13px;min-height:56px}
+#v2-shell nav :is(a,button):hover{background:#eef2ea}
+#v2-shell nav [aria-current=page]{background:#e7f8cb;color:var(--ink)}
+#v2-unread{position:absolute;top:0;right:10%;background:var(--ink);color:white;padding:2px 6px;border-radius:18px;font-size:12px}
+.v2-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:18px 0}
+.v2-date,.v2-week small{font-size:14px;color:var(--sub);display:block}
+.v2-date:first-letter{text-transform:uppercase}
+.v2-hero{display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:20px;min-height:282px;border-radius:22px;padding:clamp(21px,3vw,42px);background:linear-gradient(90deg,#0d100ef7 0%,#0d100eac 46%,#0d100e08 84%),url(dba-training.webp) 69% center/cover #131713;color:white;overflow-wrap:anywhere}
+.v2-hero :is(h1,h2){font-size:clamp(33px,3.6vw,52px);line-height:1.04;margin:0;max-width:73%;letter-spacing:-.045em;color:white}
+.v2-hero .v2-label{display:flex;align-items:center;gap:8px;font-size:13px;text-transform:uppercase;font-weight:700;letter-spacing:.07em;color:var(--lime)}
+.v2-hero .v2-cta,.v2-actions .v2-cta{background:var(--lime);border:0;color:var(--ink);font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 18px;font-weight:700;text-decoration:none;border-radius:14px;min-height:50px}
+.v2-hero .v2-cta:hover{background:#aff332}
+.v2-hero :focus-visible{outline-color:white}
+.v2-week h2{margin:0}
+.v2-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:18px 0 12px}
+.v2-days button{padding:9px 0;display:grid;justify-items:center;gap:6px;border:0;background:none;color:var(--ink);font-size:16px;font-weight:700;line-height:1.25}
+.v2-days span{font-size:13px;font-weight:500;text-transform:capitalize}
+.v2-days button:hover{background:#eff2ed}
+.v2-days [aria-pressed=true]{background:var(--lime)}
+.v2-days i{width:5px;height:5px;border-radius:50%}
+.v2-days .marked{background:#3b571b}
+.v2-week a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:650;padding:12px 0}
+.v2-week a svg{border-radius:13px;background:#e5f6cc;width:44px;height:44px;padding:11px}
+.v2-week small{font-weight:400}
+.v2-stat{border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:14px;padding-top:12px;margin-top:7px;color:var(--sub)}
+.v2-stat b{font-size:22px;color:var(--ink)}
+.v2-landing{min-height:390px;background-position:70% center}
+.v2-landing h1{font-size:clamp(36px,4.6vw,64px);max-width:100%}
+.v2-landing p{max-width:min(390px,75%);margin:0;text-shadow:0 1px 5px black}
+.v2-landing .v2-directory{color:white;min-height:44px;display:flex;align-items:center}
+.v2-features{margin:20px 0}
+.v2-features svg{background:#e6f8cb;width:46px;height:46px;padding:11px;border-radius:13px}
+.v2-features p{margin:0;color:var(--sub)}
+.v2-stripe{margin:20px 0;min-height:235px;background:linear-gradient(90deg,#1b211b 45%,transparent),repeating-linear-gradient(112deg,#1b211b 0 37px,#36452c 37px 59px)}
+.v2-stripe h2{max-width:100%}
+.v2-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin:16px 0}
+.v2-actions .v2-cta{background:white;border:1px solid var(--line);font-size:15px;padding:14px 6px}
+.v2-actions .v2-cta:hover{background:#e6f8cb}
+@media(min-width:960px){
+ .design-v2 body{padding:0 0 0 208px}
+ #v2-shell{position:fixed;inset:0 auto 0 0;width:208px;background:white;border-right:1px solid var(--line);padding:24px 14px;overflow:auto;z-index:29}
+ #v2-shell .v2-brand{position:static;margin:0 14px 33px}
+ #v2-shell nav{position:static;display:grid;border:none;padding:0;gap:6px}
+ #v2-shell nav :is(a,button){flex-direction:row;justify-content:flex-start;gap:13px;padding:14px;font-size:15px;min-height:52px}
+ #v2-shell nav [aria-current=page]{background:var(--lime)}
+ #v2-unread{position:static;margin-left:auto}
+ .design-v2 #menu-toggle{position:fixed}
+ .design-v2 .toast{bottom:18px}
+ .design-v2 :is(main,#dba-catalogue){padding-top:64px}
+ .v2-grid{grid-template-columns:minmax(0,1.55fr) minmax(295px,1fr)}
+ .v2-landing{min-height:430px}
+}
+@media(max-width:600px){
+ .v2-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v2-landing{background-image:linear-gradient(90deg,#0d100eed,#0d100e9c 58%,#0d100e14),url(dba-training.webp)}
+ .design-v2 .set-row{grid-template-columns:28px minmax(0,1fr);grid-template-areas:"num fields" ". plan" ". was" ". actions";gap:8px}
+ .design-v2 .set-actions .set-btn{width:100%}
+ .design-v2 .set-fields :is(input,select){padding:8px 4px;min-width:0}
+ .design-v2 .set-fields label{min-width:0}
+ .design-v2 .client-head-actions{flex-wrap:wrap}
+ .design-v2 .grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:370px){#v2-shell nav :is(a,button){font-size:11px}.v2-actions .v2-cta{font-size:14px;gap:5px}}
+@media print{#v2-shell,.design-v2 #menu-toggle{display:none}.design-v2 body{padding:0}}
+
