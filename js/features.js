@@ -95,5 +95,5 @@ window.DBA_FEATURES = Object.freeze({
   // false = карточка пакета как в v1.25.0.
   packageAssignMany: true,
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
-  designV2: false,
+  designV2: true,
 });
