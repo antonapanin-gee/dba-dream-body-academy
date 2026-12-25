@@ -78,8 +78,9 @@ window.DBA_FEATURES = Object.freeze({
   // «Перенести» in the opened workout. false = no menu item, no screen, no «Перенести» (the server
   // function stays).
   trainerCalendar: true,
-  // DBA-M11. Включать после миграции и разрешения записи на сервере.
-  rolloutControls: false,
+  // DBA-M11. Панель администратора платформы. Право управления проверяет сервер.
+  rolloutControls: true,
+  // Кнопки записи у тренеров и клиентов включаются отдельно.
   selfBooking: false,
   // M11 + M12. Требует самозаписи и обеих серверных миграций.
   bookingWaitlist: false,
