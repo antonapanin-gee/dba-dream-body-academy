@@ -115,7 +115,7 @@ try {
     const settings = await dbQuery('select enabled from private.workout_version_settings where singleton');
     check('M05: version capture enabled', settings?.length === 1 && settings[0].enabled === true);
   }
-  const releasedFeatures = ['homeV21', 'compactSets', 'exerciseHistoryV21', 'clientCardV21', 'clubTeamV21', 'multiWeekPrograms', 'workoutVersions'];
+  const releasedFeatures = ['homeV21', 'compactSets', 'exerciseHistoryV21', 'clientCardV21', 'clubTeamV21', 'multiWeekPrograms', 'workoutVersions', 'reviewReplies'];
   check('DBA: released features enabled', releasedFeatures.every(name => flags?.[name] === true));
   if (flags?.selfBooking) {
     const rows = await dbQuery(`select
