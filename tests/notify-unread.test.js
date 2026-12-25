@@ -17,8 +17,8 @@ test('messageWord: russian plural forms', () => {
 test('buildDigestEmail: count + conversation link only', () => {
   const mail = buildDigestEmail({ unreadCount: 3, conversationId: CONV });
   assert.match(mail.subject, /3 сообщения/);
-  assert.ok(mail.text.includes(`https://dba.geepix.art/#/chat/${CONV}`));
-  assert.ok(mail.html.includes(`href="https://dba.geepix.art/#/chat/${CONV}"`));
+  assert.ok(mail.text.includes(`https://app.fitoplatform.com/#/chat/${CONV}`));
+  assert.ok(mail.html.includes(`href="https://app.fitoplatform.com/#/chat/${CONV}"`));
 });
 
 test('buildDigestEmail: honours a custom app url and clamps the count', () => {

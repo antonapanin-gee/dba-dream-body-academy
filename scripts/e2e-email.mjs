@@ -19,7 +19,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_ADMIN_KEY (CI only, masked),
 //      SUPABASE_ACCESS_TOKEN + PROJECT_REF (database checks via the Management API),
-//      APP_URL (redirect target, default https://dba.geepix.art/),
+//      APP_URL (redirect target, default https://app.fitoplatform.com/),
 //      EMAIL_SCOPE=auth — the quick variant: registration and password reset only (1 and 5).
 // Prints only pass/fail lines and non-secret facts (addresses masked). Exit code 1 on failure.
 import { createClient } from '@supabase/supabase-js';
@@ -39,7 +39,7 @@ if (!url || !anonKey || !adminKey || !token || !ref) {
   console.error('SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_ADMIN_KEY, SUPABASE_ACCESS_TOKEN and PROJECT_REF are required');
   process.exit(2);
 }
-const appUrl = process.env.APP_URL || 'https://dba.geepix.art/';
+const appUrl = process.env.APP_URL || 'https://app.fitoplatform.com/';
 const authOnly = process.env.EMAIL_SCOPE === 'auth';
 
 const results = [];

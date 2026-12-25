@@ -50,7 +50,7 @@ export function whenLabel({ startsAt, hasTime, timezone, now = new Date() }) {
  *   trainerName?: string | null, timezone?: string, sessionId: string, appUrl?: string, now?: Date }} input
  * @returns {{ subject: string, text: string, html: string }}
  */
-export function buildReminderEmail({ threshold, startsAt, hasTime, title, trainerName, timezone, sessionId, appUrl = 'https://dba.geepix.art', now }) {
+export function buildReminderEmail({ threshold, startsAt, hasTime, title, trainerName, timezone, sessionId, appUrl = 'https://app.fitoplatform.com', now }) {
   if (threshold !== 'day' && threshold !== 'hour') throw new Error('threshold must be day or hour');
   if (!UUID_RE.test(sessionId)) throw new Error('sessionId must be a uuid');
   const when = whenLabel({ startsAt, hasTime, timezone, now });

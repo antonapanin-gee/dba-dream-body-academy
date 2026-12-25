@@ -101,7 +101,7 @@ on:
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
         type: string
-        default: "https://antonapanin-gee.github.io/dba-dream-body-academy/"
+        default: "https://app.fitoplatform.com/"
       deployed_url:
         description: "e2e: deployed app URL to verify (empty = skip)"
         type: string
@@ -210,7 +210,7 @@ jobs:
             *) echo "SMTP_HOST: another server";; esac
       - name: Deployed site reachability
         run: |
-          for u in https://dba.geepix.art/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
+          for u in https://app.fitoplatform.com/ https://antonapanin-gee.github.io/dba-dream-body-academy/; do
             echo "$u -> $(curl -s -o /dev/null -w '%{http_code} (final: %{url_effective})' -L --max-time 15 "$u")"
           done
 
@@ -398,7 +398,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Owner scenario on the deployed site (invitation -> questionnaire -> own card)
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -442,7 +442,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: «Найти в каталоге» always visible, on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -486,7 +486,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Assigned workout opened and edited from the client card, on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -530,7 +530,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: The client runs a workout (exercise screen, fact, timer, questionnaire), the trainer is notified, on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -567,7 +567,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: «Мои подопечные» sorted by the last activity, inactive clients marked (раунд 4), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -611,7 +611,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: «Ждут разбора» — the trainer's review queue and «Разобрано» (раунд 4, этап 2), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -655,7 +655,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: «Ссылка на отчёт» — a public link to the client's report, opened signed out, then revoked (раунд 4, этап 2, п. 6), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -699,7 +699,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Чек-ины — the trainer schedules, the client answers with a photo, weight goes to «Вес тела» (раунд 4, этап 2, п. 4), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -743,7 +743,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Чек-ины, часть 2 — пропуски, напоминание, «Ждут разбора» (раунд 4, этап 2, п. 4, v1.21.0), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -787,7 +787,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Видео-пример — ссылка тренера, «▶ Как выполнять» у клиента (раунд 4, этап 2, п. 3, v1.22.0), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -833,7 +833,7 @@ jobs:
           set -eo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           for f in index.html account.html js/features.js; do
-            curl --max-time 20 -fsS "https://dba.geepix.art/$f" | cmp - "$f"
+            curl --max-time 20 -fsS "https://app.fitoplatform.com/$f" | cmp - "$f"
           done
       - name: Keys (public key from repo config; admin key masked, CI only)
         id: keys
@@ -907,7 +907,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Календарь тренера — неделя, фильтр, «＋» на день, «Перенести» (раунд 4, этап 2, п. 7, DBA-M11 v1.24.0), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -951,7 +951,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: «Мои тренировки» и «Мои пакеты» в базе — доступ, повторы, срок, копия, перенос из браузера (раунд 5, DBA-M16 v1.25.0), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -995,7 +995,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Назначение пакета клиенту — план, всё или ничего, снятие, плашка (раунд 5, DBA-M16 v1.26.0), on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1039,7 +1039,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: The client's own workouts (two tabs, create, run, «Повторить»), read-only for the trainer, on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1084,7 +1084,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Avatar (правка 6) — upload, crop, Storage rules, shown to the trainer, delete, on the deployed site"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1157,7 +1157,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Security (раунд 3, этап 1) — trainer verification, invitation tokens v2, on the deployed site"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1200,7 +1200,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Progress photos (правка 7) — upload, private bucket, trainer tile and feed, chat, switch, delete, on the deployed site"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1244,7 +1244,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Packages (M16) and workout reminders (M17) on the deployed site — browser, pg_cron, Resend"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1288,7 +1288,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Progress report (M18) on the deployed site — sections, photos by tick, journal, print → PDF"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1332,7 +1332,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "Club mode (M19) on the deployed site — verification, the club screen, admin, client consent, packages, reminders, dashboard, club report"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1375,7 +1375,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Client card «Прогресс» on the deployed site (раунд 2 — working weights list, centred weeks)
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1419,7 +1419,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: "«Показать тренеру» — the client shares an own workout, the trainer opens it from the chat and answers, on the deployed site"
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1463,7 +1463,7 @@ jobs:
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
       - name: Editable profile on the deployed site
         env:
-          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://dba.geepix.art/' }}
+          DEPLOYED_URL: ${{ inputs.deployed_url || 'https://app.fitoplatform.com/' }}
           SHOT_DIR: ${{ runner.temp }}/shots
         run: |
           mkdir -p "$SHOT_DIR"
@@ -1869,10 +1869,20 @@ jobs:
     steps:
       - name: Update site URL and redirect allow-list only
         run: |
-          allow="https://antonapanin-gee.github.io/dba-dream-body-academy/**,https://dba.geepix.art,https://dba.geepix.art/**,https://app.fitoplatform.com,https://app.fitoplatform.com/**,http://127.0.0.1:3000/**,http://localhost:3000/**"
-          body="$(jq -n --arg s "$SITE_URL" --arg a "$allow" '{site_url: $s, uri_allow_list: $a}')"
-          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-               -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{site_url, uri_allow_list}'
+          allow="https://antonapanin-gee.github.io/dba-dream-body-academy/**,https://app.fitoplatform.com,https://app.fitoplatform.com/**,http://127.0.0.1:3000/**,http://localhost:3000/**"
+          # Keep other configured redirects. Never print the live configuration.
+          endpoint="$MGMT/projects/$PROJECT_REF/config/auth"
+          auth="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          body="$(curl -fsS -H "$auth" "$endpoint" | jq -ce --arg s "$SITE_URL" --arg a "$allow" '
+            (.uri_allow_list // "" | split(",") | map(select(length > 0 and
+              (. != "https://dba.geepix.art") and (startswith("https://dba.geepix.art/") | not)))) as $keep |
+            {site_url: $s, uri_allow_list: (($keep + ($a | split(","))) | unique | join(","))}')"
+          curl -fsS -X PATCH -H "$auth" -H "Content-Type: application/json" -d "$body" "$endpoint" >/dev/null
+          curl -fsS -H "$auth" "$endpoint" | jq -e --argjson expected "$body" '
+            (.site_url | rtrimstr("/")) == ($expected.site_url | rtrimstr("/")) and
+            (.uri_allow_list | split(",") | sort) == ($expected.uri_allow_list | split(",") | sort)' >/dev/null
+          echo "PASS  Auth URL settings verified"
+
 
   e2e:
     if: >-

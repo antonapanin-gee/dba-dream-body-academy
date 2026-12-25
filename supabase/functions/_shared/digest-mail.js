@@ -21,7 +21,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * @param {{ unreadCount: number, conversationId: string, appUrl?: string }} input
  * @returns {{ subject: string, text: string, html: string }}
  */
-export function buildDigestEmail({ unreadCount, conversationId, appUrl = 'https://dba.geepix.art' }) {
+export function buildDigestEmail({ unreadCount, conversationId, appUrl = 'https://app.fitoplatform.com' }) {
   const count = Math.max(1, Math.trunc(unreadCount) || 1);
   if (!UUID_RE.test(conversationId)) throw new Error('conversationId must be a uuid');
   const base = String(appUrl).replace(/\/+$/, '');
