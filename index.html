@@ -408,6 +408,20 @@ body.menu-open{overflow:hidden}
 .set-actions{grid-area:actions;display:flex;flex-direction:column;gap:var(--space-1)}
 .set-btn{min-height:44px;white-space:nowrap}
 .set-undo{font-size:12px;padding:var(--space-1) var(--space-2)}
+.compact-sets .rest-timer{position:sticky;top:8px;z-index:3;background:#f3f6ee;padding:8px}
+.compact-sets .rest-timer[data-running=true] :is(.rest-status,.rest-presets){display:none}
+.compact-sets .rest-row{flex-wrap:wrap;justify-content:space-between;gap:5px}
+.compact-sets .rest-row button{padding:8px;min-height:44px}
+.compact-sets .rest-value{font-size:23px}
+.compact-sets .set-row{gap:5px;padding:9px 0;scroll-margin-top:150px}
+.compact-sets .set-fields :is(label,input,select){min-width:0;width:100%}
+.compact-sets .set-fields :is(input,select){padding:4px}
+.compact-sets .set-fields:has(select){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 62px}
+.compact-sets .set-actions{flex-direction:row;flex-wrap:wrap;margin:0}
+.compact-sets .set-actions button{min-height:44px;padding:6px 10px}
+.compact-sets .rest-presets{flex-wrap:wrap}
+@media(min-width:481px){.compact-sets .set-actions{max-width:120px}}
+@media(max-width:480px){.compact-sets .set-row{grid-template-columns:26px minmax(0,1fr);grid-template-areas:"num fields" "plan plan" "was was" "actions actions"}.compact-sets .set-num{width:25px;height:25px}}
 .rest-timer{padding:var(--space-3) var(--space-4);border:1px solid #e2e6dc;border-radius:12px}
 .rest-row{display:flex;align-items:center;gap:var(--space-3)}
 .rest-value{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;min-width:4ch}
@@ -3123,7 +3137,7 @@ function mySessionExerciseView(sid,eid){
  if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,'← К тренировке');
  ensureLastFact(eid);
  return window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
-  busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare'),
+  busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare'),compact:uiFlag('compactSets'),
   video:uiFlag('exerciseDemoVideo'),videoOpen:exVideoOpen===eid})}
 // Раунд 4, п. 3 (v1.22.0): «▶ Как выполнять» — плеер открывается на месте; одно открытое видео за раз.
 let exVideoOpen='';
@@ -3162,7 +3176,7 @@ function restBeep(){
   o.connect(g);g.connect(restAudio.destination);o.start();o.stop(restAudio.currentTime+0.5)}catch{}}
 function paintRest(){
  const el=document.querySelector('[data-rest-timer]');
- if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.restTimerHtml(restView())}
+ if(el&&window.dbaSessionRunView)el.outerHTML=window.dbaSessionRunView.restTimerHtml(restView(),uiFlag('compactSets'))}
 function startRest(){
  unlockRestSound();
  restTimer={...restTimer,duration:restTimer.preset,endsAt:Date.now()+restTimer.preset*1000,doneShown:false};
@@ -3171,6 +3185,10 @@ function startRest(){
   const st=window.dbaSessionRun.restTimerState(restTimer,Date.now());
   if(!st.running){clearInterval(restTick);restTick=null;restTimer={...restTimer,endsAt:null,doneShown:true};restBeep();paintRest();return}
   const v=document.getElementById('rest-timer-value');if(v)v.textContent=st.text},250);
+ paintRest()}
+function extendRest(){
+ if(!uiFlag('compactSets')||!restTimer.endsAt||restTimer.endsAt<=Date.now())return;
+ restTimer.endsAt+=15000;
  paintRest()}
 function stopRest(){clearInterval(restTick);restTick=null;restTimer={...restTimer,endsAt:null,doneShown:false};paintRest()}
 function setRestPreset(sec){
