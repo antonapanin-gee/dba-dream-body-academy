@@ -51,7 +51,7 @@ for(const i of [2,3,4,5]) await rpc(i,'booking_windows',{p_session:sid},'42501')
 await rpc(1,'waitlist_windows',{p_session:sid},'42501');
 console.log('RPC role denials and switches OK');
 const browser=await chromium.launch({executablePath:env.DBA_TEST_CHROMIUM||undefined,args:['--disable-background-networking','--no-proxy-server']});
-let ui=false, lost=false, writes=0;
+let ui=true, lost=false, writes=0;
 const errors=[];
 async function login(i,width){
   const page=await browser.newPage({viewport:{width,height:850},serviceWorkers:'block',timezoneId:'UTC'});
@@ -74,7 +74,7 @@ async function login(i,width){
     }
     const js=body=>route.fulfill({contentType:'text/javascript',body});
     if(path==='/supabase-config.js')return js('window.DBA_SUPABASE_CONFIG='+JSON.stringify({url:site,anonKey:'local-only'}));
-    if(path==='/js/features.js')return js(readFileSync('js/features.js','utf8').replace('selfBooking: false','selfBooking: '+ui));
+    if(path==='/js/features.js')return js(readFileSync('js/features.js','utf8').replace('selfBooking: true','selfBooking: '+ui));
     if(path==='/js/supabase/browser.js')return js(readFileSync('js/supabase/browser.js','utf8').replace("import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';","import '/pilot-sdk.js'; const {createClient}=window.supabase;"));
     if(path==='/pilot-sdk.js')return js(readFileSync('node_modules/@supabase/supabase-js/dist/umd/supabase.js','utf8')+'\nwindow.supabase=supabase;');
     if(path==='/')return route.fulfill({path:'index.html'});
@@ -110,7 +110,7 @@ try{
   const click=action=>panel.locator('[data-action="'+action+'"]').click();
   const wait=rev=>panel.getByText('Версия №'+rev+' ·',{exact:false}).waitFor();
   await wait(0);
-  assert(await admin.evaluate(()=>window.DBA_FEATURES.rolloutControls && !window.DBA_FEATURES.selfBooking && !window.DBA_FEATURES.bookingWaitlist));
+  assert(await admin.evaluate(()=>window.DBA_FEATURES.rolloutControls && window.DBA_FEATURES.selfBooking && !window.DBA_FEATURES.bookingWaitlist));
   assert.equal(flags(),'f|f');
   await panel.getByText('Самозапись · Выключено',{exact:true}).waitFor();
   for(const role of [0,1,5]){
@@ -119,12 +119,23 @@ try{
     await page.waitForSelector('#dba-auth[data-state="signed-in"]',{state:'attached'});
     await page.getByText('Раздел доступен администратору платформы.',{exact:true}).waitFor({state:'attached'});
     assert.equal(await page.locator('[data-rollout]').count(),0);
-    await page.close();
+    await page.unrouteAll({behavior:'wait'}); await page.close();
   }
-  console.log('Panel-only: admin link, disabled booking, trainer/client/club denied OK');
-  ui=true; // Only subsequent synthetic pilot sessions opt into booking.
+  console.log('Admin link, closed server, trainer/client/club denied OK');
 
   assert(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
+  for(const [role,path] of [[0,'calendar'],[1,'client/sessions/'+sid]]){
+    const page=await login(role,360);
+    const res=page.waitForResponse(r=>r.url().includes('/rpc/my_booking_access') && r.request().method()==='POST');
+    await page.goto(site+'/#/'+path);
+    await page.waitForSelector('[data-booking-access]',{state:'attached'});
+    assert.equal(await (await res).json(),false);
+    assert.equal(await page.evaluate(()=>window.DBA_FEATURES.selfBooking),true);
+    assert.equal(await page.locator('[data-booking-access]:visible').count(),0);
+    await page.unrouteAll({behavior:'wait'}); await page.close();
+  }
+  assert.equal(flags(),'f|f');
+  console.log('Server off, UI on: trainer and client denied, controls hidden');
   const apply=async (mode,rev)=>{
     await panel.locator('select').selectOption(mode);
     if(mode==='test') await panel.locator('input').first().check();
