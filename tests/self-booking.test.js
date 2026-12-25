@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { bookingHtml, bookingError, windowParams } from '../js/supabase/self-booking.js';
+
+const free = { id: 'free', start: '2099-05-20T14:00Z', end: '2099-05-20T15:00Z', cutoff: '2099-05-20T12:00Z', busy: false, locked: false };
+const current = { ...free, busy: true, id: 'mine' };
+assert.match(bookingHtml([free], false), /Записаться/);
+assert.match(bookingHtml([free,current], false), /Перенести сюда/);
+assert.match(bookingHtml([current], false), /Отменить запись/);
+assert.doesNotMatch(bookingHtml([{ ...current, locked:true },free], false), /data-cancel|data-select/);
+assert.doesNotMatch(bookingHtml([free], false, true), /data-select/);
+assert.match(bookingHtml([free], true), /data-remove="free"/);
+assert.doesNotMatch(bookingHtml([current], true), /data-remove/);
+assert.match(bookingError({code:'23P01'}), /пересекается/);
+assert.match(bookingError({code:'55000'}), /занято/);
+const a='2099-04-12T23:30', b='2099-04-13T00:30';
+const params=windowParams(a,b,30);
+assert.equal(Date.parse(params.p_end)-Date.parse(params.p_start),3600000);
+assert.equal(params.p_start,new Date(a).toISOString());
+assert.throws(()=>windowParams(b,a,0),RangeError);
+assert.throws(()=>windowParams(a,b,-1),RangeError);
+assert.throws(()=>windowParams(a,'2099-04-14T00:30',60),RangeError);
+const tomorrow = { ...free, id:'tomorrow', start:'2099-05-21T14:00Z', end:'2099-05-21T15:00Z' };
+const grouped = bookingHtml([free, {...free,id:'second'}, tomorrow],false);
+assert.equal(grouped.match(/class="booking-day"/g)?.length,2);
+assert.equal(grouped.match(/data-select=/g)?.length,3);
+assert.match(bookingHtml([current,free], false), /без списания/i);

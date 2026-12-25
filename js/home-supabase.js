@@ -34,6 +34,7 @@ import * as checkinsView from './supabase/checkins.js';
 import * as exerciseVideoView from './supabase/exercise-video.js';
 import * as trainerWeekView from './supabase/trainer-week.js';
 import * as packageTemplatesView from './supabase/package-templates.js';
+import { openBooking, bookingError } from './supabase/self-booking.js';
 import * as packageAssignView from './supabase/package-assign.js';
 
 const $ = (id) => document.getElementById(id);
@@ -703,6 +704,14 @@ win().dbaCheckinsApi = dba.checkins;
 // Раунд 4, этап 2 (п. 7, DBA-M11): the trainer's week calendar «Календарь».
 win().dbaTrainerWeek = trainerWeekView;
 win().dbaTrainerWeekApi = dba.trainerWeek;
+if (featureOn('selfBooking')) {
+  win().dbaOpenBooking = (session, timed, changed, slot) =>
+    openBooking(dba.supabase, session, timed, changed, featureOn('bookingWaitlist'), slot);
+  win().dbaSaveDuration = async (session, minutes) => {
+    const { error } = await dba.supabase.rpc('set_booking_length', { p_session: session, p_minutes: minutes });
+    return error ? bookingError(error) : 'Длительность сохранена';
+  };
+}
 // Раунд 5, v1.25.0 (DBA-M16): «Мои тренировки» и «Мои пакеты» в базе (флаг packageTemplates).
 win().dbaTemplates = packageTemplatesView;
 win().dbaTemplatesApi = dba.packageTemplates;

@@ -78,6 +78,10 @@ window.DBA_FEATURES = Object.freeze({
   // «Перенести» in the opened workout. false = no menu item, no screen, no «Перенести» (the server
   // function stays).
   trainerCalendar: true,
+  // DBA-M11. Включать после миграции и разрешения записи на сервере.
+  selfBooking: false,
+  // M11 + M12. Требует самозаписи и обеих серверных миграций.
+  bookingWaitlist: false,
   // Раунд 5 (DBA-M16, v1.25.0): «Мои тренировки» и «Мои пакеты» тренера хранятся в базе (были в
   // localStorage прототипа): число занятий и срок у пакета, «Перенести из этого браузера» для
   // тренировок с упражнениями из каталога. false = прототип в браузере, как в v1.24.0 (данные в базе
