@@ -419,7 +419,7 @@ export function clubDefaultsNoteHtml(defaults, names) {
  * «Мой клуб» for a club account.
  * @param {{ status: string, error?: string, memberships: Array<any>, overview?: any, clubId?: string,
  *   search?: { q: string, status: string, results: Array<{ id: string, full_name: string }> }, busyId?: string, adminEmail?: string,
- *   consents?: string[], dashboard?: any, dashboardError?: string, days?: number, audit?: any[] }} s
+ *   teamV21?: boolean, consents?: string[], dashboard?: any, dashboardError?: string, days?: number, audit?: any[] }} s
  */
 export function clubCabinetHtml(s) {
   if (s.status === 'error') return `<div class="card"><h1>Мой клуб</h1><p class="auth-error" role="alert">${esc(s.error || 'Не удалось загрузить клуб')}</p></div>`;
@@ -452,8 +452,10 @@ export function clubCabinetHtml(s) {
   const admins = members.filter((m) => m.role === 'admin' && ['active', 'invited'].includes(m.status));
   const li = (/** @type {any} */ m, /** @type {string} */ extra) => `<li data-club-member="${esc(m.membership_id)}">${person(m)} ${extra}</li>`;
   const ul = (/** @type {string[]} */ items, /** @type {string} */ empty) => (items.length ? `<ul class="club-list">${items.join('')}</ul>` : `<p class="mut">${empty}</p>`);
+  const actions = (/** @type {string} */ button) => s.teamV21
+    ? `<details class="club-member-actions"><summary>Действия</summary>${button}</details>` : button;
   const trainersCard = `<div class="card" data-club-trainers><h2>Тренеры <span class="tag">${activeT.length}</span></h2>
- ${ul(activeT.map((m) => li(m, `<span class="mut">в клубе с ${esc(clubDay(m.joined_at))}</span> <button type="button" data-club-remove="${esc(m.membership_id)}"${busy(m.membership_id)}>Исключить</button>`)), 'Пока нет тренеров.')}
+ ${ul(activeT.map((m) => li(m, `<span class="mut">в клубе с ${esc(clubDay(m.joined_at))}</span> ${actions(`<button type="button" data-club-remove="${esc(m.membership_id)}"${busy(m.membership_id)}>Исключить</button>`)}`)), 'Пока нет тренеров.')}
  ${askingT.length ? `<h3>Просятся в клуб</h3>${ul(askingT.map((m) => li(m, `<button type="button" class="pri" data-club-answer="${esc(m.membership_id)}" data-club-accept="true"${busy(m.membership_id)}>Принять</button> <button type="button" data-club-answer="${esc(m.membership_id)}" data-club-accept="false"${busy(m.membership_id)}>Отклонить</button>`)), '')}` : ''}
  ${invitedT.length ? `<h3>Приглашены</h3>${ul(invitedT.map((m) => li(m, `<span class="mut">ждём ответа</span> <button type="button" data-club-remove="${esc(m.membership_id)}"${busy(m.membership_id)}>Отозвать</button>`)), '')}` : ''}
  <p class="mut">Тренер, который уходит из клуба, забирает своих клиентов с собой.</p></div>`;
@@ -480,6 +482,6 @@ export function clubCabinetHtml(s) {
 <div class="card"><p>${esc([club.city, club.district].filter(Boolean).join(', '))} · вы ${esc(ROLE[ov.my_role] || ov.my_role)}
  ${verified ? `<span class="tag" data-club-verified>подтверждён</span>` : '<span class="tag" data-club-pending>на проверке</span>'}</p>
  ${verified ? '' : '<p class="mut">Клуб проверяет администратор DBA. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>'}</div>
-${invites}${s.dashboard !== undefined ? clubDashboardHtml(s.dashboard, { days: s.days, error: s.dashboardError }) : ''}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
+${invites}${s.teamV21&&verified?'<button type="button" class="pri" data-club-jump-invite>＋ Пригласить тренера</button>':''}${s.dashboard !== undefined ? clubDashboardHtml(s.dashboard, { days: s.days, error: s.dashboardError }) : ''}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
 ${'reminder_defaults' in ov ? clubRemindersHtml(ov.reminder_defaults, { busy: s.busyId === 'reminders' }) : ''}${adminsCard}${Array.isArray(s.audit) ? clubAuditHtml(s.audit) : ''}`;
 }

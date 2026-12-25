@@ -634,6 +634,8 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
 [data-rollout] [data-action=stop]{border:2px solid #e67272}
 .rollout-pair{margin:12px 0;border-top:1px solid #9996;padding-top:8px}
 dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);max-height:88dvh;overflow:auto;color:inherit;background:var(--card,#fff)}
+.club-member-actions summary{padding:12px 0;cursor:pointer;font-weight:600}
+[data-club-jump-invite]~.grid .club-list li{overflow-wrap:anywhere;min-width:0;padding:10px 0}
 .booking-dialog::backdrop{background:rgba(15,23,42,.5)}
 .booking-dialog label,.booking-dialog input{display:block;width:100%;margin-bottom:12px}
 .booking-dialog .booking-day{margin:14px 0;overflow-wrap:anywhere}
@@ -756,7 +758,7 @@ function ensureClubCabinet(){
   clubUi={...clubUi,status:'ready',memberships,clubId,overview,consents,dashboard,dashboardError:'',audit,error:''}})()
   .catch(err=>{clubUi={...clubUi,status:'error',error:window.dbaClub.clubErrorMessage(err)}})
   .finally(()=>clubRenderIf(['club','club-report']))}
-function clubCabinetView(){ensureClubCabinet();return window.dbaClub.clubCabinetHtml({...clubUi,busyId:clubBusy})}
+function clubCabinetView(){ensureClubCabinet();return window.dbaClub.clubCabinetHtml({...clubUi,busyId:clubBusy,teamV21:uiFlag('clubTeamV21')})}
 // The trainer's (or client's) clubs and the club side of their links.
 function ensureClubMine(){
  if(clubOn()&&user&&clubMine.uid!==user.id)clubMine={status:'idle',memberships:[],links:[],names:{},error:'',uid:user.id};
@@ -801,15 +803,20 @@ function clubRenderKeep(id){const el=document.getElementById(id),pos=el?.selecti
  const again=document.getElementById(id);if(again){again.focus();if(pos!==null)try{again.setSelectionRange(pos,pos)}catch{}}}
 document.addEventListener('click',event=>{
  if(!clubOn())return;
- const t=event.target.closest?.('[data-club-answer],[data-club-leave],[data-club-remove],[data-club-register-submit],[data-club-invite-trainer],[data-club-invite-admin],[data-club-detach],[data-link-club-leave],[data-link-club-propose],[data-client-club-answer],[data-client-club-leave],[data-club-ask],[data-club-paid],[data-club-rem-save],[data-client-consent]');
+ const t=event.target.closest?.('[data-club-answer],[data-club-leave],[data-club-remove],[data-club-register-submit],[data-club-jump-invite],[data-club-invite-trainer],[data-club-invite-admin],[data-club-detach],[data-link-club-leave],[data-link-club-propose],[data-client-club-answer],[data-client-club-leave],[data-club-ask],[data-club-paid],[data-club-rem-save],[data-client-consent]');
  if(!t)return;event.preventDefault();
  const api=window.dbaClubApi,d=t.dataset;
  if(d.clubAnswer)return clubAct(d.clubAnswer,()=>api.respondMembership(d.clubAnswer,d.clubAccept==='true'),d.clubAccept==='true'?'Принято':'Отклонено');
  if(d.clubLeave)return clubAct(d.clubLeave,()=>api.endMembership(d.clubLeave),'Готово');
+ if(d.clubRemove&&uiFlag('clubTeamV21')&&!confirm('Подтвердить изменение состава команды?'))return;
  if(d.clubRemove)return clubAct(d.clubRemove,()=>api.endMembership(d.clubRemove),'Готово');
  if('clubRegisterSubmit' in d){const f={};document.querySelectorAll('[data-club-field]').forEach(i=>{f[i.dataset.clubField]=i.value});
   if(!String(f.name||'').trim()||!String(f.city||'').trim())return toast('Нужны название и город');
   return clubAct('register',()=>api.registerClub(f),'Клуб зарегистрирован и отправлен на проверку')}
+ if('clubJumpInvite' in d){$('club-trainer-q')?.focus();return}
+ if(d.clubInviteTrainer&&uiFlag('clubTeamV21')){
+  const match=clubUi.search.results.find(r=>r.id===d.clubInviteTrainer);
+  if(!match||!confirm('Пригласить в клуб: '+(match.full_name||'тренер без имени')+'?'))return}
  if(d.clubInviteTrainer)return clubAct(d.clubInviteTrainer,()=>api.inviteTrainer(clubUi.clubId,d.clubInviteTrainer),'Приглашение отправлено');
  if('clubInviteAdmin' in d){const email=(document.querySelector('[data-club-admin-email]')?.value||'').trim();clubUi.adminEmail=email;
   if(!email)return toast('Введите e-mail');

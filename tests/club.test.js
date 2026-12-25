@@ -329,3 +329,11 @@ test('clubCabinetHtml: dashboard, a report link for consented clients only, the 
   const before = clubCabinetHtml({ status: 'ready', clubId: 'c1', overview: ov, memberships });
   assert.doesNotMatch(before, /data-club-dashboard|data-club-audit|data-club-report/, 'before the migration: nothing new');
 });
+test('M19: quick invitation for verified club and secondary removal action',()=>{
+ const state={status:'ready',clubId:'c1',overview:overview(),memberships:[{role:'owner',status:'active',club_id:'c1'}]};
+ const html=clubCabinetHtml({...state,teamV21:true});
+ assert.match(html,/data-club-jump-invite/);
+ assert.match(html,/<details class="club-member-actions"><summary>Действия<\/summary><button[^>]+data-club-remove="m1"/);
+ assert.doesNotMatch(clubCabinetHtml(state),/data-club-jump-invite|club-member-actions/);
+ assert.doesNotMatch(clubCabinetHtml({...state,teamV21:true,overview:overview({club:{verified_at:null}})}),/data-club-jump-invite/);
+});
