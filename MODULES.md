@@ -99,6 +99,11 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
   - SQL test `267_clients_activity.sql`; live check `trainees-activity-e2e`.
 
 ## DBA-M05 — Workout programs & templates
+
+- **Версии состава (локальная разработка).** Миграция `20261225130000_workout_versions.sql` после `20261225120000_multi_week.sql`. Переключатель на сервере `private.workout_version_settings.enabled` и флаг `workoutVersions` изначально выключены. Новый предпросмотр в «Программа по неделям» требует также `multiWeekPrograms`. Включать сначала сервер, затем интерфейс. При откате отключить оба переключателя версий, не удаляя ранее записанные данные. Привычный план и выполнение читают копии M06.
+- **Хранение.** Первое назначение из шаблона фиксирует его состав, оборудование, заданную длительность упражнения и отдых. Повторное применение без изменения состава использует ту же версию. Прямое назначение и назначение из пакета используют тот же механизм фиксации. У старых занятий нет реконструированной версии. Ссылки на версии и относительные дни программы хранятся отдельно от получателя, даты назначения, личных правок и результатов. Варианты, группы и витрина пока не подключены. Исходное содержимое закрыто, перед возможной публикацией нужна отдельная фильтрация полей.
+- **Подтверждение.** RPC `versioned_program` принимает клиента и дни, возвращает состав без создания назначений. Повторный вызов с этим предпросмотром и UUID команды проверяет актуальность. При изменении состава требуется новый просмотр. Повтор той же команды возвращает прежний план. См. `supabase/tests/283_workout_versions.sql` и `tests/workout-versions.test.js`.
+
 - **Purpose:** Exercise catalogue, trainer's reusable workouts ("constructor" blocks), multi-week programs.
 - **Key entities:** `exercises` (global + custom), `workout_templates`, `workout_template_exercises`, `workout_plans`, `favorite_exercises`; RPC `create_session_from_template`.
 - **Dependencies:** M04.
