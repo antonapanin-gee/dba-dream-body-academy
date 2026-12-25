@@ -206,6 +206,7 @@ tested locally; **Prototype UI** = exists only in the localStorage test UI
 - **Лист ожидания (v1.30.0, выключен).** Миграция `20261225020000`, `waitlist_windows` и `set_waitlist`. Клиент подписывается на занятое окно для назначенного занятия. При освобождении отложенный триггер проверяет доступность в конце транзакции. Предложения не резервируют время. Обычная операция `book_window` подтверждает выбор. Требуются `selfBooking`, `bookingWaitlist`, серверные переключатели `enabled` и `waitlist_enabled` в `private.booking_settings` и миграция уведомлений M12. Отключение очищает предложения, сохраняя подписки и брони. Тесты `278_booking_waitlist.sql`.
 
 ## DBA-M12 — Notifications
+- **«Освободилось время» (v1.34.0, выключено).** Миграция `20261225021000` после M11. Вид `booking_available` создаётся для каждого предложения, без писем и сообщений в чате. `my_booking_offers()` проверяет получателя, доступность и сроки при чтении. В «Сегодня» показываются непрочитанные предложения. «Посмотреть окно» открывает назначенное занятие и выделяет время, «Скрыть» отмечает прочтение без отписки. Смена брони только после подтверждения. Тесты `279_waitlist_notifications.sql` и `booking-offers.test.js`.
 - **Purpose:** Push / e-mail / in-app notifications (new message, voice note, invite, assigned workout).
 - **Key entities:** `notifications` (kind `message` / `voice_message` / `assigned_workout` / `workout_completed`, `read_at`, `emailed_at`), `push_subscriptions` (planned); Edge Function `notify-unread`.
 - **Dependencies:** M09, M10, M04, M06.
