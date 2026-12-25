@@ -57,3 +57,12 @@ test('workingWeightsHtml: a block per exercise, no dropdown; the chart only in t
   assert.match(open, /aria-expanded="true" onclick="tg\('b'\)"/);
   assert.equal(workingWeightsHtml([], { onToggle: 'tg', dayLabel: day, chartHtml: chart }), '');
 });
+test('M08: dated history excludes missing weights and keeps chart chronological',()=>{
+ const ex={exercise_id:'a',last:{sets:1},points:[{on:'1',max_weight_kg:15},{on:'2',max_weight_kg:null},{on:'3',max_weight_kg:17.5}]};
+ const options={openId:'a',onToggle:'show',dayLabel:day,chartHtml:chart};
+ const html=workingWeightsHtml([ex],{...options,dated:true});
+ assert.match(html,/15,17.5/);
+ assert.match(html,/D\(3\).*17,5 кг.*D\(1\)/);
+ assert.doesNotMatch(html,/D\(2\)/);
+ assert.doesNotMatch(workingWeightsHtml([ex],options),/data-ww-dates/);
+});
