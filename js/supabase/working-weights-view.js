@@ -60,9 +60,9 @@ export function performedExercises(/** @type {any[]} */ list) {
 /**
  * The «Рабочие веса» list.
  * @param {any[]} exercises working_weights.exercises
- * @param {{ openId?: string, onToggle: string, dayLabel: (d: any) => string, chartHtml: (values: number[]) => string }} o
+ * @param {{ dated?: boolean, openId?: string, onToggle: string, dayLabel: (d: any) => string, chartHtml: (values: number[]) => string }} o
  */
-export function workingWeightsHtml(exercises, { openId = '', onToggle, dayLabel, chartHtml }) {
+export function workingWeightsHtml(exercises, { dated = false, openId = '', onToggle, dayLabel, chartHtml }) {
   const list = performedExercises(exercises);
   if (!list.length) return '';
   const items = list.map((e) => {
@@ -71,7 +71,13 @@ export function workingWeightsHtml(exercises, { openId = '', onToggle, dayLabel,
     const delta = planDelta(e.plan, e.last);
     const plan = e.plan ? `план ${esc(setsWeight(e.plan))}` : '<span class="mut">без плана тренера</span>';
     const hist = (e.history || []).map((/** @type {any} */ h) => `${esc(dayLabel(h.on))} · ${esc(formatKg(h.weight_kg) || setsWeight(h) || '—')}`).join(' &nbsp;|&nbsp; ');
-    const pts = (Array.isArray(e.points) ? e.points : []).map((/** @type {any} */ p) => Number(p.max_weight_kg)).filter(Number.isFinite);
+    const points = Array.isArray(e.points) ? e.points : [];
+    const datedPoints = points.filter((/** @type {any} */ p) => formatKg(p.max_weight_kg) !== '');
+    const dates = dated && open && datedPoints.length
+      ? `<details open data-ww-dates><summary>Максимальный вес по датам</summary><ol>${datedPoints.slice().reverse().map(
+        (/** @type {any} */ p) => `<li>${esc(dayLabel(p.on))} · <b>${esc(formatKg(p.max_weight_kg))} кг</b></li>`
+      ).join('')}</ol></details>` : '';
+    const pts = (dated ? datedPoints : points).map((/** @type {any} */ p) => Number(p.max_weight_kg)).filter(Number.isFinite);
     const chart = !open ? '' : pts.length >= 2
       ? `<div class="ww-chart" data-ww-chart="${esc(e.exercise_id)}">${chartHtml(pts)}<p class="mut">${esc(formatKg(pts[0]))} кг → ${esc(formatKg(pts[pts.length - 1]))} кг · ${pts.length} трен.</p></div>`
       : `<div class="ww-chart" data-ww-chart="${esc(e.exercise_id)}"><p class="mut">График появится со второй тренировкой с весом.</p></div>`;
@@ -80,9 +86,9 @@ export function workingWeightsHtml(exercises, { openId = '', onToggle, dayLabel,
 <span class="ww-name">${esc(e.name || 'Упражнение')}</span>
 <span class="ww-last"><b>${esc(last ? `${last}${last.includes('×') ? ' кг' : ''}` : '—')}</b> <span class="mut">· ${esc(dayLabel(e.last_on))}</span></span>
 <span class="ww-plan${delta.dir ? ` ww-${delta.dir}` : ''}">${delta.text ? esc(delta.text) : plan}</span>
-${hist ? `<span class="ww-hist mut">${hist}</span>` : ''}
+${hist && !dates ? `<span class="ww-hist mut">${hist}</span>` : ''}
 <span class="ww-chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
-</button>${chart}</div>`;
+</button>${chart}${dates}</div>`;
   }).join('');
   return `<h3>Рабочие веса</h3><p class="mut ww-hint">Все выполненные упражнения, свежие сверху. Нажмите на упражнение — откроется график весов.</p><div class="ww-list">${items}</div>`;
 }

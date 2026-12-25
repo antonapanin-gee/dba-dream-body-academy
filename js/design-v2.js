@@ -118,7 +118,7 @@
       const target=panel==='plan'?sessions:panel==='progress'?sessions?.nextElementSibling:null;
       if(target && lastPanel!==location.hash){
         lastPanel=location.hash;
-        requestAnimationFrame(()=>{if(target.isConnected)highlight(target)});
+        requestAnimationFrame(()=>{if(target.isConnected)highlight(flags.exerciseHistoryV21&&panel==='progress'?target.querySelector('[data-ww].is-open')||target:target)});
       }
     }
     if(type==='trainer'&&role==='trainer')app.querySelector('h1')?.insertAdjacentHTML('afterend',trainerDashboard());

@@ -2515,6 +2515,11 @@ function client(route){
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p class="mut">Загрузка вашей карточки…</p></div>`;
  if(myCard.status==='error')
   return `<h1>${esc(name)}</h1>${intakeReminder()}<div class="card"><p>Не удалось загрузить карточку: ${esc(myCard.error)}</p><button type="button" onclick="reloadMyCard()">Повторить</button></div>`;
+ const selected=uiFlag('exerciseHistoryV21')&&new URLSearchParams(route?.query||'').get('exercise');
+ if(selected&&myCard.progress.working_weights.exercises.some(e=>e.exercise_id===selected)&&myCard.historyRoute!==location.hash){
+  myCard.exerciseId=selected;myCard.historyRoute=location.hash;
+  requestAnimationFrame(()=>document.querySelector('[data-ww].is-open')?.scrollIntoView({block:'center'}))}
+ if(!selected)myCard.historyRoute='';
  const p=myCard.progress,header=view.clientHeaderHtml({name,avatarUrl:user.avatarUrl,trainer:myCard.trainer});
  // правка 2: «Мои тренировки» — вкладки «Тренировки тренера» / «Мои тренировки», ниже общий «Прогресс».
  // Пусто, пока нет ни одной тренировки: вес из анкеты сам по себе прогрессом не считается.
@@ -2948,7 +2953,7 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
  // раунд 2, правка 1: «Рабочие веса» — список выполненных упражнений (без дропдауна);
  // нажатие на блок открывает график весов этого упражнения (exerciseId = открытый блок).
  if(hasCompleted&&window.dbaWorkingWeightsView){
-  html+=window.dbaWorkingWeightsView.workingWeightsHtml(p.working_weights.exercises,{openId:exerciseId,onToggle:onExercise,dayLabel,chartHtml:svgLineChart});
+  html+=window.dbaWorkingWeightsView.workingWeightsHtml(p.working_weights.exercises,{dated:uiFlag('exerciseHistoryV21'),openId:exerciseId,onToggle:onExercise,dayLabel,chartHtml:svgLineChart});
  }
  html+='</div>';
  return html}
@@ -3136,7 +3141,9 @@ function mySessionExerciseView(sid,eid){
  ensureSessionDetail(sid,'my-session-exercise');
  if(sessionUi.id!==sid||sessionUi.status!=='ready'||!window.dbaSessionRunView)return sessionLoadingHtml(back,'← К тренировке');
  ensureLastFact(eid);
- return window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
+ const catalogueId=sessionUi.detail.exercises.find(e=>e.id===eid)?.exercise_id;
+ const history=uiFlag('exerciseHistoryV21')&&catalogueId?`<a class="btnlink btnlink--ghost" href="#/client?panel=progress&exercise=${encodeURIComponent(catalogueId)}">История упражнения</a>`:'';
+ return history+window.dbaSessionRunView.exerciseRunHtml(sessionUi.detail,eid,{last:lastFact,rest:restView(),inputs:runUi.inputs,
   busySetId:runUi.busySetId,message:runUi.message,rpe:uiFlag('rpeInput'),compare:uiFlag('setCompare'),compact:uiFlag('compactSets'),
   video:uiFlag('exerciseDemoVideo'),videoOpen:exVideoOpen===eid})}
 // Раунд 4, п. 3 (v1.22.0): «▶ Как выполнять» — плеер открывается на месте; одно открытое видео за раз.
