@@ -35,6 +35,7 @@ import * as exerciseVideoView from './supabase/exercise-video.js';
 import * as trainerWeekView from './supabase/trainer-week.js';
 import * as packageTemplatesView from './supabase/package-templates.js';
 import { installRollout } from './supabase/booking-rollout.js';
+import { watchBookingOffers } from './supabase/booking-offers.js';
 import { openBooking, bookingError } from './supabase/self-booking.js';
 import * as packageAssignView from './supabase/package-assign.js';
 
@@ -729,6 +730,10 @@ if (featureOn('rolloutControls') || featureOn('selfBooking')) installRollout(dba
 if (featureOn('selfBooking')) {
   win().dbaOpenBooking = (session, timed, changed, slot) =>
     openBooking(dba.supabase, session, timed, changed, featureOn('bookingWaitlist'), slot);
+  if (featureOn('bookingWaitlist')) {
+    win().dbaWatchOffers = (mount, open, announce) => watchBookingOffers(
+      dba.supabase, id => dba.notifications.markNotificationRead(id), mount, open, announce);
+  }
   win().dbaSaveDuration = async (session, minutes) => {
     const { error } = await dba.supabase.rpc('set_booking_length', { p_session: session, p_minutes: minutes });
     return error ? bookingError(error) : 'Длительность сохранена';

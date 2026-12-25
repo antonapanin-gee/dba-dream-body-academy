@@ -1562,6 +1562,7 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
+ if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
@@ -1728,10 +1729,10 @@ function bookingButton(detail){
  if(!detail)return '<div hidden data-booking-access><button type="button" onclick="dbaOpenBooking(null,false)">Окна для записи</button> <button type="button" onclick="reloadCalendar()">Обновить календарь</button></div>';
  if(detail.source!=='trainer'||!window.dbaCanEditSession?.(detail,'trainer'))return '';
  return '<div class="card" hidden data-booking-access="'+esc(detail.id)+'"><button type="button" onclick="chooseBookingTime()">'+(detail.scheduled_at?'Моя запись':'Выбрать время')+'</button></div>'}
-function chooseBookingTime(){
+function chooseBookingTime(slot){
  const d=sessionUi.detail;
  window.dbaOpenBooking(d.id,!!d.scheduled_at,message=>{
-  myCard={...NO_MY_CARD};calUi.status='idle';reloadSessionDetail();toast(message)})}
+  myCard={...NO_MY_CARD};calUi.status='idle';reloadSessionDetail();toast(message);bookingOffers?.refresh()},slot)}
 async function saveBookingDuration(event){
  event.preventDefault();
  const minutes=Number(new FormData(event.target).get('minutes'));
@@ -3233,11 +3234,36 @@ function updateChatBadge(){
   if(badge){badge.hidden=!total;badge.textContent=total?String(total):''}
  }).catch(()=>{});
 }
+let bookingOffers=null,pendingBookingOffer=null;
+function stopBookingOffers(){
+ bookingOffers?.stop();bookingOffers=null;pendingBookingOffer=null;
+ document.getElementById('booking-offers')?.remove()}
+function offerMount(){
+ if(user?.role!=='client'||routeFromHash().type!=='client')return null;
+ let box=document.getElementById('booking-offers');
+ if(!box){box=document.createElement('div');box.id='booking-offers';box.setAttribute('aria-live','polite');$('app').prepend(box)}
+ return box}
+function openOffer(offer){
+ pendingBookingOffer=offer;
+ navigate('/client/sessions/'+encodeURIComponent(offer.session))}
+function renderBookingOffers(route){
+ if(!bookingOffers)return;
+ if(route.type==='client')bookingOffers.draw();
+ const offer=pendingBookingOffer;
+ if(!offer)return;
+ if(route.type!=='my-session'||route.sessionId!==offer.session){pendingBookingOffer=null;return}
+ if(sessionUi.status==='loading')return;
+ pendingBookingOffer=null;
+ if(sessionUi.status==='ready'&&sessionUi.detail?.id===offer.session&&bookingButton(sessionUi.detail))chooseBookingTime(offer.slot);
+ else toast('Предложение больше недоступно.')}
 function startChatWatch(){
+ if(!bookingOffers&&user?.role==='client'&&window.dbaWatchOffers)
+  bookingOffers=window.dbaWatchOffers(offerMount,openOffer,toast);
  updateChatBadge();updateReviewBadge();
  if(notifUnsubscribe||typeof window.dbaSubscribeNotifications!=='function')return;
  try{
   notifUnsubscribe=window.dbaSubscribeNotifications(async n=>{
+   if(n.kind==='booking_available'){bookingOffers?.refresh(n.id);return}
    updateChatBadge();
    const route=routeFromHash();
    // DBA-M12 (правка 3): клиент выполнил тренировку — тост тренеру; открытая карточка / тренировка обновится.
@@ -3287,6 +3313,7 @@ function startChatWatch(){
  }catch{/* realtime недоступен — бейдж всё равно обновится при входе */}
 }
 function stopChatWatch(){
+ stopBookingOffers();
  try{notifUnsubscribe?.()}catch{}
  notifUnsubscribe=null;
  teardownChatThread();
@@ -3576,6 +3603,7 @@ function render(){
  window.dbaV2?.render({route,role:user?.role,
   progress:route.type==='client'&&user?.role==='client'&&myCard.userId===user.id&&myCard.status==='ready'?myCard.progress:null,
   club:route.type==='club'&&user?.role==='club'&&clubOn()&&clubUi.uid===user.id&&clubUi.status==='ready'?clubUi.overview:null});
+ renderBookingOffers(route);
  centerWeekStrips();
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
 }
