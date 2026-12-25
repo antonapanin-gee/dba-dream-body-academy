@@ -106,6 +106,20 @@ try {
   await homeReady();
   check('home page recognises the account.html session', (await page.getAttribute('#dba-catalogue', 'data-state')) === 'ready'
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
+  // Aggregate checks only. Do not read names, identifiers or the participant list.
+  const flags = await page.evaluate(() => window.DBA_FEATURES);
+  if (flags?.rolloutControls && !flags.selfBooking && !flags.bookingWaitlist) {
+    const rows = await dbQuery(`select
+      (select count(*) = 1 from private.platform_admins) as single_admin,
+      exists(select from private.booking_settings where not enabled and not waitlist_enabled) as closed`);
+    check('M11: one platform administrator and both booking switches off',
+      rows?.[0]?.single_admin === true && rows[0].closed === true);
+    await page.goto(home + '#/admin/rollout');
+    await page.getByText('Раздел доступен администратору платформы.', { exact: true }).waitFor({ state: 'attached', timeout: 15000 });
+    check('M11: ordinary trainer cannot open rollout panel', (await page.locator('[data-rollout]').count()) === 0);
+    await page.goto(home + '#/catalogue');
+    await homeReady();
+  }
   const noPrototypeLogin = async () => {
     // Only the Supabase sign-in on account.html: no login form or password field here.
     const html = await page.content();             // full HTML incl. inline script source
