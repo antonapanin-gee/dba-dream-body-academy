@@ -9,6 +9,7 @@
 //   open); no prototype login / test credentials on the page; then deletes the user.
 //
 // Env: DEPLOYED_URL, SUPABASE_URL, SUPABASE_ADMIN_KEY (masked, CI only).
+import { checkFavoritesRoute } from './e2e-favorites-route.mjs';
 import { chromium } from 'playwright';
 import { randomBytes } from 'node:crypto';
 
@@ -236,6 +237,8 @@ try {
         await page.waitForFunction((n) => document.getElementById('dba-fav-badge')?.textContent?.trim() === String(n), k + 2, { timeout: 15000 });
       }
       check('«Избранные упражнения» count shows 3', (await favBadge()) === '3');
+      await checkFavoritesRoute(page, home, ownName);
+      check('favourites: direct link, reload, ungrouped filter and return to catalogue', true);
       if (!(await page.isVisible('#dba-fav-list'))) await page.click('#dba-fav-toggle');
       await page.waitForSelector('#dba-fav-list', { timeout: 15000 });
       const ownItem = await page.locator('#dba-fav-list li', { hasText: ownName }).innerText();

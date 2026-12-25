@@ -170,12 +170,18 @@ export function favPanelHtml(p) {
   }
   html += `<div id="dba-fav-results">${favResultsHtml({ items, shown, picked })}</div>`;
   if (items.length) html += `<div id="dba-fav-build">${favBuildHtml({ picked, building: p.building, title: p.title, busy: p.busy })}</div>`;
-  if (p.saved && p.saved.length) {
-    html += `<div class="dba-saved" id="dba-saved"><h4>Мои собранные тренировки</h4><ul>${p.saved.map((w) => `<li data-workout-id="${esc(w.id)}"${w.id === p.lastBuiltId ? ' class="dba-saved--new"' : ''}>`
+  return html + `<div id="dba-fav-saved">${savedWorkoutsHtml(p.saved, p.lastBuiltId)}</div>`;
+}
+
+/**
+ * @param {Array<{ id: string, title: string, items: any[] }> | null | undefined} saved
+ * @param {string | null} [lastBuiltId]
+ */
+export function savedWorkoutsHtml(saved, lastBuiltId) {
+  if (!saved?.length) return '';
+  return `<div class="dba-saved" id="dba-saved"><h4>Мои собранные тренировки</h4><ul>${saved.map((w) => `<li data-workout-id="${esc(w.id)}"${w.id === lastBuiltId ? ' class="dba-saved--new"' : ''}>`
       + `<b>${esc(w.title)}</b> <span class="mut">${w.items.length} ${exercisesWord(w.items.length)}</span>`
       + `<div class="mut">${w.items.map((i) => esc(i.name) + (targetText(i.sets, i.reps) ? ` (${esc(targetText(i.sets, i.reps))})` : '')).join(' · ')}</div></li>`).join('')}</ul></div>`;
-  }
-  return html;
 }
 
 /**
