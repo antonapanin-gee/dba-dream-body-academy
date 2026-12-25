@@ -611,6 +611,14 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
  #app>*:not(.report-page),.report-page>*:not(.report-sheet){display:none!important}body{background:#fff!important}
  .report-sheet{border:0;border-radius:0;padding:0;margin:0;max-width:none}.report-kpis{grid-template-columns:repeat(4,1fr)}}
 .session-time-form{align-items:end;flex-wrap:wrap;margin:var(--space-2) 0}.session-time-form input{width:auto}.session-time{margin:var(--space-2) 0}
+dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);max-height:88dvh;overflow:auto;color:inherit;background:var(--card,#fff)}
+.booking-dialog::backdrop{background:rgba(15,23,42,.5)}
+.booking-dialog label,.booking-dialog input{display:block;width:100%;margin-bottom:12px}
+.booking-dialog .booking-day{margin:14px 0;overflow-wrap:anywhere}
+.booking-dialog .booking-day h4{background:#202522;color:#c0f657;border-radius:12px;padding:10px 14px;margin:0}
+.booking-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ddd}
+.booking-dialog button{min-height:44px}
+.booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
 </style><script src="js/features.js?v=1.29.0"></script>
 <link rel="stylesheet" href="assets/design-v2.css">
 </head><body>
@@ -1544,6 +1552,7 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
+ if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
@@ -1704,6 +1713,19 @@ function calendarClients(){
  return (trainerData.clients||[]).filter(l=>l.status==='active')
   .map(l=>({id:l.client?.id||l.client_id||l.id,name:l.client?.full_name||'Клиент'}))
   .sort((a,b)=>a.name.localeCompare(b.name,'ru'))}
+function bookingButton(detail){
+ if(!uiFlag('selfBooking')||!window.dbaOpenBooking)return '';
+ if(!detail)return '<button type="button" onclick="dbaOpenBooking(null,false)">Окна для записи</button> <button type="button" onclick="reloadCalendar()">Обновить календарь</button>';
+ if(detail.source!=='trainer'||!window.dbaCanEditSession?.(detail,'trainer'))return '';
+ return '<div class="card"><button type="button" onclick="chooseBookingTime()">'+(detail.scheduled_at?'Моя запись':'Выбрать время')+'</button></div>'}
+function chooseBookingTime(){
+ const d=sessionUi.detail;
+ window.dbaOpenBooking(d.id,!!d.scheduled_at,message=>{
+  myCard={...NO_MY_CARD};calUi.status='idle';reloadSessionDetail();toast(message)})}
+async function saveBookingDuration(event){
+ event.preventDefault();
+ const minutes=Number(new FormData(event.target).get('minutes'));
+ try{toast(await window.dbaSaveDuration(sessionUi.detail.id,minutes))}catch{toast('Не удалось сохранить длительность')}}
 function calendarView(route){
  if(!uiFlag('trainerCalendar'))return '<div class="card"><h1>Календарь</h1><p class="mut">Раздел пока недоступен.</p></div>';
  const W=window.dbaTrainerWeek;
@@ -1711,7 +1733,7 @@ function calendarView(route){
  const now=new Date(),today=W.isoDay(now),week=W.weekFromParam(route.week,now);
  if(calUi.week!==week||calUi.status==='idle')loadCalendar(week);
  const clients=calendarClients(),clientId=clients.some(c=>c.id===route.client)?route.client:'';
- return `<h1>Календарь</h1><div class="card cal-card" data-calendar>${W.trainerWeekHtml({week,today,status:calUi.status,rows:calUi.rows,error:calUi.error,clientId,clients},{avatarHtml})}</div>`}
+ return `<h1>Календарь</h1>${bookingButton()}<div class="card cal-card" data-calendar>${W.trainerWeekHtml({week,today,status:calUi.status,rows:calUi.rows,error:calUi.error,clientId,clients},{avatarHtml})}</div>`}
 async function rescheduleSessionNow(event){
  event.preventDefault();
  const d=sessionUi.detail,api=window.dbaTrainerWeekApi,day=String(new FormData(event.target).get('day')||'');
@@ -2992,6 +3014,8 @@ function traineeSessionView(cid,sid){
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
  return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
+  +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
+   '<form class="card" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
   +(uiFlag('trainerCalendar')&&window.dbaTrainerWeek&&editable&&detail.source==='trainer'&&detail.trainer_id===user?.id?`<div class="card cal-reschedule-card">${window.dbaTrainerWeek.rescheduleHtml(detail,{busy:!!sessionUi.rescheduleBusy,message:sessionUi.rescheduleMessage||''})}</div>`:'')
   +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
@@ -3008,7 +3032,7 @@ function mySessionView(sid){
   return `<h1>${esc(detail.title)}</h1>${message}${workoutConstructor('Редактировать тренировку','Сохранить','saveSessionEdit','cancelSessionEdit','← К тренировке',
    'Упражнения выбирайте из каталога — так считается прогресс по рабочим весам.',date,{forClient:true})}`;
  }
- return message+withSessionTime(window.dbaSessionRunView.runSessionHtml(detail,{backHref:back,backLabel,finishing:runUi.finishing,
+ return message+bookingButton(detail)+withSessionTime(window.dbaSessionRunView.runSessionHtml(detail,{backHref:back,backLabel,finishing:runUi.finishing,
   finishDraft:runUi.finishDraft,busy:runUi.busy,message:runUi.message,rpe:uiFlag('rpeInput'),
   own:own?{canEdit:window.dbaCanEditSession(detail,'client'),repeatHref:'#/client/workouts/new?repeat='+encodeURIComponent(detail.id),share:ownShareState(detail)}:null}),detail,false)}
 // правка 2(в): «Показать тренеру» — карточка своей тренировки в диалоге с активным тренером (DBA-M09).
