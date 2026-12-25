@@ -197,7 +197,21 @@ try {
   await opage.click('#club-trainer-q');
   await opage.keyboard.type('Второй Тренер E2E');
   await opage.locator(`[data-club-invite-trainer="${trainer2Id}"]`).waitFor({ timeout: 30000 });
-  await opage.click(`[data-club-invite-trainer="${trainer2Id}"]`);
+  const inviteButton = opage.locator(`[data-club-invite-trainer="${trainer2Id}"]`);
+  if (await opage.evaluate(() => window.DBA_FEATURES?.clubTeamV21 === true)) {
+    const [confirmed] = await Promise.all([
+      opage.waitForEvent('dialog', { timeout: 10000 }).then(async dialog => {
+        const expected = dialog.type() === 'confirm' && dialog.message() === 'Пригласить в клуб: Второй Тренер E2E?';
+        if (expected) await dialog.accept();
+        else await dialog.dismiss();
+        return expected;
+      }),
+      inviteButton.click(),
+    ]);
+    if (!confirmed) throw new Error('Неожиданный запрос подтверждения приглашения тренера');
+  } else {
+    await inviteButton.click();
+  }
   await opage.waitForFunction(() => /Приглашены/.test(document.querySelector('[data-club-trainers]')?.textContent || ''), null, { timeout: 30000 });
   const [inv2] = await sql(`select status, invited_by = ${lit(ownerId)} as by_owner from public.club_memberships where club_id = ${lit(clubId)} and user_id = ${lit(trainer2Id)}`);
   check('site: the owner finds a verified trainer by name and invites him', inv2?.status === 'invited' && inv2?.by_owner === true, JSON.stringify(inv2 ?? null));
