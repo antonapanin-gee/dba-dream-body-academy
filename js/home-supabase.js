@@ -6,7 +6,7 @@ import { exerciseCard, foodCard, favStarButton, groupEditorHtml, esc } from './s
 import { featureOn } from './supabase/features.js';
 import { catalogueLabel } from './supabase/nav-items.js';
 import { toolsHtml, ownFormHtml, defaultWorkoutTitle, exercisesWord } from './supabase/draft-view.js';
-import { favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
+import { savedWorkoutsHtml, favPanelHtml, favResultsHtml, favBuildHtml, filterFavourites, rankFavourites, localUseCounts, muscleOptionsHtml } from './supabase/favourites-view.js';
 import { MAX_OWN_GROUPS, NO_GROUP, bigGroupLabel, groupsOf, isMuscleCode, muscleLabel, nextGroupOrder, toBigFilter } from './supabase/muscle-groups.js';
 import { authErrorMessage, completeRegistration, passwordProblem, registrationNeeds } from './supabase/auth-redirect.js';
 import * as intakeView from './supabase/intake-view.js';
@@ -77,6 +77,9 @@ async function render() {
   if (seq !== renderSeq) return;
 
   if (!session) {
+    myId = '';
+    isTrainer = false;
+    ui = freshUi();
     setAuthState('signed-out', `<a href="${LOGIN_URL}" id="dba-auth-link">Войти / регистрация</a>`);
     section.dataset.state = 'signed-out';
     $('dba-catalogue-body').innerHTML = signedOutView();
@@ -86,6 +89,7 @@ async function render() {
 
   const profile = await dba.auth.getMyProfile().catch(() => null);
   if (seq !== renderSeq) return;
+  if (myId !== session.user.id || profile?.account_role !== 'trainer') ui = freshUi();
   isTrainer = profile?.account_role === 'trainer';
   myId = session.user.id;
   const name = profile?.full_name || session.user.email;
@@ -145,8 +149,11 @@ async function render() {
         названия переведены на русский, источник и лицензия указаны в описании каждого упражнения.</p>
       ${showFoods ? `<h2>Продукты (КБЖУ) <span class="tag" id="dba-food-count">${foods.length}</span></h2>
       <div class="dba-cards" id="dba-food-cards">${foods.map(foodCard).join('')}</div>` : ''}`;
-    ui = freshUi();
+    // A direct #/favorites link is resolved before the catalogue exists.
+    // Read the current route here, including navigation during the async load.
+    if (favoritesRoute) ui.favOpen = true;
     renderTools();
+    if (ui.favOpen && canFav()) void loadSaved();
     const search = /** @type {HTMLInputElement} */ ($('dba-exercise-search'));
     let timer;
     search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadExercises(search.value, true, seq), 300); });
@@ -242,12 +249,18 @@ const canFav = () => isTrainer && favAvailable;
 const win = () => /** @type {any} */ (window);
 const ranked = () => rankFavourites(favourites, localUseCounts(win().dbaLocalWorkouts?.()));
 
+let favouritesRequest = 0;
 async function loadFavourites() {
+  const request = ++favouritesRequest;
+  const owner = ui;
   if (!isTrainer) { favAvailable = false; favourites = []; favIds = new Set(); return; }
   try {
-    favourites = await dba.workouts.listFavoriteExercises();
+    const rows = await dba.workouts.listFavoriteExercises();
+    if (request !== favouritesRequest || ui !== owner) return;
+    favourites = rows;
     favAvailable = true;
   } catch {
+    if (request !== favouritesRequest || ui !== owner) return;
     favAvailable = false;               // e.g. migration not deployed yet: hide the feature
     favourites = [];
   }
@@ -295,8 +308,16 @@ function renderFavBuild() {
   if (box) box.innerHTML = favBuildHtml({ picked: ui.picked, building: ui.building, title: ui.buildTitle, busy: ui.busy });
 }
 
+let savedRequest = 0;
 async function loadSaved() {
-  try { ui.saved = await dba.workouts.listSavedWorkouts(5); } catch { ui.saved = null; }
+  const request = ++savedRequest;
+  const owner = ui;
+  const rows = await dba.workouts.listSavedWorkouts(5).catch(() => null);
+  if (request !== savedRequest || ui !== owner) return;
+  ui.saved = rows;
+  // A late response must not replace the active select or search field.
+  const saved = $('dba-fav-saved');
+  if (saved && ui.favOpen) saved.innerHTML = savedWorkoutsHtml(rows, ui.lastBuiltId);
 }
 
 function friendlyError(err) {
@@ -526,7 +547,6 @@ async function onCatalogueClick(e) {
     if (ui.favOpen) {
       $('dba-fav').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       await loadSaved();
-      if (ui.favOpen) renderTools();
     } else $('dba-fav-toggle')?.focus();
     return;
   }
@@ -608,7 +628,7 @@ function syncNavigation(event) {
   ui.favOpen = next;
   if (!next) ui.building = false;
   renderTools();
-  if (next) loadSaved().then(() => { if (favoritesRoute) renderTools(); });
+  if (next && canFav() && $('dba-fav')) void loadSaved();
 }
 window.addEventListener('dba:route', syncNavigation);
 {

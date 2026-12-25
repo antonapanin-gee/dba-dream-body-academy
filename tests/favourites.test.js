@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normName, timesWord, usesText, localUseCounts, rankFavourites, filterFavourites, muscleOptionsHtml, noGroupHintHtml,
-  favPanelHtml, favResultsHtml, favBuildHtml, favPickerHtml, favPickerResultsHtml, favFindLinkHtml,
+  savedWorkoutsHtml, favPanelHtml, favResultsHtml, favBuildHtml, favPickerHtml, favPickerResultsHtml, favFindLinkHtml,
 } from '../js/supabase/favourites-view.js';
 import { listFavoriteExercises, setFavoriteExercise, buildWorkoutFromExercises } from '../js/supabase/workouts.js';
 import { createFakeSupabase } from './fake-supabase.js';
@@ -178,4 +178,17 @@ test('favFindLinkHtml: «Найти в каталоге: <группа>» for ev
     assert.match(favFindLinkHtml(code), new RegExp(`href="#/catalogue\\?muscle=${big}" target="_blank" rel="noopener" data-fav-find>Найти в каталоге: ${name}</a>`));
   }
   for (const none of ['', '_none', 'bogus', '"><x>']) assert.equal(favFindLinkHtml(none), '', JSON.stringify(none));
+});
+
+test('saved workouts update separately from the current favourites filter', () => {
+  const saved = [{ id: 'w1', title: 'План <1>', items: [{ name: 'Присед' }] }];
+  const html = favPanelHtml({ items: FAVS, saved, lastBuiltId: 'w1', muscle: '_none' });
+  const fragment = savedWorkoutsHtml(saved, 'w1');
+  assert.ok(html.includes(`<div id="dba-fav-saved">${fragment}</div>`));
+  assert.match(html, /value="_none" selected/);
+  assert.match(fragment, /dba-saved--new/);
+  assert.match(fragment, /План &lt;1&gt;/);
+  assert.doesNotMatch(fragment, /dba-fav-muscle|dba-fav-search|data-fav-pick/);
+  assert.equal(savedWorkoutsHtml(null), '');
+  assert.equal(savedWorkoutsHtml([]), '');
 });
