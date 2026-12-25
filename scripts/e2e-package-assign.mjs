@@ -3,7 +3,7 @@
 // notification per client; a client with an active package, a client without an active link, another trainer and
 // the client are refused; all or nothing. unassign_package cancels the future planned workouts and keeps the
 // completed one. In the browser the trainer opens the client card, «＋ Новый пакет» → the template → the prefilled
-// form with the plan → «Назначить пакет»; the plaque «Пакет: … · осталось N занятий» shows for the trainer and the
+// form with the plan → «Назначить пакет»; the package card with remaining sessions shows for the trainer and the
 // client; on a phone the form fits the screen.
 // Temporary users are created and deleted with the admin key; everything the app does uses the public key.
 // No e-mail is sent (…@example.com).
@@ -139,8 +139,14 @@ try {
     && await page.inputValue('#pa-total') === '3' && await page.inputValue('#pa-end') === addDays(today, 13) && await page.locator('[data-plan-row]').count() === 3);
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'package-assign-1280.png'), fullPage: true });
   await page.click('form[data-pkg-assign-form] button[type="submit"]');
-  await page.waitForSelector('[data-pkg-plaque]', { timeout: 30000 });
-  check('browser: assigned — the plaque «Пакет: … · осталось 3 занятия» in the card', (await page.textContent('[data-pkg-plaque]')).includes('Назначение e2e: старт · осталось 3 занятия'));
+  const packageVisible = async page => {
+    const block = page.locator('[data-pkg-block][data-pkg-id]');
+    await block.locator('[data-pkg-remaining="3"]').waitFor({ timeout:30000 });
+    return (await block.locator('.pkg-title b').innerText()) === 'Назначение e2e: старт'
+      && (await block.locator('.pkg-remaining').innerText()).includes('Осталось 3 из 3')
+      && await page.locator('[data-pkg-plaque]').count() === 0;
+  };
+  check('trainer: one package with the assigned title and 3 sessions left', await packageVisible(page));
   const annaSessions = (await api.anna.from('workout_sessions').select('id, trainer_id').not('assigned_package_id', 'is', null)).data || [];
   check('browser: the three workouts are in Anna\'s plan (this trainer\'s only)', annaSessions.length === 3 && annaSessions.every((s) => s.trainer_id === trainerId));
   // ---- v1.27.0 (packageAssignMany): the package card — Boris's closed copy is gone, Anna is listed;
@@ -175,7 +181,7 @@ try {
   check('browser: no page errors', errors.length === 0, errors.join('; ').slice(0, 300));
   await ctx.close();
 
-  // ---- Anna on a phone: the plaque on «Мои тренировки»
+  // ---- Anna on a phone: the package on «Мои тренировки»
   const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'UTC' });
   page = await pctx.newPage();
   watch(page);
@@ -183,8 +189,7 @@ try {
   page.on('pageerror', (e) => perrors.push(String(e)));
   await browserSignIn(page, email('anna'));
   await page.goto(`${base}#/client`);
-  await page.waitForSelector('[data-pkg-plaque]', { timeout: 30000 });
-  check('phone, client: «Пакет: … · осталось 3 занятия» on «Мои тренировки»', (await page.textContent('[data-pkg-plaque]')).includes('осталось 3 занятия')
+  check('phone, client: same package and 3 sessions left without overflow', await packageVisible(page)
     && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   if (shotDir) await page.screenshot({ path: path.join(shotDir, 'package-assign-client-390.png'), fullPage: true });
   check('phone: no page errors', perrors.length === 0, perrors.join('; ').slice(0, 300));
