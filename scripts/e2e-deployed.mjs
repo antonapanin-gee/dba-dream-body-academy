@@ -110,6 +110,8 @@ try {
   const flags = await page.evaluate(() => window.DBA_FEATURES);
   check('M11: booking UI loaded without waitlist',
     flags?.rolloutControls === true && flags.selfBooking === true && flags.bookingWaitlist === false);
+  const releasedFeatures = ['homeV21'];
+  check('DBA: released features enabled', releasedFeatures.every(name => flags?.[name] === true));
   if (flags?.selfBooking) {
     const rows = await dbQuery(`select
       (select count(*) = 1 from private.platform_admins) as single_admin,
@@ -382,6 +384,12 @@ try {
   await page.waitForSelector('#nav a[href="#/trainer"]', { timeout: 15000 });
   await page.click('#menu-close');
   await page.goto(`${home}#/trainer`, { waitUntil: 'domcontentloaded' });
+  if (flags?.homeV21) {
+    const hero = page.locator('#app .home-v21');
+    await hero.waitFor({ state: 'visible', timeout: 15000 });
+    check('M15: trainer sees today and the review queue',
+      (await hero.textContent()).includes('Дела на сегодня') && (await hero.locator('a[href="#/review"]').count()) === 1);
+  }
   const appButtons = (await page.locator('#app button').allTextContents()).map((t) => t.trim());
   check('duplicate trainer tiles removed from the page', !appButtons.some((t) => SECTIONS.some(([n]) => t.endsWith(n))), appButtons.filter((t) => /Мо[йи]/.test(t)).join(' | '));
   for (const [label, heading] of SECTIONS) {

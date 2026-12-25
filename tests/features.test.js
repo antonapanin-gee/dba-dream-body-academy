@@ -22,6 +22,7 @@ test('M11: booking UI enabled with waitlist off', () => {
   assert.equal(flags.rolloutControls, true);
   assert.equal(flags.selfBooking, true);
   assert.equal(flags.bookingWaitlist, false);
+  assert.equal(flags.homeV21, true);
 });
 
 test('featureOn: only an explicit true turns a feature on', () => {
@@ -34,7 +35,7 @@ test('featureOn: only an explicit true turns a feature on', () => {
 test('both pages load the flags before their own scripts', () => {
   for (const page of ['../index.html', '../account.html']) {
     const html = read(page);
-    const flags = html.indexOf('<script src="js/features.js?v=1.33.0"></script>');
+    const flags = html.indexOf('<script src="js/features.js?v=1.43.0"></script>');
     assert.ok(flags > 0 && flags < html.indexOf('</head>'), `${page}: flags in <head>`);
     assert.ok(flags < html.indexOf('<script', flags + 10), `${page}: before the other scripts`);
   }
