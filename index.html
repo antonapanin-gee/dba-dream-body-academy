@@ -1828,20 +1828,29 @@ function trainerClients(pend){scheduleCooldownRefresh();return `
  <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
  <div id="ci-result" aria-live="polite"></div></div>`}</div>
  `}
+function clientCardLinks(id){
+ const parts=[['progress','Тренировки и прогресс'],['intake','Анкета']];
+ if(uiFlag('payments')&&window.dbaPackagesApi&&window.dbaPackages)parts.push(['package','Пакет']);
+ return `<nav class="row" aria-label="Разделы карточки клиента" data-client-links>
+ ${parts.map(([key,title])=>`<button type="button" onclick="document.getElementById('client-${key}').focus()">${title}</button>`).join('')}
+ ${uiFlag('trainerCalendar')?`<a class="btnlink btnlink--ghost" href="#/calendar?client=${encodeURIComponent(id)}">Календарь</a>`:''}
+ </nav>`
+}
 function trainerClientDetail(id){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка карточки клиента…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить карточку клиента: ${esc(trainerData.error)}</p></div>`;
  const link=trainerData.clients.find(item=>(item.client?.id||item.client_id||item.id)===id);
  if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
  const client=S.clients.find(item=>item.id===id);
- const active=link.status==='active';
+ const active=link.status==='active', compact=active&&uiFlag('clientCardV21');
+ const part=(name,html)=>compact&&html?`<div id="client-${name}" tabindex="-1">${html}</div>`:html;
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
- ${active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
+ ${!compact&&active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
- ${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${traineePackageBlock(id,active)}${traineeCheckinBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${traineeIntakeBlock(id)}${traineeProgressBlock(id)}${client?`${clientStats(client)}${results(client)}`:''}`;
+ ${compact?clientCardLinks(id):''}${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${part('package',traineePackageBlock(id,active))}${traineeCheckinBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${part('intake',traineeIntakeBlock(id))}${part('progress',traineeProgressBlock(id))}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
 // DBA-M03/M04 (фикс 2026-12-17): вошедший тренер редактирует СВОЙ профиль в Supabase
 // (profiles: имя, фото-ссылка, описание, телефон + trainer_details) — его видят клиенты
