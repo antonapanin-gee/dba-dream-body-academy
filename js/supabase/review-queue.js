@@ -131,9 +131,9 @@ export function checkinSummaryLines(s) {
 
 /**
  * One card of the queue.
- * @param {ReviewItem} item @param {{ busy?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
+ * @param {ReviewItem} item @param {{ busy?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
-export function reviewItemHtml(item, { busy = false, now = new Date(), avatarHtml } = {}) {
+export function reviewItemHtml(item, { replies = false, busy = false, now = new Date(), avatarHtml } = {}) {
   const checkin = item.kind === 'checkin';
   const open = checkin ? `#/trainees/${encodeURIComponent(item.client_id)}`
     : `#/trainees/${encodeURIComponent(item.client_id)}/sessions/${encodeURIComponent(item.id)}`;
@@ -146,6 +146,7 @@ export function reviewItemHtml(item, { busy = false, now = new Date(), avatarHtm
    <span class="mut">${what} · <span data-review-wait>${esc(waitingText(item.submitted_at, now))}</span></span></div></div>
   <div class="review-item-body">${lines.map((l, i) => `<p class="${i === 0 ? 'review-facts' : 'mut'}">${esc(l)}</p>`).join('')}</div>
   <div class="review-item-actions"><a class="btnlink" href="${esc(open)}">Открыть</a>
+   ${replies ? `<button type="button" data-reply="${esc(item.id)}" data-kind="${esc(item.kind)}" onclick="replyFromQueue(this)">Ответить</button>` : ''}
    <button type="button" class="pri" data-review-done onclick="markReviewItem('${esc(item.id)}','${esc(item.kind)}')"${busy ? ' disabled' : ''}>${busy ? 'Отмечаю…' : 'Разобрано'}</button></div>
 </li>`;
 }
@@ -153,7 +154,7 @@ export function reviewItemHtml(item, { busy = false, now = new Date(), avatarHtm
 /**
  * The whole screen body (filter, list or empty state).
  * @param {{ status: string, items: ReviewItem[], error?: string, kind?: string, clientId?: string, busyId?: string }} st
- * @param {{ now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
+ * @param {{ replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
 export function reviewQueueHtml(st, opts = {}) {
   if (st.status === 'loading' || st.status === 'idle') return '<p class="mut">Загрузка очереди…</p>';

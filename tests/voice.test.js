@@ -94,3 +94,11 @@ test('markConversationRead and deleteMessage call RPCs', async () => {
   assert.deepEqual(sb.calls.filter((c) => c.type === 'rpc').map((c) => c.fn), ['mark_conversation_read', 'delete_message']);
   assert.ok(sb.calls.some((c) => c.op === 'remove'));
 });
+test('M20: one audio upload attaches to one check-in',async()=>{
+ const sb=createFakeSupabase({results:{'from:messages':{data:{id:'m1'},error:null}}});
+ await sendVoiceMessage(sb,{conversationId:CONV,blob:{size:30,type:'audio/mp4'},durationMs:900,review:{kind:'checkin',id:'result'}});
+ assert.equal(sb.calls.filter(c=>c.type==='storage'&&c.op==='upload').length,1);
+ const insert=sb.calls.find(c=>c.type==='from'&&c.table==='messages').chain.find(([op])=>op==='insert')[1];
+ assert.equal(insert.review_checkin_id,'result');
+ assert.equal(insert.review_workout_id,undefined);
+});

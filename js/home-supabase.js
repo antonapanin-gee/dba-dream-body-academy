@@ -821,3 +821,17 @@ dba.auth.onAuthChange((event) => {
   setTimeout(render, 0);
 });
 render().catch((err) => setAuthState('error', `<span class="mut">Ошибка: ${esc(err?.message || err)}</span>`));
+
+// DBA-M20. Read only the current user's accessible chat rows.
+win().dbaUndoReview = async ({kind,id,at}) => {
+  const {error}=await dba.supabase.rpc('undo_review',{p_kind:kind,p_id:id,p_at:at});
+  if(error) throw error;
+};
+win().dbaReviewMessages = async (kind,id) => {
+  const column=kind==='checkin'?'review_checkin_id':'review_workout_id';
+  const {data,error}=await dba.supabase.from('messages')
+    .select('conversation_id,body,kind,created_at').eq(column,id)
+    .is('deleted_at',null).order('created_at',{ascending:false}).limit(10);
+  if(error) throw error;
+  return data;
+};
