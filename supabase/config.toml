@@ -58,6 +58,8 @@ site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = [
   "https://dba.geepix.art",
   "https://dba.geepix.art/**",
+  "https://app.fitoplatform.com",
+  "https://app.fitoplatform.com/**",
   "https://antonapanin-gee.github.io/dba-dream-body-academy/",
   "https://antonapanin-gee.github.io/dba-dream-body-academy/**",
 ]
