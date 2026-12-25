@@ -104,7 +104,7 @@ window.DBA_FEATURES = Object.freeze({
   designV2: true,
   reviewReplies: false,
   reviewUndo: false,
-  multiWeekPrograms: false,
+  multiWeekPrograms: true,
   // DBA-M05. Версии состава и подтверждение по серверному предпросмотру.
   workoutVersions: false,
   clubTeamV21: true,

@@ -110,7 +110,7 @@ try {
   const flags = await page.evaluate(() => window.DBA_FEATURES);
   check('M11: booking UI loaded without waitlist',
     flags?.rolloutControls === true && flags.selfBooking === true && flags.bookingWaitlist === false);
-  const releasedFeatures = ['homeV21', 'compactSets', 'exerciseHistoryV21', 'clientCardV21', 'clubTeamV21'];
+  const releasedFeatures = ['homeV21', 'compactSets', 'exerciseHistoryV21', 'clientCardV21', 'clubTeamV21', 'multiWeekPrograms'];
   check('DBA: released features enabled', releasedFeatures.every(name => flags?.[name] === true));
   if (flags?.selfBooking) {
     const rows = await dbQuery(`select
