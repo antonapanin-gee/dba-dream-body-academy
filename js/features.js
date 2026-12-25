@@ -103,7 +103,7 @@ window.DBA_FEATURES = Object.freeze({
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
   designV2: true,
   reviewReplies: true,
-  reviewUndo: false,
+  reviewUndo: true,
   multiWeekPrograms: true,
   // DBA-M05. Версии состава и подтверждение по серверному предпросмотру.
   workoutVersions: true,
