@@ -109,7 +109,7 @@ window.DBA_FEATURES = Object.freeze({
   workoutVersions: false,
   clubTeamV21: false,
   clientCardV21: false,
-  exerciseHistoryV21: false,
+  exerciseHistoryV21: true,
   compactSets: true,
   homeV21: true,
 });
