@@ -3033,8 +3033,9 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
       && args.p_sessions_total === 3 && args.p_starts_on === day(0) && args.p_ends_on === day(9) && args.p_paid === true && args.p_note === 'Без пропусков'
       && JSON.stringify(args.p_schedule) === JSON.stringify([{ workout_template_id: 'aw1', scheduled_on: day(0) }, { workout_template_id: 'aw2', scheduled_on: day(4) },
         { workout_template_id: 'aw1', scheduled_on: day(6) }]), JSON.stringify(args));
-    await page.locator('[data-pkg-plaque]').waitFor({ timeout: 8000 });
-    check(`PA ${width}px: the plaque «Пакет: Старт · осталось 3 занятия» in the card header`, (await page.textContent('[data-pkg-plaque]')).includes('Пакет: Старт · осталось 3 занятия')
+    await page.locator('[data-pkg-block] [data-pkg-remaining="3"]').waitFor({ timeout: 8000 });
+    check(`PA ${width}px: one active package with three sessions left`, (await page.textContent('[data-pkg-block] .pkg-title b')) === 'Старт'
+      && (await page.locator('[data-pkg-plaque]').count()) === 0
       && (await page.textContent('#toast')).includes('Пакет «Старт» назначен: 3 тренировки в плане'), await page.textContent('#toast'));
     check(`PA ${width}px: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
@@ -3060,8 +3061,9 @@ for (const [flag, width] of [[false, 1280], [false, 390], [true, 1280]]) {
     t.trainer_clients = [{ id: 'la1', started_at: '2026-12-14T10:00:00Z', trainer: { id: 'ta1', full_name: 'Тренер А', avatar_url: null } }];
     const { page, ctx, errors } = await open(BASE + '#/client', { hashValid: true, user: cuser, storedSession: true, profile: { id: 'ca1', account_role: 'client', full_name: 'Анна', timezone: 'UTC' },
       tables: t, rpc: { get_trainee_progress: progress, get_last_exercise_fact: { data: null, error: null } } });
-    await page.locator('[data-pkg-plaque]').waitFor({ timeout: 10000 });
-    check('PA client: «Пакет: Старт · осталось 2 занятия» on «Мои тренировки»', (await page.textContent('[data-pkg-plaque]')).includes('Пакет: Старт · осталось 2 занятия'));
+    await page.locator('[data-pkg-block] [data-pkg-remaining="2"]').waitFor({ timeout: 10000 });
+    check('PA client: one package with two sessions left', (await page.textContent('[data-pkg-block] .pkg-title b')) === 'Старт'
+      && (await page.locator('[data-pkg-plaque]').count()) === 0);
     check('PA client: no page errors', errors.length === 0, errors.join('; '));
     await ctx.close();
   }
