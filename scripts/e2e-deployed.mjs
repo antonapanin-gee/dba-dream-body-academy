@@ -108,7 +108,9 @@ try {
     && (await page.getAttribute('#dba-auth', 'data-state')) === 'signed-in', await page.getAttribute('#dba-catalogue', 'data-state'));
   // Aggregate checks only. Do not read names, identifiers or the participant list.
   const flags = await page.evaluate(() => window.DBA_FEATURES);
-  if (flags?.rolloutControls && !flags.selfBooking && !flags.bookingWaitlist) {
+  check('M11: booking UI loaded without waitlist',
+    flags?.rolloutControls === true && flags.selfBooking === true && flags.bookingWaitlist === false);
+  if (flags?.selfBooking) {
     const rows = await dbQuery(`select
       (select count(*) = 1 from private.platform_admins) as single_admin,
       exists(select from private.booking_settings where not enabled and not waitlist_enabled) as closed`);
@@ -117,6 +119,14 @@ try {
     await page.goto(home + '#/admin/rollout');
     await page.getByText('Раздел доступен администратору платформы.', { exact: true }).waitFor({ state: 'attached', timeout: 15000 });
     check('M11: ordinary trainer cannot open rollout panel', (await page.locator('[data-rollout]').count()) === 0);
+    const [access] = await Promise.all([
+      page.waitForResponse(r => r.url().includes('/rpc/my_booking_access') && r.request().method() === 'POST'),
+      page.goto(home + '#/calendar'),
+    ]);
+    await page.locator('[data-booking-access]').waitFor({ state: 'attached' });
+    check('M11: server denies booking and trainer controls stay hidden',
+      access.ok() && (await access.json()) === false &&
+      (await page.locator('[data-booking-access]:visible').count()) === 0);
     await page.goto(home + '#/catalogue');
     await homeReady();
   }
