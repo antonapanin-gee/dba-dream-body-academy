@@ -51,7 +51,9 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { disabled: true, reason: 'RESEND_API_KEY is not set' });
   }
   const from = Deno.env.get('RESEND_FROM') ?? 'DBA <onboarding@resend.dev>';
-  const appUrl = Deno.env.get('APP_BASE_URL') ?? 'https://dba.geepix.art';
+  const configuredUrl = Deno.env.get('APP_BASE_URL');
+  const appUrl = !configuredUrl || /^https:\/\/dba\.geepix\.art\/?$/.test(configuredUrl)
+    ? 'https://app.fitoplatform.com' : configuredUrl;
 
   let stage = 'candidates';
   try {

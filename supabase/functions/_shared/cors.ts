@@ -1,7 +1,6 @@
 import { BUILD } from './build-info.ts';
 
 const ALLOWED_ORIGINS = new Set([
-  'https://dba.geepix.art',
   'https://app.fitoplatform.com',
   'https://antonapanin-gee.github.io',
   'http://localhost:3000',
@@ -17,7 +16,7 @@ export function corsHeaders(request: Request): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.has(origin)
       ? origin
-      : 'https://dba.geepix.art',
+      : 'https://app.fitoplatform.com',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Expose-Headers': 'X-DBA-Build',
@@ -43,7 +42,7 @@ export function jsonResponse(
 export function appBaseUrl(request: Request): string {
   const origin = request.headers.get('origin');
   if (!isAllowedOrigin(origin)) throw new Error('Unsupported app origin');
-  if (!origin) return 'https://dba.geepix.art/';
+  if (!origin) return 'https://app.fitoplatform.com/';
   if (origin === 'https://antonapanin-gee.github.io') {
     return `${origin}/dba-dream-body-academy/`;
   }

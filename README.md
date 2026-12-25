@@ -27,16 +27,7 @@
 
 GitHub Pages: репозиторий `antonapanin-gee/dba-dream-body-academy`, ветка `main`, корень.
 
-Целевой сабдомен: `dba.geepix.art`.
-
-Нужна DNS-запись в Squarespace (домен geepix.art):
-
-- Type: CNAME
-- Host/Name: dba
-- Value/Target: antonapanin-gee.github.io
-- TTL: по умолчанию
-
-После добавления записи: в настройках GitHub Pages репозитория указать custom domain `dba.geepix.art`, дождаться выпуска сертификата и включить Enforce HTTPS. До этого момента приложение доступно по адресу GitHub Pages.
+Кабинеты тренеров, клиентов и клубов расположены на https://app.fitoplatform.com/. В GitHub Pages указан домен `app.fitoplatform.com`, включён Enforce HTTPS. В зоне `fitoplatform.com` на EasyDNS запись CNAME для `app` указывает на `antonapanin-gee.github.io`.
 
 ## Supabase backend (DBA-M01…M10 foundation)
 

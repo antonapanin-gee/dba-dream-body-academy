@@ -241,7 +241,7 @@ deploy smoke-test run sends one invitation to a reserved `@example.com` test add
 expired or reused link). The app routes these to `#/auth/complete` (DBA-M01): set password and name
 (invite), set a new password (recovery, requested from «Забыли пароль?» on `account.html`) or accept
 pending invitations (magic link). The redirect must be in the project's allowed redirect URLs
-**with the `/**` wildcard** — `https://dba.geepix.art/**` and the GitHub Pages `/**` URL (see
+**with the `/**` wildcard** — `https://app.fitoplatform.com/**` and the GitHub Pages `/**` URL (see
 `config.toml`). Without it GoTrue falls back to the Site URL and drops `?invite=<token>`; the app
 then accepts the pending invitations for the client's verified e-mail through `accept-invite`
 (`list-pending` / `accept-pending`); the **Supabase deploy** workflow deploys it (see
@@ -400,7 +400,7 @@ against the patterns parsed from the migration, and `scripts/sql-invite-payload-
 the RPC on the local cluster.
 
 ### After applying
-- Dashboard → Authentication → URL Configuration: Site URL `https://dba.geepix.art`,
+- Dashboard → Authentication → URL Configuration: Site URL `https://app.fitoplatform.com`,
   redirect URLs as in `config.toml` (including the `/**` forms).
 - Dashboard → Storage: bucket `voice-messages` should exist and be **Private**.
 - Dashboard → Database → Publications: `supabase_realtime` includes `messages`,
@@ -413,7 +413,7 @@ After the migration is applied (Supabase deploy, `dry_run = false`) and the `fun
 
 1. **Supabase app check** → `diagnose-invites`: `service_role privileges: profiles:
    DELETE,INSERT,SELECT,UPDATE`; both functions carry the latest `main` commit.
-2. Sign in at https://dba.geepix.art as the trainer → «Мои подопечные» → «Пригласить клиента»
+2. Sign in at https://app.fitoplatform.com as the trainer → «Мои подопечные» → «Пригласить клиента»
    → an e-mail with no DBA account → «Пригласить». Expected: no error, toast «Письмо не
    отправлено — ссылка готова» (or «Приглашение отправлено» once SMTP is set). DevTools →
    Network → `send-invite`: 200, header `X-DBA-Build` = latest `main` commit.

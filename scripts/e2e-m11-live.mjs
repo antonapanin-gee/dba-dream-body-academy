@@ -9,7 +9,7 @@ import { preparePair, pairChecks } from './lib/m11-pair.mjs';
 import { stateQuery, bookingQuery, uuid } from './lib/m11-queries.mjs';
 
 const env = process.env;
-const site = 'https://dba.geepix.art';
+const site = 'https://app.fitoplatform.com';
 const url = env.SUPABASE_URL;
 const marker = env.M11_MARKER;
 // Only public run metadata appears in the panel. Keep the random cleanup marker private.

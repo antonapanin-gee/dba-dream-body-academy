@@ -56,8 +56,6 @@ site_url = "http://127.0.0.1:3000"
 # The `/**` forms are required: invite links redirect to `/?invite=<token>`, and a
 # redirect that does not match falls back to site_url and loses the token.
 additional_redirect_urls = [
-  "https://dba.geepix.art",
-  "https://dba.geepix.art/**",
   "https://app.fitoplatform.com",
   "https://app.fitoplatform.com/**",
   "https://antonapanin-gee.github.io/dba-dream-body-academy/",
