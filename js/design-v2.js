@@ -30,11 +30,13 @@
   }
   function clientDashboard(progress, now = new Date()) {
     const today=iso(now), sessions=upcoming(progress.upcoming,today), next=sessions[0];
-    const run=next?.status==='in_progress', when=next?.scheduled_on;
+    const moment=flags.homeV21 && next?.scheduled_at ? new Date(next.scheduled_at) : null;
+    const clock=moment && Number.isFinite(+moment) ? moment.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '';
+    const run=next?.status==='in_progress', when=clock?iso(moment):next?.scheduled_on;
     const caption=run?'В процессе':!next?'Мой план':!when?'Без даты':when===today?'Сегодня':(when<today?'Пропущена дата · ':'')+label(new Date(when+'T12:00:00'));
     const days=Array.from({length:7},(_,i)=>new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7+i));
     const items=[...sessions,...progress.recent.filter(s=>s.status==='completed')];
-    const forDay=d=>items.filter(s=>(s.status==='completed'&&s.completed_at?iso(new Date(s.completed_at)):s.scheduled_on)===d);
+    const forDay=d=>items.filter(s=>(s.status==='completed'&&s.completed_at?iso(new Date(s.completed_at)):flags.homeV21&&s.scheduled_at?iso(new Date(s.scheduled_at)):s.scheduled_on)===d);
     const week=days.map(d=>{
       const day=iso(d), rows=forDay(day);
       return `<button type="button" data-v2-day="${day}" aria-label="${label(d)}, занятий: ${rows.length}" aria-pressed="${day===today}"><span>${d.toLocaleDateString('ru-RU',{weekday:'short'})}</span>${d.getDate()}<i class="${rows.length?'marked':''}"></i></button>`;
@@ -46,8 +48,8 @@
     }).join('');
     const weeks=(progress.weeks||[]).filter(w=>!w.is_future).slice(-4);
     const count=weeks.reduce((n,w)=>n+(Number(w.completed)||0),0);
-    return `<div class="v2-grid"><section class="v2-hero">
-      <div class="v2-label">${icon('gym')}${safe(caption)}</div>
+    return `<div class="v2-grid${flags.homeV21?' home-v21':''}"><section class="v2-hero">
+      <div class="v2-label">${icon('gym')}${safe(caption)}${clock?' · '+clock:''}</div>
       <h2>${safe(next?.title || (next?'Тренировка':'Нет назначений'))}</h2>
       ${next?cta(url(next),run?'Продолжить':'Открыть тренировку','play'):cta('#/client/workouts/new','Создать тренировку','gym')}
       </section><section class="v2-week"><h2>Моя неделя</h2><div class="v2-days">${week}</div>${lists}
@@ -69,9 +71,9 @@
       <div class="grid v2-features">${[['team','Тренерам','Планируйте занятия, ведите пакеты и разбирайте результаты клиентов.'],['gym','Клиентам','Смотрите план, отмечайте подходы и следите за прогрессом.'],['club','Клубам','Собирайте команду тренеров и координируйте работу клуба.']].map(([k,h,t])=>`<section class="card">${icon(k)}<h2>${h}</h2><p>${t}</p></section>`).join('')}</div>`;
   }
   function trainerDashboard() {
-    return `<section class="v2-hero v2-stripe"><div class="v2-label">Рабочий день</div>
+    return `<section class="v2-hero v2-stripe${flags.homeV21?' home-v21':''}"><div class="v2-label">${flags.homeV21?'Дела на сегодня':'Рабочий день'}</div>
       ${flags.reviewQueue?`<h2>Ждут разбора <span data-v2-count></span></h2>${cta('#/review','Открыть разборы','list')}`:`<h2>Мои подопечные</h2>${cta('#/trainees','Открыть список','team')}`}
-      </section><div class="v2-actions">${cta('#/trainees','Клиенты','team')}${flags.trainerCalendar?cta('#/calendar','Календарь','cal'):''}${cta('#/workouts','Тренировки','gym')}${cta('#/packages','Пакеты','book')}</div>`;
+      </section><div class="v2-actions">${cta('#/trainees','Клиенты','team')}${flags.trainerCalendar?cta('#/calendar','Календарь','cal'):''}${cta('#/workouts',flags.homeV21?'Планирование':'Тренировки','gym')}${cta('#/packages','Пакеты','book')}</div>`;
   }
   function clubDashboard(overview) {
     const trainers=(overview?.members||[]).filter(m=>m.role==='trainer');

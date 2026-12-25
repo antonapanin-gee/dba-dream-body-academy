@@ -2507,7 +2507,7 @@ function client(route){
  const nothing=!p.upcoming.length&&!p.recent.length;
  const sessions=clientSessionsCardHtml(p,route?.query||'');
  const reportLink=uiFlag('progressReports')&&(!nothing||p.weight?.length)?'<p><a class="btnlink btnlink--ghost" data-report-link href="#/client/report">Отчёт о прогрессе</a></p>':'';
- return header+myPackagePlaque()+intakeReminder()+clientCheckinBlock()+photoReminder()+clientClubBlock()+myPackageBlock()+reportLink+(nothing?sessions
+ return header+(uiFlag('homeV21')&&uiFlag('designV2')?'':myPackagePlaque())+intakeReminder()+clientCheckinBlock()+photoReminder()+clientClubBlock()+myPackageBlock()+reportLink+(nothing?sessions
   :progressCardsHtml(p,{viewer:'client',sessionsHtml:sessions,exerciseId:myCard.exerciseId,onExercise:'setMyProgressExercise',sessionHref:s=>'#/client/sessions/'+encodeURIComponent(s.id)}))}
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);

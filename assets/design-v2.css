@@ -101,3 +101,11 @@
 @media(max-width:370px){#v2-shell nav :is(a,button){font-size:11px}.v2-actions .v2-cta{font-size:14px;gap:5px}}
 @media print{#v2-shell,.design-v2 #menu-toggle{display:none}.design-v2 body{padding:0}}
 
+/* DBA-M15: focused daily action and week */
+.design-v2 .home-v21 .v2-week,.design-v2 .home-v21.v2-stripe{background:#202428;color:#f5f7f4;border-color:#363b40}
+.design-v2 .home-v21 .v2-week :is(h2,a,small,.mut,.v2-stat){color:inherit}
+.design-v2 .home-v21 .v2-days button:not([aria-pressed=true]){background:#30363b;color:white}
+.design-v2 .home-v21 .v2-days button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.design-v2 .home-v21 .v2-days .marked{background:var(--lime)}
+.design-v2 .home-v21 [aria-pressed=true] .marked{background:var(--ink)}
+.design-v2 .home-v21 .v2-week a svg{color:var(--ink)}

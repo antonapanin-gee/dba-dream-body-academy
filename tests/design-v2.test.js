@@ -47,3 +47,10 @@ test('M15: no fabricated sessions, package, or progress for a new client',()=>{
   assert.match(html,/Нет назначений/);
   assert.doesNotMatch(html,/sessions\/|За 4 недели|Пакет|undefined/);
 });
+test('M15: daily card shows local time and retains session link',()=>{
+  const progress={upcoming:[{id:'abc',scheduled_on:'2026-12-25',scheduled_at:'2026-12-25T15:45:00',status:'planned'}],recent:[]};
+  const html=shell({designV2:true,homeV21:true}).clientDashboard(progress,new Date(2026,11,25));
+  assert.match(html,/Сегодня · 15:45/);
+  assert.match(html,/#\/client\/sessions\/abc/);
+  assert.doesNotMatch(shell({designV2:true}).clientDashboard(progress),/home-v21|15:45/);
+});
