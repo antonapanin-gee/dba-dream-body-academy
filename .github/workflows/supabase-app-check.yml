@@ -96,7 +96,7 @@ on:
       task:
         description: "What to run"
         type: choice
-        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, payments-e2e, report-e2e, club-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, trainees-activity-e2e, review-e2e, report-link-e2e, checkin-e2e, checkin-misses-e2e, exercise-video-e2e, calendar-e2e, package-templates-e2e, package-assign-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, grant-platform-admin, progress-e2e, e2e]
+        options: [inspect, diagnose-invites, set-invitation-key, security-e2e, payments-e2e, report-e2e, club-e2e, invite-e2e, client-card-e2e, catalogue-link-e2e, session-edit-e2e, session-run-e2e, trainees-activity-e2e, review-e2e, report-link-e2e, checkin-e2e, checkin-misses-e2e, exercise-video-e2e, calendar-e2e, m11-live-test, package-templates-e2e, package-assign-e2e, client-workouts-e2e, avatar-e2e, photos-e2e, workout-share-e2e, profile-e2e, set-email-change, set-auth-urls, set-smtp, restore-smtp, email-e2e, email-auth-e2e, db-snapshot, grant-platform-admin, progress-e2e, e2e]
         default: inspect
       site_url:
         description: "set-auth-urls: Auth site URL (the deployed app)"
@@ -807,6 +807,58 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$(jq -n --arg q "$q" '{query: $q}')" "$MGMT/projects/$PROJECT_REF/database/query" \
             | jq -r 'if length == 0 then "no leftover test users" else "deleted leftover: \(map(.email) | join(", "))" end'
+
+  # Owner must be present at the rollout panel for the entire manual check.
+  m11-live-test:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.task == 'm11-live-test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Установка браузера
+        run: |
+          npm ci --ignore-scripts
+          npm install --no-save --ignore-scripts playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Проверка актуальности main и версии сайта
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          for f in index.html account.html js/features.js; do
+            curl --max-time 20 -fsS "https://dba.geepix.art/$f" | cmp - "$f"
+          done
+      - name: Keys (public key from repo config; admin key masked, CI only)
+        id: keys
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          echo "M11_MARKER=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          pub="$(node scripts/read-public-config.cjs anonKey)"
+          keys="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$MGMT/projects/$PROJECT_REF/api-keys?reveal=true")"
+          admin="$(jq -r '([.[] | select(.type == "secret") | .api_key] + [.[] | select(.name == "service_role") | .api_key])[0] // empty' <<<"$keys")"
+          test -n "$admin" || { echo "::error::no secret/service_role key returned"; exit 1; }
+          echo "::add-mask::$admin"
+          jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
+          { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
+      - name: Одна временная пара, владелец управляет режимом «Тест»
+        timeout-minutes: 9
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/e2e-m11-live.mjs test
+      - name: Повторная проверка очистки этой пары и закрытия сервера
+        if: always() && steps.keys.outcome == 'success'
+        timeout-minutes: 2
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/e2e-m11-live.mjs cleanup
 
   calendar-e2e:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'calendar-e2e'
