@@ -102,6 +102,8 @@ window.DBA_FEATURES = Object.freeze({
   packageAssignMany: true,
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
   designV2: true,
+  reviewReplies: false,
+  reviewUndo: false,
   multiWeekPrograms: false,
   clubTeamV21: false,
   clientCardV21: false,

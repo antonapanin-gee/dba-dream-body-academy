@@ -57,12 +57,19 @@ export async function listMessages(sb, conversationId, { limit = 50, before } = 
   return unwrap(await q);
 }
 
-/** @param {any} sb @param {{ conversationId: string, body: string, replyToId?: string }} p */
-export async function sendTextMessage(sb, { conversationId, body, replyToId }) {
+function reviewTarget(review) {
+  if (!review) return {};
+  if (review.kind === 'workout') return {review_workout_id:review.id};
+  if (review.kind === 'checkin') return {review_checkin_id:review.id};
+  throw new Error('Выберите тренировку или чек-ин.');
+}
+
+/** @param {any} sb @param {{ conversationId: string, body: string, replyToId?: string, review?: {kind:string,id:string} }} p */
+export async function sendTextMessage(sb, { conversationId, body, replyToId, review }) {
   const text = String(body ?? '').trim();
   if (!text) throw new Error('Message is empty');
   return unwrap(await sb.from('messages')
-    .insert({ conversation_id: conversationId, kind: 'text', body: text, reply_to_id: replyToId ?? null })
+    .insert({ ...reviewTarget(review), conversation_id: conversationId, kind: 'text', body: text, reply_to_id: replyToId ?? null })
     .select(MESSAGE_COLUMNS).single());
 }
 
@@ -71,9 +78,10 @@ export async function sendTextMessage(sb, { conversationId, body, replyToId }) {
  * If the row insert fails the uploaded object is removed again.
  * @param {any} sb
  * @param {{ conversationId: string, blob: Blob | { size: number, type?: string }, durationMs: number, mimeType?: string,
- *           waveform?: number[], requestTranscript?: boolean, caption?: string, replyToId?: string }} p
+ *           waveform?: number[], requestTranscript?: boolean, caption?: string, replyToId?: string, review?: {kind:string,id:string} }} p
  */
-export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, mimeType, waveform, requestTranscript = false, caption, replyToId }) {
+export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, mimeType, waveform, requestTranscript = false, caption, replyToId, review }) {
+  const target = reviewTarget(review);
   const meta = validateVoiceRecording(blob, { durationMs, mimeType });
   const senderId = await currentUserId(sb);
   const path = buildVoicePath({ conversationId, senderId, mimeType: meta.mimeType });
@@ -88,6 +96,7 @@ export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, m
 
   const res = await sb.from('messages').insert({
     conversation_id: conversationId,
+    ...target,
     kind: 'voice',
     body: caption?.trim() || null,
     reply_to_id: replyToId ?? null,

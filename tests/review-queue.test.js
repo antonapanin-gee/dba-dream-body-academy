@@ -121,3 +121,8 @@ test('a check-in in the queue: answers, the client card link, kind in «Разо
   assert.match(h, /href="#\/trainees\/c1"/);
   assert.match(h, /markReviewItem\('r1','checkin'\)/);
 });
+test('M20: reply is separate from marking and gated',()=>{
+ const item=normalizeReviewItem(row());
+ assert.doesNotMatch(reviewItemHtml(item),/data-reply/);
+ assert.match(reviewItemHtml(item,{replies:true}),/data-reply="s1".*Ответить/);
+});
