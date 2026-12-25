@@ -237,3 +237,9 @@ test('workout notification toast: client name and title', async () => {
   assert.equal(workoutNotificationText(null), 'Клиент выполнил тренировку');
   assert.equal(await getWorkoutNotification(sb, { kind: 'message', workout_session_id: 's1' }), null);
 });
+test('M06: only a running compact timer offers extra time',()=>{
+  const rest={preset:90,running:true,done:false,text:'1:20'};
+  assert.match(restTimerHtml(rest,true),/extendRest.*Пропустить/);
+  assert.doesNotMatch(restTimerHtml(rest),/extendRest/);
+  assert.doesNotMatch(restTimerHtml({...rest,running:false},true),/extendRest/);
+});

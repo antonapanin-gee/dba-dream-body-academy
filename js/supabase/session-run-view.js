@@ -166,13 +166,14 @@ export function lastFactHtml(last) {
  * The value is redrawn every second by index.html (#rest-timer-value).
  * @param {RestView} rest
  */
-export function restTimerHtml(rest) {
+export function restTimerHtml(rest, compact = false) {
   return `<section class="rest-timer" data-rest-timer data-running="${rest.running}" data-done="${rest.done}">
-    <h2>Отдых между подходами</h2>
+    ${compact ? '' : '<h2>Отдых между подходами</h2>'}
     <div class="rest-row">
       <output id="rest-timer-value" class="rest-value" aria-live="off">${esc(rest.text)}</output>
       ${rest.running
-    ? '<button type="button" data-rest-stop onclick="stopRest()">Стоп</button>'
+    ? compact ? '<button type="button" onclick="extendRest()" aria-label="Продлить отдых на 15 секунд">+15 с</button><button type="button" data-rest-stop onclick="stopRest()">Пропустить</button>'
+      : '<button type="button" data-rest-stop onclick="stopRest()">Стоп</button>'
     : '<button type="button" data-rest-start onclick="startRest()">Старт</button>'}
     </div>
     <p id="rest-timer-status" class="mut rest-status" role="status">${rest.done ? 'Отдых окончен — следующий подход!' : rest.running ? 'Отдыхаем…' : 'Таймер запустится сам, когда вы отметите подход.'}</p>
@@ -188,12 +189,12 @@ export function restTimerHtml(rest) {
  * @param {import('./session-editor.js').SessionDetail} detail
  * @param {string} exerciseId
  * @param {{ last: LastState, rest: RestView, inputs?: Record<string, { reps?: string, weight?: string, rpe?: string }>,
- *   busySetId?: string, message?: string, rpe?: boolean, compare?: boolean, video?: boolean, videoOpen?: boolean }} opts
+ *   busySetId?: string, message?: string, rpe?: boolean, compare?: boolean, compact?: boolean, video?: boolean, videoOpen?: boolean }} opts
  *   video — раунд 4, п. 3 (флаг exerciseDemoVideo): «▶ Как выполнять» from the workout's link, else the catalogue's.
  *   rpe — раунд 4 (флаг rpeInput): an RPE choice per set; compare — раунд 4 (флаг setCompare):
  *   «Было …» under every set and plan → fact with ↑ / ↓ / = for a done set.
  */
-export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '', rpe = false, compare = false, video = false, videoOpen = false }) {
+export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, busySetId = '', message = '', rpe = false, compare = false, compact = false, video = false, videoOpen = false }) {
   const back = `#/client/sessions/${encodeURIComponent(detail.id)}`;
   const nb = exerciseNeighbours(detail, exerciseId);
   const ex = detail.exercises[nb.index];
@@ -246,7 +247,7 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
     : `<a class="btnlink" href="${esc(back)}" data-ex-finish>${runnable ? 'К завершению тренировки →' : 'К тренировке →'}</a>`}
   </nav>`;
   return `<a class="session-back" href="${esc(back)}">← К тренировке</a>
-  <div class="card session-exercise" data-session-exercise="${esc(ex.id)}">
+  <div class="card session-exercise${compact ? ' compact-sets' : ''}" data-session-exercise="${esc(ex.id)}">
     <p class="mut ex-kicker">Упражнение ${nb.index + 1} из ${detail.exercises.length} · ${esc(detail.title)}</p>
     <h1 class="ex-title">${esc(ex.name)}</h1>
     <div class="ex-plan-box" data-ex-plan><span class="mut">План тренера</span><b>${esc(plan || 'без плана')}</b></div>
@@ -254,13 +255,14 @@ export function exerciseRunHtml(detail, exerciseId, { last, rest, inputs = {}, b
     ${ex.recommendation ? `<div class="session-ex-rec" data-ex-rec><b>Рекомендация тренера:</b> ${esc(ex.recommendation)}</div>` : ''}
     ${video ? demoVideoHtml(exerciseVideoUrl(ex), { open: videoOpen, id: ex.id }) : ''}
     ${lastFactHtml(last)}
+    ${runnable && compact ? restTimerHtml(rest, true) : ''}
     <section class="ex-sets"><h2>Подходы <span class="mut">· сделано ${ep.done} из ${ep.total}</span></h2>
       ${runnable ? '<p class="mut">Впишите, сколько сделали, и нажмите «✓ Подход». Пустое поле = как в плане.</p>' : ''}
       ${runnable && rpe ? '<p class="mut set-rpe-hint">RPE — насколько тяжело: 10 — больше ни одного повтора, 8 — оставалось 2 в запасе. По желанию.</p>' : ''}
       ${message ? `<p class="form-msg" role="alert" data-state="error">${esc(message)}</p>` : ''}
       ${sets}
     </section>
-    ${runnable ? restTimerHtml(rest) : ''}
+    ${runnable && !compact ? restTimerHtml(rest) : ''}
     ${navLinks}
   </div>`;
 }
