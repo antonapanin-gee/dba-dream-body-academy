@@ -2,6 +2,7 @@ import { BUILD } from './build-info.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://dba.geepix.art',
+  'https://app.fitoplatform.com',
   'https://antonapanin-gee.github.io',
   'http://localhost:3000',
   'http://127.0.0.1:3000',

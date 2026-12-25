@@ -1869,7 +1869,7 @@ jobs:
     steps:
       - name: Update site URL and redirect allow-list only
         run: |
-          allow="https://antonapanin-gee.github.io/dba-dream-body-academy/**,https://dba.geepix.art/**,http://127.0.0.1:3000/**,http://localhost:3000/**"
+          allow="https://antonapanin-gee.github.io/dba-dream-body-academy/**,https://dba.geepix.art,https://dba.geepix.art/**,https://app.fitoplatform.com,https://app.fitoplatform.com/**,http://127.0.0.1:3000/**,http://localhost:3000/**"
           body="$(jq -n --arg s "$SITE_URL" --arg a "$allow" '{site_url: $s, uri_allow_list: $a}')"
           curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
                -d "$body" "$MGMT/projects/$PROJECT_REF/config/auth" | jq '{site_url, uri_allow_list}'
