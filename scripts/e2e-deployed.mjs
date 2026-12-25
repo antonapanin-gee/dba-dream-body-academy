@@ -110,6 +110,11 @@ try {
   const flags = await page.evaluate(() => window.DBA_FEATURES);
   check('M11: booking UI loaded without waitlist',
     flags?.rolloutControls === true && flags.selfBooking === true && flags.bookingWaitlist === false);
+  // The live check follows migration 20261225192500. PR checks run before it.
+  if (base === 'https://dba.geepix.art') {
+    const settings = await dbQuery('select enabled from private.workout_version_settings where singleton');
+    check('M05: version capture enabled', settings?.length === 1 && settings[0].enabled === true);
+  }
   const releasedFeatures = ['homeV21', 'compactSets', 'exerciseHistoryV21', 'clientCardV21', 'clubTeamV21', 'multiWeekPrograms'];
   check('DBA: released features enabled', releasedFeatures.every(name => flags?.[name] === true));
   if (flags?.selfBooking) {

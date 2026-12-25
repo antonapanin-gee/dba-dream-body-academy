@@ -1,6 +1,9 @@
 \set ON_ERROR_STOP 1
 begin;
 set client_min_messages=warning;
+select tests.ok((select count(*)=1 and bool_and(enabled) from private.workout_version_settings),'capture enabled for new assignments');
+-- Exercise the closed path inside this rolled-back fixture.
+update private.workout_version_settings set enabled=false where singleton;
 \set trainer 00000000-0000-0000-0000-000000002821
 \set client 00000000-0000-0000-0000-000000002822
 \set other 00000000-0000-0000-0000-000000002823
@@ -47,6 +50,7 @@ select tests.login(:'other');
 select tests.fails_with(format('select public.versioned_program(%L,%L)',:'client',:'days'),'42501','foreign template');
 reset role;
 select tests.login(:'client');
+select tests.fails_with('update private.workout_version_settings set enabled=false','42501','client cannot change version capture');
 select tests.fails_with('select * from private.session_revisions','42501','client cannot read originals');
 select tests.fails_with(format('select public.versioned_program(%L,%L)',:'client',:'days'),'42501','client cannot assign');
 reset role;
