@@ -66,3 +66,26 @@ test('M11: unexpected identifiers cannot enter verification queries',async()=>{
   assert.throws(()=>stateQuery('invalid'));
   assert.throws(()=>bookingQuery({session:'',packageId:''},null));
 });
+
+test('M11: owner gets a signal only after preparation and before the stop check', async()=>{
+  const f=fixture([off,on,on,end,end]);
+  f.signal=name=>f.events.push(name);
+  await supervise(f);
+  assert.deepEqual(f.events.filter(s=>/^[a-z]+$/.test(s)),
+    ['prepare','ready','active','exercise','stop','closed','stopped','remove']);
+});
+
+test('M11: distinguish owner timeout from a failed browser action', async()=>{
+  for (const code of ['start-timeout','stop-timeout','exercise-failed','unexpected-mode']) {
+    const f=fixture([off,on,on,end]);
+    f.signal=name=>f.events.push(name);
+    if(code==='start-timeout') f.read=async()=>off;
+    if(code==='stop-timeout') f.read=async()=>f.events.includes('prepare')?on:off;
+    if(code==='exercise-failed') f.exercise=async()=>{throw Error('private');};
+    if(code==='unexpected-mode') f.read=async()=>f.events.includes('prepare')?{...on,exact:false}:off;
+    await assert.rejects(supervise(f));
+    assert.ok(f.events.includes(code),code);
+    assert.ok(!f.events.includes('stopped'));
+    assert.equal(f.events.at(-1),'remove');
+  }
+});

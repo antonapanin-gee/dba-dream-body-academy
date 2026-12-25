@@ -848,11 +848,35 @@ jobs:
           echo "::add-mask::$admin"
           jq -r '.[] | select(.type == "secret" or .name == "service_role") | .api_key' <<<"$keys" | while read -r k; do echo "::add-mask::$k"; done
           { echo "SUPABASE_ANON_KEY=$pub"; echo "SUPABASE_ADMIN_KEY=$admin"; } >> "$GITHUB_ENV"
-      - name: Одна временная пара, владелец управляет режимом «Тест»
-        timeout-minutes: 9
+      - name: Подготовка пары М11
+        timeout-minutes: 3
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/e2e-m11-live.mjs test
+        run: |
+          set -eu
+          export M11_SIGNALS="$(mktemp -d "$RUNNER_TEMP/m11.XXXXXXXX")"
+          echo "M11_SIGNALS=$M11_SIGNALS" >> "$GITHUB_ENV"
+          # Keep both tabs alive through the stop. Only the owner controls the mode.
+          (
+            if timeout -k 5s 540s node scripts/e2e-m11-live.mjs test; then
+              touch "$M11_SIGNALS/passed"
+            else
+              touch "$M11_SIGNALS/failed"
+            fi
+          ) </dev/null >/dev/null 2>&1 &
+          bash scripts/m11-signal.sh ready
+      - name: Включить «Тест» для пары М11 ${{ github.run_id }}-${{ github.run_attempt }}
+        timeout-minutes: 4
+        run: bash scripts/m11-signal.sh active
+      - name: Проверка записи, переноса и отмены
+        timeout-minutes: 3
+        run: bash scripts/m11-signal.sh stop
+      - name: Нажать «Остановить» сейчас
+        timeout-minutes: 4
+        run: bash scripts/m11-signal.sh closed
+      - name: Проверка отказа после остановки и сохранности брони
+        timeout-minutes: 2
+        run: bash scripts/m11-signal.sh passed
       - name: Повторная проверка очистки этой пары и закрытия сервера
         if: always() && steps.keys.outcome == 'success'
         timeout-minutes: 2

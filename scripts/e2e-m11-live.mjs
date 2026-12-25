@@ -1,4 +1,5 @@
 // Manual only. The runner has no action for changing the server mode.
+import { existsSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
@@ -11,6 +12,11 @@ const env = process.env;
 const site = 'https://dba.geepix.art';
 const url = env.SUPABASE_URL;
 const marker = env.M11_MARKER;
+// Only public run metadata appears in the panel. Keep the random cleanup marker private.
+const label = env.GITHUB_RUN_ID+'-'+env.GITHUB_RUN_ATTEMPT;
+function signal(name) {
+  writeFileSync(env.M11_SIGNALS+'/'+name, '', {flag:'wx',mode:0o600});
+}
 const roles = ['trainer','client'];
 const emails = roles.map(role=>'dba-e2e-test+m11-'+marker+'-'+role+'@example.com');
 const names = ['Тренер М11 ', 'Клиент М11 '];
@@ -30,6 +36,7 @@ async function query(sql) {
 }
 
 async function read() {
+  if (process.argv[2]==='test') checkCancellation();
   const rows = await query(stateQuery(pair?.link));
   requireOk(rows.length===1);
   return rows[0];
@@ -48,10 +55,15 @@ async function remove() {
   console.log('Проверено отсутствие обоих временных аккаунтов.');
 }
 
+function checkCancellation() {
+  requireOk(!existsSync(env.M11_SIGNALS+'/cancel'));
+}
+
 async function account(i) {
+  checkCancellation();
   const email = emails[i];
   const { data, error } = await admin.createUser({ email, password, email_confirm:true,
-    app_metadata:{m11_run:marker}, user_metadata:{account_role:roles[i],full_name:names[i]+marker.slice(0,8)} });
+    app_metadata:{m11_run:marker}, user_metadata:{account_role:roles[i],full_name:names[i]+label} });
   requireOk(!error && data.user.email===email && data.user.app_metadata.m11_run===marker);
   const id = data.user.id;
   uuid(id);
@@ -81,7 +93,7 @@ async function prepare() {
   const access = await c.api.rpc('my_booking_access',{p_session:pair.session});
   requireOk(!access.error && access.data===false && closed(await read()));
   checks = pairChecks({trainerPage:t.page,clientPage:c.page,site,session:pair.session,client:c.api,verify});
-  console.log('Пара М11 готова. Метка обоих участников: '+marker.slice(0,8));
+  console.log('Пара М11 готова. Метка обоих участников: '+label);
 }
 
 async function run() {
@@ -90,13 +102,21 @@ async function run() {
     /^[a-f0-9]{32}$/.test(marker) && env.SUPABASE_ACCESS_TOKEN && env.SUPABASE_ADMIN_KEY);
   admin = sdk(env.SUPABASE_ADMIN_KEY).auth.admin;
   if (process.argv[2]==='cleanup') {
+    if (env.M11_SIGNALS) {
+      signal('cancel');
+      for (let i=0;i<25;i++) {
+        if (['passed','failed'].some(s=>existsSync(env.M11_SIGNALS+'/'+s))) break;
+        await sleep(1000);
+      }
+    }
     await remove();
     requireOk(closed(await read()));
     console.log('Проверено выключение записи и ожидания.');
     return;
   }
-  requireOk(process.argv[2]==='test' && env.SUPABASE_ANON_KEY);
-  await supervise({now:Date.now,sleep,read,log:console.log,prepare,remove,
+  requireOk(process.argv[2]==='test' && env.SUPABASE_ANON_KEY &&
+    env.M11_SIGNALS && /^[0-9]+-[0-9]+$/.test(label));
+  await supervise({now:Date.now,sleep,read,signal,log:console.log,prepare,remove,
     exercise:guard=>checks.exercise(guard), stopped:()=>checks.stopped()});
   console.log('Проверены запись, перенос, отмена, остановка и сохранность брони без списаний.');
 }
