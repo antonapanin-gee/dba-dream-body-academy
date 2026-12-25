@@ -2547,12 +2547,14 @@ function client(route){
 function clientSessionsCardHtml(p,query){
  const O=window.dbaOwnWorkoutsView,split=O.splitBySource(p),hasTrainer=!!myCard.trainer,tab=O.clientTab(query,hasTrainer);
  const list=tab==='own'?split.own:split.trainer,href=s=>'#/client/sessions/'+encodeURIComponent(s.id);
+ const dated=uiFlag('multiWeekPrograms')&&tab==='trainer'?list.upcoming.filter(s=>s.scheduled_on):[];
+ const weeks=dated.length&&window.dbaProgramCalendar?'<details><summary>План по неделям</summary>'+window.dbaProgramCalendar(dated.map(s=>({day:s.scheduled_on,title:s.title})),d=>d.title)+'</details>':'';
  const rows=sessionListsHtml(list,{href,extra:s=>O.sourceTagHtml(s.source,'client'),effort:uiFlag('rpeInput')});
  const empty=tab==='own'?'<p>Вы ещё не создавали своих тренировок. Соберите тренировку из каталога упражнений и занимайтесь по ней — с фактом по подходам и опросником.</p>'
   :hasTrainer?'<p>Тренер пока ничего не назначил: тренировки от тренера появятся здесь.</p>':'<p>Тренировки от тренера появятся здесь, когда у вас будет тренер.</p>';
  const create=tab==='own'?'<a class="btnlink" href="#/client/workouts/new" data-own-create>＋ Создать тренировку</a>':'';
  return `<div class="card client-workouts"><h2>Мои тренировки</h2>${O.clientTabsHtml(tab,{trainer:split.trainer.upcoming.length,own:split.own.upcoming.length})}
-  <div id="client-tabpanel" role="tabpanel" aria-labelledby="client-tab-${tab}" data-tab-panel="${tab}">${create}${rows||empty}</div></div>`}
+  <div id="client-tabpanel" role="tabpanel" aria-labelledby="client-tab-${tab}" data-tab-panel="${tab}">${create}${weeks}${rows||empty}</div></div>`}
 // ---------------------------------------------------------------------------
 // Раунд 2, правка 7 (DBA-M08): «Мои фотографии» — фото прогресса до/после.
 // Данные и HTML — js/supabase/progress-photos(.js|-view.js) (window.dbaPhotos / dbaPhotosView / dbaPhotoApi);
@@ -3001,8 +3003,15 @@ function traineeAssignView(id,day=''){
  return `${fromCal?`<a class="btnlink ghost" href="${esc(calBack)}" data-assign-back-calendar>← Календарь</a>`:`<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>`}
  <h1>Назначить тренировку</h1>
  <div class="card">${body}
+ ${uiFlag('multiWeekPrograms')&&assignUi.status==='ready'&&assignUi.templates.length?'<button type="button" onclick="buildProgram()">Программа по неделям</button>':''}
  <p><a class="btnlink" href="#/workouts/new?for=${encodeURIComponent(id)}">＋ Создать новую</a></p>
  ${assignUi.message?`<p>${esc(assignUi.message)}</p>`:''}</div>`}
+function buildProgram(){
+ const client=assignUi.id;
+ if(!uiFlag('multiWeekPrograms')||!client||!assignUi.templates.length)return;
+ window.dbaOpenProgram(client,assignUi.templates,$('assignDate').value,()=>{
+  traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
+  calUi.status='idle';navigate('/trainees/'+encodeURIComponent(client));toast('Программа назначена')})}
 async function submitAssignWorkout(id){
  const templateId=$('assignTpl')?.value||'',scheduledOn=$('assignDate')?.value||'';
  if(typeof window.dbaAssignTemplate!=='function')return toast('Сервис назначения пока недоступен');
