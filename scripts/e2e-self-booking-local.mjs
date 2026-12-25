@@ -24,6 +24,8 @@ async function check(width, timezoneId) {
   });
   await page.goto(origin);
   await page.evaluate(async () => {
+    const { installRollout } = await import('/js/supabase/booking-rollout.js');
+    installRollout({rpc:async()=>({data:true})});
     const { openBooking } = await import('/js/supabase/self-booking.js');
     const rows = [];
     window.calls = [];
@@ -60,6 +62,7 @@ async function check(width, timezoneId) {
       const current = rows.find(r => r.busy);
       sessionUi = {id:'session',status:'ready',detail:{id:'session',source:'trainer',scheduled_at:current?.start}};
       document.body.innerHTML = trainer ? calendarView({}) : mySessionView('session');
+      window.dispatchEvent(new Event('dba:route'));
     };
     document.documentElement.classList.add('design-v2');
   });
