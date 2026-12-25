@@ -1,3 +1,4 @@
+import { openProgram, programCalendar } from './supabase/program-weeks.js';
 // Home page (index.html) <-> Supabase: header sign-in state and catalogue
 // cards. Uses the same client/config as account.html, so the session is shared
 // (supabase-js keeps it in localStorage under a project-specific key).
@@ -681,6 +682,8 @@ win().dbaDismissIntakePrompt = () => dba.intake.dismissIntakePrompt();
 // DBA-M08/M05 (step C): trainee-card progress and the assign-from-card flow.
 win().dbaGetTraineeProgress = (clientId) => dba.traineeProgress.getTraineeProgress(clientId);
 win().dbaListAssignableTemplates = () => dba.traineeAssign.listAssignableTemplates();
+win().dbaProgramCalendar=programCalendar;
+win().dbaOpenProgram=(client,templates,start,changed)=>openProgram(dba.supabase,client,templates,start,changed);
 win().dbaAssignTemplate = (args) => dba.traineeAssign.assignTemplate(args);
 win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.createWorkoutTemplate({
   title,
