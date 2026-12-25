@@ -683,7 +683,7 @@ win().dbaDismissIntakePrompt = () => dba.intake.dismissIntakePrompt();
 win().dbaGetTraineeProgress = (clientId) => dba.traineeProgress.getTraineeProgress(clientId);
 win().dbaListAssignableTemplates = () => dba.traineeAssign.listAssignableTemplates();
 win().dbaProgramCalendar=programCalendar;
-win().dbaOpenProgram=(client,templates,start,changed)=>openProgram(dba.supabase,client,templates,start,changed);
+win().dbaOpenProgram=(client,templates,start,changed)=>openProgram(dba.supabase,client,templates,start,changed,featureOn('workoutVersions'));
 win().dbaAssignTemplate = (args) => dba.traineeAssign.assignTemplate(args);
 win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.createWorkoutTemplate({
   title,

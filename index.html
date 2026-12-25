@@ -642,6 +642,14 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .booking-dialog .booking-day h4{background:#202522;color:#c0f657;border-radius:12px;padding:10px 14px;margin:0}
 .booking-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ddd}
 .booking-dialog button{min-height:44px}
+.program-versions{overflow-wrap:anywhere}
+.program-versions :is(input,select,button,summary){min-width:0;max-width:100%;min-height:44px;font-size:16px}
+.program-versions summary{cursor:pointer;padding:12px 0}
+.program-versions details{border-top:1px solid #d5dcc9}
+.program-versions ol{padding-left:22px}
+.program-versions li{margin:8px 0}
+.program-versions .pri{width:100%;margin-bottom:8px}
+@media(max-width:380px){dialog.program-versions{padding:14px}}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
 </style><script src="js/features.js?v=1.33.0"></script>
 <link rel="stylesheet" href="assets/design-v2.css">
@@ -1590,6 +1598,7 @@ function goLogin(){location.href=LOGIN_URL}
 function dbaSetSessionUser(p){
  if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
+ if(uiFlag('workoutVersions')&&user?.id!==p?.id)document.querySelector('dialog.program-versions')?.close();
  if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
