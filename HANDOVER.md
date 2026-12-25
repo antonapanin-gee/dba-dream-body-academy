@@ -29,7 +29,7 @@
 - GitHub: репозиторий antonapanin-gee/dba-dream-body-academy; секреты в GitHub Secrets (RESEND_API_KEY, INVITATION_TOKEN_KEY и служебные для e2e/снапшотов) — значения не в репозитории.
 - Supabase: проект yhojzgomqmqvudcmnnob; снапшоты базы — зашифрованные артефакты workflow db-snapshot (хранение 90 дней).
 - Resend: домен mail.geepix.art (Verified), отправитель noreply@mail.geepix.art «DBA — Dream Body Academy», лимит Supabase Auth поднят до 30 писем/час.
-- Домен dba.geepix.art — GitHub Pages из main.
+- Домен app.fitoplatform.com — GitHub Pages из main.
 
 ## Правила работы
 См. AGENTS.md (модули, миграции только вперёд, релизный процесс, флаги, TDD для SQL/RLS, план сначала для крупных задач).

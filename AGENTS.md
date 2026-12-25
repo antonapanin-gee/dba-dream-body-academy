@@ -1,7 +1,7 @@
 # AGENTS.md — DBA (Dream Body Academy) · правила для Codex
 
 Проект: DBA — бесплатная русскоязычная CRM для тренеров, клиентов и клубов.
-Живой сайт: https://dba.geepix.art · Репозиторий: github.com/antonapanin-gee/dba-dream-body-academy
+Живой сайт: https://app.fitoplatform.com · Репозиторий: github.com/antonapanin-gee/dba-dream-body-academy
 Стек: статический фронтенд (index.html + js), Supabase (Postgres + RLS + Edge Functions), GitHub Pages, GitHub Actions для живых проверок.
 
 ## Карта модулей (стабильная, НЕ перенумеровывать)
@@ -11,7 +11,7 @@
 
 ## Несгибаемые правила
 1. Миграции БД — только вперёд. Никаких правок уже применённых миграций; исправление = новая миграция.
-2. Каждый релиз: снимок базы перед миграцией (workflow db-snapshot) → ветка → PR → CI зелёный → merge → deploy → живая e2e-проверка на dba.geepix.art → тег версии (semver) + запись в RELEASES.md.
+2. Каждый релиз: снимок базы перед миграцией (workflow db-snapshot) → ветка → PR → CI зелёный → merge → deploy → живая e2e-проверка на app.fitoplatform.com → тег версии (semver) + запись в RELEASES.md.
 3. Новые функции — за feature flag'ами в js/features.js; выключенный флаг = старое поведение, данные в базе сохраняются.
 4. TDD для SQL/RLS: тест в supabase/tests/ сначала красный, потом зелёный. RLS обязателен на всех таблицах; доступы проверяются тестами на отказ (42501) для чужих ролей.
 5. Секреты не печатать в логах, отчётах и коммитах. В публичных логах GitHub Actions не должно быть e-mail/имён реальных пользователей; тестовые аккаунты — только dba-e2e-test+*@example.com, после проверок удаляются.

@@ -1,6 +1,6 @@
 # DBA — релизы, теги и откат
 
-Каждая версия после деплоя и живой проверки на https://dba.geepix.art получает git-тег
+Каждая версия после деплоя и живой проверки на https://app.fitoplatform.com получает git-тег
 `vMAJOR.MINOR.PATCH` на коммите `main`, с которого она развёрнута. Раунд правок = MINOR-версии
 по одной на PR; исправление внутри версии = PATCH.
 
@@ -11,7 +11,7 @@
    - **Edge Functions** — автоматически («Supabase deploy», при изменении `supabase/functions/**`);
    - **миграции** — вручную: Actions → «Supabase deploy» → `dry_run = false`.
      **Перед первым релизом с миграциями в раунде** — снимок базы (ниже).
-3. Живая проверка на dba.geepix.art (задачи «Supabase app check»).
+3. Живая проверка на app.fitoplatform.com (задачи «Supabase app check»).
 4. Тег версии на коммите деплоя: Actions → «Release tag» (`version`, `sha`, `notes`) создаёт GitHub Release и тег —
    тег ставится только на коммит из `main` (на практике — на вершину `main` сразу после деплоя: GitHub не даёт
    `GITHUB_TOKEN` создать ссылку на старый коммит с другими workflow-файлами) и никогда не переставляется. Строка в таблице ниже.
@@ -80,6 +80,7 @@
 | v1.51.0 | 2026-12-25 | DBA-M20 · Ответы на тренировки и чек-ины. PR #133. [Проверка сайта](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51842534454). | `v1.51.0` → `c010b60` | без новых миграций | `reviewReplies: true` |
 | v1.52.0 | 2026-12-25 | DBA-M20 · Возврат в очередь разбора. PR #134. [Проверка сайта](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51843217734). | `v1.52.0` → `528ed35` | без новых миграций | `reviewUndo: true` |
 | v1.52.1 | 2026-12-25 | DBA-M01 · Подготовка входа через app.fitoplatform.com. PR #135. В Edge Functions разрешён новый адрес, подготовлены настройки возврата из Auth. [Вход на действующем сайте проверен](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51844158639). DNS и основной адрес dba.geepix.art сохранены. | `v1.52.1` → `decb593` | Нет · [Снимок](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51843016179) | Без изменений |
+| v1.52.2 | 2026-12-25 | DBA-M01 · Кабинеты перенесены на https://app.fitoplatform.com/ (PR #138). [Вход](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51852367049), [приглашения](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51852027117), [клубный режим](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51853071120) проверены. PR #139 обновил тест подтверждения приглашения. | `v1.52.2` → `0ffaef4` | Нет · [Снимок](https://github.com/antonapanin-gee/dba-dream-body-academy/actions/runs/51851552430) | Без изменений |
 
 ## Откат
 
