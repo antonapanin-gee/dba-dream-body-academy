@@ -110,6 +110,6 @@ window.DBA_FEATURES = Object.freeze({
   clubTeamV21: false,
   clientCardV21: false,
   exerciseHistoryV21: false,
-  compactSets: false,
+  compactSets: true,
   homeV21: true,
 });
