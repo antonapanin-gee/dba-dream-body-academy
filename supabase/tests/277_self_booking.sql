@@ -30,7 +30,11 @@ insert into public.workout_sessions(id,trainer_id,client_id,title,scheduled_on) 
  ('00000000-0000-0000-0000-0000000277a2',auth.uid(),'00000000-0000-0000-0000-000000002773','Спина',current_date+1);
 select tests.fails_with($$select public.booking_windows(null)$$,'42501','server switch off');
 reset role;
-update private.booking_settings set enabled=true;
+insert into private.platform_admins(user_id) values ('00000000-0000-0000-0000-000000002771');
+select tests.login('00000000-0000-0000-0000-000000002771');
+select public.change_booking_rollout('apply',(public.booking_rollout_state()->>'revision')::bigint,gen_random_uuid(),'all');
+reset role;
+delete from private.platform_admins where user_id='00000000-0000-0000-0000-000000002771';
 select tests.login('00000000-0000-0000-0000-000000002771');
 select public.publish_window(now()+interval '2 days',now()+interval '2 days 1 hour','UTC',60) as first_id \gset
 select tests.fails_with($$select public.publish_window(now()+interval '2 days',now()+interval '2 days 2 hours','UTC',60)$$,'23P01','overlap');
@@ -95,7 +99,11 @@ select tests.login('00000000-0000-0000-0000-000000002772');
 select tests.fails_with(format('select public.book_window(%L,null,%L)','00000000-0000-0000-0000-0000000277a1',:'first_id'),'42501','disabled after booking');
 reset role;
 select tests.ok((select session_id is not null from public.booking_slots where id=:'first_id'),'rollback keeps confirmed time');
-update private.booking_settings set enabled=true;
+insert into private.platform_admins(user_id) values ('00000000-0000-0000-0000-000000002771');
+select tests.login('00000000-0000-0000-0000-000000002771');
+select public.change_booking_rollout('apply',(public.booking_rollout_state()->>'revision')::bigint,gen_random_uuid(),'all');
+reset role;
+delete from private.platform_admins where user_id='00000000-0000-0000-0000-000000002771';
 select tests.ok((select sessions_used=0 from public.client_packages where id=:'package_id'),'no charge');
 update public.booking_slots set cutoff=now() where id=:'first_id';
 select tests.login('00000000-0000-0000-0000-000000002772');

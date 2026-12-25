@@ -8,7 +8,11 @@ update public.profiles set trainer_verified_at=now() where id='00000000-0000-000
 insert into public.trainer_clients(trainer_id,client_id,requested_by,status,started_at)
 select '00000000-0000-0000-0000-000000002781',('00000000-0000-0000-0000-00000000278'||i)::uuid,
  '00000000-0000-0000-0000-000000002781','active',now() from generate_series(2,4) i;
-update private.booking_settings set enabled=true;
+insert into private.platform_admins(user_id) values ('00000000-0000-0000-0000-000000002781');
+select tests.login('00000000-0000-0000-0000-000000002781');
+select public.change_booking_rollout('apply',(public.booking_rollout_state()->>'revision')::bigint,gen_random_uuid(),'all');
+reset role;
+delete from private.platform_admins where user_id='00000000-0000-0000-0000-000000002781';
 select tests.login('00000000-0000-0000-0000-000000002781');
 insert into public.workout_sessions(id,trainer_id,client_id,title,scheduled_on)
 select ('00000000-0000-0000-0000-0000000278a'||i)::uuid,auth.uid(),

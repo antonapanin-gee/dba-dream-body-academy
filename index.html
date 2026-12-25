@@ -611,6 +611,14 @@ a.photo-tile:hover{border-color:#9fc92e;background:#f8fbef}a.photo-tile:focus-vi
  #app>*:not(.report-page),.report-page>*:not(.report-sheet){display:none!important}body{background:#fff!important}
  .report-sheet{border:0;border-radius:0;padding:0;margin:0;max-width:none}.report-kpis{grid-template-columns:repeat(4,1fr)}}
 .session-time-form{align-items:end;flex-wrap:wrap;margin:var(--space-2) 0}.session-time-form input{width:auto}.session-time{margin:var(--space-2) 0}
+[data-booking-access][hidden]{display:none!important}
+[data-rollout]{overflow-wrap:anywhere;min-width:0}
+[data-rollout] :is(button,select,summary,label){min-height:44px;max-width:100%;white-space:normal;font-size:16px}
+[data-rollout] :is(label,summary){display:flex;align-items:center;gap:8px}
+[data-rollout] input[type=checkbox]{width:22px;flex:none}
+[data-rollout] button{margin:4px 0}
+[data-rollout] [data-action=stop]{border:2px solid #e67272}
+.rollout-pair{margin:12px 0;border-top:1px solid #9996;padding-top:8px}
 dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);max-height:88dvh;overflow:auto;color:inherit;background:var(--card,#fff)}
 .booking-dialog::backdrop{background:rgba(15,23,42,.5)}
 .booking-dialog label,.booking-dialog input{display:block;width:100%;margin-bottom:12px}
@@ -619,7 +627,7 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .booking-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ddd}
 .booking-dialog button{min-height:44px}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
-</style><script src="js/features.js?v=1.29.0"></script>
+</style><script src="js/features.js?v=1.31.0"></script>
 <link rel="stylesheet" href="assets/design-v2.css">
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -671,7 +679,7 @@ let clubVerifyUi={status:'idle',rows:[],busyId:'',error:''}; // DBA-M19-1 «Пр
 // Раунд 4, этап 2 (DBA-M20): «Ждут разбора» — очередь тренера и счётчик в меню.
 let reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''},reviewCount=0;
 window.dbaSetPlatformAdmin=admin=>{if(!user)return;const was=!!user.platformAdmin;user.platformAdmin=!!admin;
- if(was!==user.platformAdmin){nav();if(['admin-trainers','admin-clubs'].includes(routeFromHash().type))render()}};
+ if(was!==user.platformAdmin){nav();if(['admin-trainers','admin-clubs','admin-rollout'].includes(routeFromHash().type))render()}};
 function ensureVerifications(force=false){
  const api=window.dbaTrainerVerificationApi;
  if(!api||!user?.platformAdmin||(!force&&verifyUi.status!=='idle'))return;
@@ -684,7 +692,8 @@ function adminTrainersView(){
  if(!user)return `<div class="card"><h1>Проверка тренеров</h1><a class="btnlink" href="account.html?next=./">Войти</a></div>`;
  if(!user.platformAdmin)return `<div class="card"><h1>Проверка тренеров</h1><p>Раздел доступен администратору платформы.</p></div>`;
  ensureVerifications();
- return window.dbaTrainerVerification?window.dbaTrainerVerification.verificationPageHtml({...verifyUi,clubs:uiFlag('clubMode')}):'<div class="card"><p class="mut">Загрузка…</p></div>'}
+ const controls=uiFlag('rolloutControls')?'<p><a href="#/admin/rollout">Управление функциями</a></p>':'';
+ return window.dbaTrainerVerification?controls+window.dbaTrainerVerification.verificationPageHtml({...verifyUi,clubs:uiFlag('clubMode')}):'<div class="card"><p class="mut">Загрузка…</p></div>'}
 function ensureClubVerifications(force=false){
  const api=window.dbaTrainerVerificationApi;
  if(!api||!user?.platformAdmin||(!force&&clubVerifyUi.status!=='idle'))return;
@@ -1476,6 +1485,7 @@ function routeFromHash(){
  if(page==='club'&&parts.length===1)return{type:'club',key:'club'};
  if(page==='checkin'&&id&&parts.length===2)return{type:'checkin',id,key:'checkin:'+id};
  if(page==='invite'&&id&&parts.length===2)return{type:'invite',token:id,key:'invite:'+id};
+ if(page==='admin'&&id==='rollout'&&parts.length===2&&uiFlag('rolloutControls'))return{type:'admin-rollout',key:'admin-rollout'};
  if(page==='admin'&&id==='trainers'&&parts.length===2)return{type:'admin-trainers',key:'admin-trainers'};
  if(page==='admin'&&id==='clubs'&&parts.length===2)return{type:'admin-clubs',key:'admin-clubs'};
  return{type:'not-found',key:'not-found:'+location.hash};
@@ -1715,9 +1725,9 @@ function calendarClients(){
   .sort((a,b)=>a.name.localeCompare(b.name,'ru'))}
 function bookingButton(detail){
  if(!uiFlag('selfBooking')||!window.dbaOpenBooking)return '';
- if(!detail)return '<button type="button" onclick="dbaOpenBooking(null,false)">Окна для записи</button> <button type="button" onclick="reloadCalendar()">Обновить календарь</button>';
+ if(!detail)return '<div hidden data-booking-access><button type="button" onclick="dbaOpenBooking(null,false)">Окна для записи</button> <button type="button" onclick="reloadCalendar()">Обновить календарь</button></div>';
  if(detail.source!=='trainer'||!window.dbaCanEditSession?.(detail,'trainer'))return '';
- return '<div class="card"><button type="button" onclick="chooseBookingTime()">'+(detail.scheduled_at?'Моя запись':'Выбрать время')+'</button></div>'}
+ return '<div class="card" hidden data-booking-access="'+esc(detail.id)+'"><button type="button" onclick="chooseBookingTime()">'+(detail.scheduled_at?'Моя запись':'Выбрать время')+'</button></div>'}
 function chooseBookingTime(){
  const d=sessionUi.detail;
  window.dbaOpenBooking(d.id,!!d.scheduled_at,message=>{
@@ -3015,7 +3025,7 @@ function traineeSessionView(cid,sid){
  return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
-   '<form class="card" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
+   '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
   +(uiFlag('trainerCalendar')&&window.dbaTrainerWeek&&editable&&detail.source==='trainer'&&detail.trainer_id===user?.id?`<div class="card cal-reschedule-card">${window.dbaTrainerWeek.rescheduleHtml(detail,{busy:!!sessionUi.rescheduleBusy,message:sessionUi.rescheduleMessage||''})}</div>`:'')
   +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
@@ -3540,6 +3550,9 @@ function routeContent(route){
   case'intake':return intakeScreen(route);
   case'trainer-card':return trainerCardView(route.id);
   case'invite':return inviteAcceptance(route.token);
+  case'admin-rollout':return user?.platformAdmin&&uiFlag('rolloutControls')?
+    '<h1>Управление функциями</h1><a href="#/admin/trainers">← Проверка тренеров</a><section class="card" data-rollout><p role="status" aria-live="polite">Загрузка…</p><div data-body></div></section>':
+    '<p>Раздел доступен администратору платформы.</p>';
   case'admin-trainers':return adminTrainersView();
   case'admin-clubs':return adminClubsView();
   case'auth-callback':return authCallbackView();

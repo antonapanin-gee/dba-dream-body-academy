@@ -34,6 +34,7 @@ import * as checkinsView from './supabase/checkins.js';
 import * as exerciseVideoView from './supabase/exercise-video.js';
 import * as trainerWeekView from './supabase/trainer-week.js';
 import * as packageTemplatesView from './supabase/package-templates.js';
+import { installRollout } from './supabase/booking-rollout.js';
 import { openBooking, bookingError } from './supabase/self-booking.js';
 import * as packageAssignView from './supabase/package-assign.js';
 
@@ -724,6 +725,7 @@ win().dbaCheckinsApi = dba.checkins;
 // Раунд 4, этап 2 (п. 7, DBA-M11): the trainer's week calendar «Календарь».
 win().dbaTrainerWeek = trainerWeekView;
 win().dbaTrainerWeekApi = dba.trainerWeek;
+if (featureOn('rolloutControls') || featureOn('selfBooking')) installRollout(dba.supabase);
 if (featureOn('selfBooking')) {
   win().dbaOpenBooking = (session, timed, changed, slot) =>
     openBooking(dba.supabase, session, timed, changed, featureOn('bookingWaitlist'), slot);

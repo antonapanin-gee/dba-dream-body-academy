@@ -79,6 +79,7 @@ window.DBA_FEATURES = Object.freeze({
   // function stays).
   trainerCalendar: true,
   // DBA-M11. Включать после миграции и разрешения записи на сервере.
+  rolloutControls: false,
   selfBooking: false,
   // M11 + M12. Требует самозаписи и обеих серверных миграций.
   bookingWaitlist: false,
