@@ -164,6 +164,10 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .review-facts{font-weight:600}
 .review-item-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .review-item-actions .btnlink,.review-item-actions button{margin:0}
+.review-compact .review-filter label{min-width:0;flex:1}
+.review-compact .review-filter select{width:100%;min-height:44px;margin:0}
+.review-compact .review-item-who,[data-workout-reply]{overflow-wrap:anywhere}
+@media(max-width:500px){.review-compact>p:first-child{display:none}}
 .review-empty{padding:var(--space-3);border-radius:12px;background:#f3f8e8}
 .session-review,.session-reviewed{margin-top:var(--space-3)}
 .session-reviewed{color:#3d6b00;font-weight:600}
@@ -1703,17 +1707,52 @@ function reviewOn(){return uiFlag('reviewQueue')&&user?.role==='trainer'&&typeof
 function setReviewCount(n){
  reviewCount=Math.max(0,Number(n)||0);
  const badge=$('review-nav-badge');if(badge){badge.hidden=!reviewCount;badge.textContent=reviewCount?String(reviewCount):''}}
+let reviewRequest=0,badgeRequest=0,reviewAnchor=null;
+document.addEventListener('click',event=>{
+ if(!uiFlag('reviewWorkspace'))return;
+ const row=event.target.closest?.('[data-review-item]');
+ if(!row||!event.target.closest('a,button[data-reply]'))return;
+ const rows=Array.from(document.querySelectorAll('[data-review-item]'));
+ reviewAnchor={id:row.dataset.reviewItem,kind:row.dataset.reviewKind,index:rows.indexOf(row)};
+},true);
+function restoreReviewAnchor(){
+ if(!reviewAnchor||reviewUi.status!=='ready')return;
+ const rows=Array.from(document.querySelectorAll('[data-review-item]'));
+ const row=rows.find(r=>r.dataset.reviewItem===reviewAnchor.id&&r.dataset.reviewKind===reviewAnchor.kind)
+  ||rows[Math.min(reviewAnchor.index,rows.length-1)];
+ reviewAnchor=null;
+ if(row){row.querySelector('a')?.focus({preventScroll:true});row.scrollIntoView({block:'center'})}}
+
 function updateReviewBadge(){
  if(!reviewOn()||typeof window.dbaReviewQueueCount!=='function')return;
- window.dbaReviewQueueCount().then(setReviewCount).catch(()=>{})}
+ const request=++badgeRequest,actor=user.id;
+ window.dbaReviewQueueCount().then(n=>{if(request===badgeRequest&&user?.id===actor)setReviewCount(n)}).catch(()=>{})}
 function loadReviewQueue(){
  if(!reviewOn())return;
+ const request=++reviewRequest,actor=user.id;
+ const current=()=>request===reviewRequest&&user?.id===actor;
  reviewUi={...reviewUi,status:'loading',error:''};
- window.dbaListReviewQueue({}).then(items=>{
+ window.dbaListReviewQueue({limit:200,paging:uiFlag('reviewQueuePaging')}).then(items=>{
+  if(!current())return;
   reviewUi={...reviewUi,status:items===null?'unavailable':'ready',items:items||[],error:''};
-  setReviewCount(items&&items.length?items[0].total_count:0);
- }).catch(err=>{reviewUi={...reviewUi,status:'error',error:err?.message||String(err)}})
-  .finally(()=>{if(routeFromHash().type==='review')render()})}
+  syncReviewClient();
+  badgeRequest++;
+  setReviewCount(items?.[0]?.total_count||items?.length||0);
+ }).catch(err=>{if(current())reviewUi={...reviewUi,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(current()&&routeFromHash().type==='review'){render();restoreReviewAnchor()}})}
+function syncReviewClient(){
+ if(reviewUi.clientId&&!reviewUi.items.some(item=>item.client_id===reviewUi.clientId))reviewUi.clientId=''}
+function removeReviewedItem(id,kind){
+ const rows=reviewUi.items;
+ const items=rows.filter(item=>item.id!==id||item.kind!==kind);
+ const reload=!items.length||rows[0]?.total_count>rows.length||reviewUi.status!=='ready';
+ reviewRequest++;
+ reviewUi={...reviewUi,busyId:'',status:reload?'idle':'ready',items};
+ if(!reload){
+  items[0]={...items[0],total_count:items.length};
+  syncReviewClient();
+ }
+ setReviewCount(Math.max(0,reviewCount-(rows.length-items.length)))}
 function reloadReviewQueue(){reviewUi={...reviewUi,status:'idle',busyId:''};render()}
 function setReviewFilter(which,value){if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;render()}
 let lastReview=null,reviewReply=null;
@@ -1769,8 +1808,8 @@ function reviewView(){
  if(!uiFlag('reviewQueue'))return '<div class="card"><h1>Ждут разбора</h1><p class="mut">Раздел пока недоступен.</p></div>';
  if(reviewUi.status==='idle')loadReviewQueue();
  const R=window.dbaReviewQueue;
- return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card" data-review-screen><p class="mut">Тренировки, которые клиенты выполнили и вы ещё не разобрали. Отметка «Разобрано» убирает тренировку из списка.</p>
-  ${R?R.reviewQueueHtml(reviewUi,{avatarHtml,replies:uiFlag('reviewReplies')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
+ return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.</p>
+  ${R?R.reviewQueueHtml(reviewUi,{avatarHtml,replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
 async function markReviewItem(id,kind='workout'){
  if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
  reviewUi={...reviewUi,busyId:id};render();
@@ -1778,8 +1817,8 @@ async function markReviewItem(id,kind='workout'){
   const actor=user.id,at=await window.dbaMarkReviewed(id,kind==='checkin'?'checkin':'workout');
   if(user?.id!==actor)return;
   if(uiFlag('reviewUndo'))lastReview={actor,id,kind,at};
-  reviewUi={...reviewUi,busyId:'',items:reviewUi.items.filter(i=>i.id!==id)};
-  setReviewCount(reviewCount-1);toast(kind==='checkin'?'Чек-ин разобран':'Тренировка разобрана');updateReviewBadge();
+  removeReviewedItem(id,kind);
+  toast(kind==='checkin'?'Чек-ин разобран':'Тренировка разобрана');updateReviewBadge();
  }catch(err){reviewUi={...reviewUi,busyId:''};toast(err?.message||String(err))}
  render()}
 async function markSessionReviewed(){
@@ -1791,7 +1830,7 @@ async function markSessionReviewed(){
   if(user?.id!==actor)return;
   if(uiFlag('reviewUndo'))lastReview={actor,id:d.id,kind:'workout',at};
   if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,detail:{...sessionUi.detail,reviewed_at:at}};
-  reviewUi={...reviewUi,items:reviewUi.items.filter(i=>i.id!==d.id)};
+  removeReviewedItem(d.id,'workout');
   toast('Тренировка разобрана');updateReviewBadge();
  }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,message:err?.message||String(err)}}
  render()}
@@ -3113,6 +3152,38 @@ function reloadSessionDetail(){sessionUi={...NO_SESSION_UI};render()}
 function sessionLoadingHtml(backHref,backLabel){
  if(sessionUi.status==='error')return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a><div class="card"><h1>Тренировка</h1><p>Не удалось открыть тренировку: ${esc(sessionUi.error)}</p><button type="button" onclick="reloadSessionDetail()">Повторить</button></div>`;
  return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a><div class="card"><h1>Тренировка</h1><p class="mut">Загрузка тренировки…</p></div>`}
+const workoutReplies=new Map();
+function workoutReplyState(detail){
+ const key=JSON.stringify([user.id,detail.client_id,detail.id]);
+ if(!workoutReplies.has(key))workoutReplies.set(key,{text:'',busy:false,message:''});
+ return workoutReplies.get(key)}
+function workoutReplyHtml(detail,link){
+ if(!uiFlag('reviewWorkspace')||!uiFlag('reviewQueue')||!uiFlag('reviewReplies')||link.status!=='active'
+  ||detail.source==='client'||detail.status!=='completed')return '';
+ const state=workoutReplyState(detail);
+ return `<div class="card" data-workout-reply>
+  <label for="workout-reply">Ответ по тренировке «${esc(detail.title)}» · ${esc(link.client?.full_name||'Клиент')}</label>
+  <textarea rows="2" id="workout-reply" oninput="workoutReplyState(sessionUi.detail).text=this.value" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
+  <button type="button" class="pri" onclick="sendWorkoutReply()" ${state.busy?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
+  <p role="status" class="mut">${esc(state.message||'Отправка ответа и отметка разбора выполняются отдельно.')}</p>
+ </div>`}
+async function sendWorkoutReply(){
+ const detail=sessionUi.detail,actor=user?.id;
+ if(!detail||!actor||!$('workout-reply')||user.role!=='trainer')return;
+ const state=workoutReplyState(detail),body=state.text.trim();
+ if(state.busy)return;
+ if(!body){$('workout-reply').focus();return}
+ state.busy=true;state.message='';render();
+ try{
+  const conversationId=await window.dbaStartChatWith(detail.client_id);
+  if(user?.id!==actor||workoutReplyState(detail)!==state)return;
+  await window.dbaSendChatText({conversationId,body,review:{id:detail.id,kind:'workout'}});
+  state.text='';state.message='Ответ отправлен в чат.';
+ }catch{state.message='Отправка не подтверждена. Перед повтором проверьте чат.'}
+ finally{
+  state.busy=false;
+  if(user?.id===actor&&routeFromHash().type==='trainee-session'&&sessionUi.detail===detail)render();
+ }}
 function traineeSessionView(cid,sid){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
@@ -3134,11 +3205,14 @@ function traineeSessionView(cid,sid){
   :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
+ const context=uiFlag('reviewWorkspace')?`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere"><strong>${esc(link.client?.full_name||'Клиент')}</strong>
+  ${uiFlag('reviewQueue')?'<a class="btnlink ghost" href="#/review">К разборам</a>':''}</div>`:'';
+ return context+message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
    '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
   +(uiFlag('trainerCalendar')&&window.dbaTrainerWeek&&editable&&detail.source==='trainer'&&detail.trainer_id===user?.id?`<div class="card cal-reschedule-card">${window.dbaTrainerWeek.rescheduleHtml(detail,{busy:!!sessionUi.rescheduleBusy,message:sessionUi.rescheduleMessage||''})}</div>`:'')
+  +workoutReplyHtml(detail,link)
   +undoReviewHtml(detail.id)
   +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
@@ -3434,10 +3508,10 @@ function stopChatWatch(){
  stopBookingOffers();
  try{notifUnsubscribe?.()}catch{}
  notifUnsubscribe=null;
- lastReview=null;reviewReply=null;
+ reviewAnchor=null;workoutReplies.clear();lastReview=null;reviewReply=null;
  teardownChatThread();
  const badge=$('chat-nav-badge');if(badge){badge.hidden=true;badge.textContent=''}
- setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
+ reviewRequest++;badgeRequest++;setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
 }
 async function openChatWith(userId){
  if(typeof window.dbaStartChatWith!=='function')return toast('Чат пока недоступен');

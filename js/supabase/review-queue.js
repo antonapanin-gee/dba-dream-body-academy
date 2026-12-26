@@ -26,14 +26,56 @@ const missingRpc = (err) => !!err && (err.code === 'PGRST202' || err.code === '4
 /**
  * The queue of the calling trainer. null = the server does not have the function yet (before the
  * migration) — the page then hides the queue.
- * @param {any} sb @param {{ kind?: string, limit?: number }} [opts]
+ * @param {any} sb @param {{ kind?: string, limit?: number, paging?: boolean, clientId?: string }} [opts]
  * @returns {Promise<ReviewItem[] | null>}
  */
-export async function listReviewQueue(sb, { kind = '', limit = 50 } = {}) {
+export async function listReviewQueue(sb, { kind = '', limit = 50, paging = false, clientId = '' } = {}) {
+  if (paging) {
+    // Keep the filters complete even for clients appearing only on later pages.
+    const all = await readPages(sb, kind, clientId, limit);
+    if (all !== null) return all;
+  }
   const res = await sb.rpc('list_review_queue', { p_kind: kind || null, p_limit: limit });
   if (missingRpc(res?.error)) return null;
   const rows = unwrap(res);
-  return (Array.isArray(rows) ? rows : []).map(normalizeReviewItem);
+  if (!Array.isArray(rows)) throw new Error('Не удалось получить список разборов.');
+  return rows.map(normalizeReviewItem);
+}
+
+/**
+ * Read a consistent sequence or retry once when another device changes the queue.
+ * @param {any} sb @param {string} kind @param {string} clientId @param {number} limit
+ * @returns {Promise<ReviewItem[] | null>}
+ */
+async function readPages(sb, kind, clientId, limit) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    /** @type {ReviewItem[]} */
+    const items = [];
+    const seen = new Set();
+    let total = 0;
+    while (true) {
+      const last = items[items.length - 1];
+      const res = await sb.rpc('list_review_queue_page', {
+        p_kind: kind || null, p_client_id: clientId || null, p_limit: limit,
+        p_after_time: last?.submitted_at ?? null, p_after_id: last?.id ?? null,
+        p_after_kind: last?.kind ?? null,
+      });
+      if (missingRpc(res?.error)) return null;
+      const rows = unwrap(res);
+      if (!Array.isArray(rows)) break;
+      if (!rows.length && !items.length) return [];
+      const page = rows.map(normalizeReviewItem);
+      if (!items.length) total = page[0].total_count;
+      if (!page.length || page[0].total_count !== total || !Number.isSafeInteger(total)) break;
+      for (const item of page) {
+        seen.add(item.kind + ':' + item.id);
+        items.push(item);
+      }
+      if (seen.size !== items.length || items.length > total) break;
+      if (items.length === total) return items;
+    }
+  }
+  throw new Error('Очередь изменилась. Обновите список.');
 }
 
 /**
@@ -123,21 +165,21 @@ export function reviewSummaryLines(s) {
  * The answer lines of a check-in in the queue: «Вопрос: ответ» (up to 6).
  * @param {ReviewSummary} s @returns {string[]}
  */
-export function checkinSummaryLines(s) {
+export function checkinSummaryLines(s, limit = 6) {
   const a = s.answers || {};
-  return (s.questions || []).filter((q) => a[q.id] !== undefined && a[q.id] !== null && a[q.id] !== '').slice(0, 6)
+  return (s.questions || []).filter((q) => a[q.id] !== undefined && a[q.id] !== null && a[q.id] !== '').slice(0, limit)
     .map((q) => `${q.label}: ${answerText(/** @type {any} */ (q), a[q.id])}`);
 }
 
 /**
  * One card of the queue.
- * @param {ReviewItem} item @param {{ busy?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
+ * @param {ReviewItem} item @param {{ busy?: boolean, workspace?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
-export function reviewItemHtml(item, { replies = false, busy = false, now = new Date(), avatarHtml } = {}) {
+export function reviewItemHtml(item, { workspace = false, replies = false, busy = false, now = new Date(), avatarHtml } = {}) {
   const checkin = item.kind === 'checkin';
   const open = checkin ? `#/trainees/${encodeURIComponent(item.client_id)}`
     : `#/trainees/${encodeURIComponent(item.client_id)}/sessions/${encodeURIComponent(item.id)}`;
-  const lines = checkin ? checkinSummaryLines(item.summary) : reviewSummaryLines(item.summary);
+  const lines = checkin ? checkinSummaryLines(item.summary, workspace ? Infinity : 6) : reviewSummaryLines(item.summary);
   const when = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(item.submitted_at));
   const what = checkin ? `Чек-ин «${esc(item.title || 'Чек-ин')}» за ${esc(shortDay(item.scheduled_on || ''))} отправлен ${esc(when)}`
     : `Тренировка «${esc(item.title || 'Тренировка')}» выполнена ${esc(when)}`;
@@ -145,7 +187,7 @@ export function reviewItemHtml(item, { replies = false, busy = false, now = new 
   <div class="review-item-head">${avatarHtml ? avatarHtml(item.client_name, item.client_avatar_url, 40) : ''}<div class="review-item-who"><b>${esc(item.client_name || 'Клиент')}</b>
    <span class="mut">${what} · <span data-review-wait>${esc(waitingText(item.submitted_at, now))}</span></span></div></div>
   <div class="review-item-body">${lines.map((l, i) => `<p class="${i === 0 ? 'review-facts' : 'mut'}">${esc(l)}</p>`).join('')}</div>
-  <div class="review-item-actions"><a class="btnlink" href="${esc(open)}">Открыть</a>
+  <div class="review-item-actions"><a class="btnlink" href="${esc(open)}">${workspace&&checkin?'Карточка клиента':'Открыть'}</a>
    ${replies ? `<button type="button" data-reply="${esc(item.id)}" data-kind="${esc(item.kind)}" onclick="replyFromQueue(this)">Ответить</button>` : ''}
    <button type="button" class="pri" data-review-done onclick="markReviewItem('${esc(item.id)}','${esc(item.kind)}')"${busy ? ' disabled' : ''}>${busy ? 'Отмечаю…' : 'Разобрано'}</button></div>
 </li>`;
@@ -154,7 +196,7 @@ export function reviewItemHtml(item, { replies = false, busy = false, now = new 
 /**
  * The whole screen body (filter, list or empty state).
  * @param {{ status: string, items: ReviewItem[], error?: string, kind?: string, clientId?: string, busyId?: string }} st
- * @param {{ replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
+ * @param {{ workspace?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
 export function reviewQueueHtml(st, opts = {}) {
   if (st.status === 'loading' || st.status === 'idle') return '<p class="mut">Загрузка очереди…</p>';
@@ -168,10 +210,14 @@ export function reviewQueueHtml(st, opts = {}) {
    <label>Клиент <select data-review-filter-client onchange="setReviewFilter('client',this.value)">${who}</select></label></div>`;
   const shown = st.items.filter((i) => (!st.kind || i.kind === st.kind) && (!st.clientId || i.client_id === st.clientId));
   if (!st.items.length) return `${filter}<p class="review-empty" data-review-empty>Всё разобрано — новых тренировок и чек-инов от клиентов нет.</p>`;
+  const total = Math.max(st.items.length, st.items[0].total_count || 0);
+  const partial = total > st.items.length;
+  const note = partial ? ' · поиск только среди первых ' + st.items.length + ' событий. После отметки список обновится.' : '';
   const list = shown.length
     ? `<ol class="review-list" data-review-list>${shown.map((i) => reviewItemHtml(i, { ...opts, busy: st.busyId === i.id })).join('')}</ol>`
+    : partial ? '<p class="mut">Среди загруженных событий совпадений нет. В очереди есть другие события.</p>'
     : '<p class="mut">По этому фильтру ничего нет.</p>';
-  return `${filter}<p class="mut" data-review-total>Ждут разбора: <b>${st.items.length}</b>${st.items.length > 1 ? ' · сначала те, кто ждёт дольше' : ''}</p>${list}`;
+  return `${filter}<p class="mut" data-review-total>Ждут разбора: <b>${total}</b>${note}${st.items.length > 1 ? ' · сначала те, кто ждёт дольше' : ''}</p>${list}`;
 }
 
 /**
