@@ -1751,7 +1751,7 @@ function loadReviewQueue(){
  const request=++reviewRequest,actor=user.id;
  const current=()=>request===reviewRequest&&user?.id===actor;
  reviewUi={...reviewUi,status:'loading',error:''};
- window.dbaListReviewQueue({limit:200,paging:uiFlag('reviewQueuePaging')}).then(items=>{
+ window.dbaListReviewQueue({limit:200,paging:uiFlag('reviewQueuePaging')?'auto':false}).then(items=>{
   if(!current())return;
   reviewUi={...reviewUi,status:items===null?'unavailable':'ready',items:items||[],error:''};
   syncReviewClient();

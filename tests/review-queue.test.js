@@ -164,3 +164,17 @@ test('M20 · при недоступной миграции использует
   await assert.rejects(listReviewQueue(fakeSb({error:{message:'Сеть'}}),{paging:true}));
   await assert.rejects(listReviewQueue(fakeSb({data:[row()]}),{paging:true}),/изменилась/);
 });
+
+test('M20 · при полной первой странице дополнительный RPC не нужен',async()=>{
+  const calls=[];
+  const client=fakeSb({data:[row({total_count:1})]},calls);
+  const result=await listReviewQueue(client,{limit:200,paging:'auto'});
+  assert.equal(result?.length,1);
+  assert.deepEqual(calls,[['list_review_queue',{p_kind:null,p_limit:200}]]);
+});
+test('M20 · неполная выдача переключается на устойчивую сортировку с первой страницы',async()=>{
+  const rows=[row(),row({id:'s2'})];
+  const client={rpc:async(name,args)=>({data:name==='list_review_queue'?[rows[1]]:[rows[args.p_after_id?1:0]]})};
+  const result=await listReviewQueue(client,{limit:1,paging:'auto'});
+  assert.deepEqual(result?.map(r=>r.id),['s1','s2']);
+});

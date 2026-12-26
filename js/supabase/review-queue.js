@@ -26,10 +26,17 @@ const missingRpc = (err) => !!err && (err.code === 'PGRST202' || err.code === '4
 /**
  * The queue of the calling trainer. null = the server does not have the function yet (before the
  * migration) — the page then hides the queue.
- * @param {any} sb @param {{ kind?: string, limit?: number, paging?: boolean, clientId?: string }} [opts]
+ * @param {any} sb @param {{ kind?: string, limit?: number, paging?: boolean | 'auto', clientId?: string }} [opts]
  * @returns {Promise<ReviewItem[] | null>}
  */
 export async function listReviewQueue(sb, { kind = '', limit = 50, paging = false, clientId = '' } = {}) {
+  if (paging === 'auto' && !clientId) {
+    // The existing RPC already returns the full count. Avoid a second endpoint
+    // for a complete first page, including during the Pages/SQL rollout.
+    const first = await listReviewQueue(sb, {kind, limit});
+    if (!first?.length || first[0].total_count <= first.length) return first;
+    return (await readPages(sb, kind, clientId, limit)) ?? first;
+  }
   if (paging) {
     // Keep the filters complete even for clients appearing only on later pages.
     const all = await readPages(sb, kind, clientId, limit);
