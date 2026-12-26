@@ -1,0 +1,60 @@
+/* Fito · opt-in skin for the app. The regular view never fetches this file. */
+@font-face{font-family:FitoSea;src:url("../preview/Manrope.ttf") format("truetype");font-weight:200 800;font-display:swap}
+@media screen{
+html.ux154.sea{
+ --ui-font:FitoSea,-apple-system,system-ui,sans-serif;
+ --green:#096352;--ink:#0b3133;--sub:#405c5b;--deep:#063e3d;--soft:#dbefea;--paper:#e7f0ee;
+ --shadow:0 8px 24px -18px #062f3559;
+ --glass:linear-gradient(130deg,#ffffffef,#edf7f4dc);
+}
+html.sea body{background:#d6e4e1}
+html.sea body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ background:radial-gradient(ellipse at 100% 76%,#fbfffaee,transparent 52%),linear-gradient(155deg,#bad2cd,#83a7a5 44%,#d2e3de)}
+html.sea #sea-off{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:25;
+ font:700 12px/1.2 var(--ui-font);min-height:44px;max-width:44vw;padding:6px 12px;
+ background:#f7ffface;color:#123a38;border:1px solid #ffffff8c;border-radius:28px}
+html.sea #v2-shell .v2-brand,html.sea .v2-date{color:#092e30}
+html.sea.ux154 #app :is(.card,.v2-week,.day-panel,.review-card,.chat-inbox-item),
+html.sea.ux154 main>.card{background:var(--glass);border-radius:26px;box-shadow:var(--shadow)}
+html.sea.ux154 #app .card .card{background:#ffffff90;border-radius:19px}
+html.sea.ux154 #app .day154 .day-row{background:transparent}
+html.sea.ux154 #app .day154 .day-row:hover{background:#ffffffa6}
+html.sea.ux154 #app .day154 .day-hero{background:linear-gradient(118deg,#073637,#29615e 73%,#709894);border-radius:29px}
+html.sea.ux154 #app .day154 .day-hero a,html.sea.ux154 #app .v2-grid .v2-hero .v2-cta{background:white;color:#083638;border-radius:40px}
+html.sea.ux154[data-screen=client] #app .v2-grid .v2-hero{
+ background:linear-gradient(90deg,#052528f5,#05282cbb 58%,#04222335),url("../preview/training.jpg") center/cover;
+ border-radius:29px;min-height:189px;border:1px solid #ffffff69}
+html.sea.ux154 #app .v2-grid .v2-hero::after{display:none}
+html.sea #app :is(.v2-days button,.wk-cell){border-radius:17px}
+html.sea #app :is(.wk-current,.v2-days button[aria-pressed=true]){background:#06393b;color:white;box-shadow:none;border-color:#06393b}
+html.sea #app .wk-current .wk-date{color:white}
+html.sea #app :is(h3:has(+ .wk-scroll .wk-bars),.wk-scroll:has(.wk-bars)){display:none}
+html.sea #app :is(button.pri,a.btnlink){border-radius:32px}
+html.sea #app :is(.review-item,.session-row){border-radius:19px}
+html.sea #app :is(.v2-date,.client-head-trainer,.client-head-trainer a){color:#113536}
+html.sea #app :is(h1,h2,h3){letter-spacing:-.035em}
+html.sea #v2-shell nav [aria-current=page]{background:#073a3a;color:#fff}
+}
+@media screen and (max-width:959px){
+ html.sea.ux154 body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ html.sea #v2-shell nav{background:#042e31;border:0;gap:5px;padding:6px;bottom:calc(9px + env(safe-area-inset-bottom));border-radius:44px;
+  width:calc(100% - 20px);max-width:406px;margin-inline:auto;box-shadow:0 8px 25px #02252530}
+ html.sea #v2-shell nav :is(a,button){color:#0c393b;min-width:0;min-height:49px;
+  background:white;flex-direction:row;padding:0;gap:4px;border-radius:32px}
+ html.sea #v2-shell nav :is(a,button):not([aria-current=page]) span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ html.sea #v2-shell nav [aria-current=page]{flex:1.85;background:#d2f3e3;color:#073633;font-size:12px}
+ html.sea #v2-shell nav svg{flex-shrink:0;width:21px;height:21px}
+ html.sea #v2-shell nav [aria-current=page] span{overflow-wrap:anywhere}
+ html.sea #app :is(input,select,textarea){font-size:16px}
+}
+@media screen and (max-width:359px){
+ html.sea #v2-shell nav{gap:3px;width:calc(100% - 12px)}
+ html.sea #v2-shell nav [aria-current=page]{flex:2.15;font-size:11px}
+ html.sea #sea-off{left:53%;padding-inline:6px}
+}
+@media print{#sea-off{display:none}}
+@media screen{
+ html.sea.ux154 #app .client-head-actions :is(button,a),html.sea.ux154 #app .client-head :is(button,.btnlink){background:#f1fcf8;color:#103b36;border:1px solid #ffffff90}
+ html.sea.ux154 #app .day154 :is(.mut,.day-update,.day-update span){color:#253f40}
+ html.sea.ux154 #app>.mut{color:#17363a}
+}
