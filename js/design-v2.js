@@ -3,7 +3,9 @@
   'use strict';
   const flags = window.DBA_FEATURES;
   if (!flags?.designV2) return;
+  const clarity = !!flags.siteDesignV154;
   const paths = {
+    review:'M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M9 2h6v5H9Z M8 14l3 3 5-6',
     home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
     cal:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',
     chart:'M4 20V11m7 9V4m7 16V8',
@@ -58,6 +60,10 @@
   function links(role,clubReady) {
     const chat=['chat','Чат','#/chat'],more=['list','Ещё','menu'];
     if(role==='client')return [['home','Сегодня','#/client'],['cal','План','#/client?panel=plan'],['chart','Прогресс','#/client?panel=progress'],chat,more];
+    if(clarity&&role==='trainer'&&flags.reviewQueue)return [
+      ['home','Сегодня','#/trainer'],['team','Клиенты','#/trainees'],['review','Разборы','#/review'],
+      flags.trainerCalendar?['cal','Календарь','#/calendar']:['gym','Занятия','#/workouts'],chat
+    ];
     if(role==='trainer')return [['home','Сегодня','#/trainer'],['team','Клиенты','#/trainees'],flags.trainerCalendar?['cal','Календарь','#/calendar']:['gym','Занятия','#/workouts'],chat,more];
     if(role==='club')return [['home','Клуб','#/club'],...(clubReady?[['team','Тренеры','trainers'],['user','Клиенты','clients']]:[['club','Каталог','#/clubs']]),chat,more];
     return [['home','Главная','#/home'],['club','Клубы','#/clubs'],['gym','Упражнения','#/catalogue'],['user','Войти','account.html?next=./']];
@@ -199,15 +205,29 @@
     const clubReady=role==='club' && type==='club' && !!app?.querySelector('[data-club-trainers]');
     const panel=type==='client'?new URLSearchParams(route.query).get('panel'):null;
     const primary=links(role,clubReady);
-    const current=account?'':panel==='plan'?'#/client?panel=plan':panel==='progress'?'#/client?panel=progress':
-      ({'my-session':'#/client?panel=plan','my-workout-new':'#/client?panel=plan','trainee':'#/trainees','trainee-session':'#/trainees','trainee-assign':'#/trainees',review:'#/trainer'})[type]||'#/'+type;
+    if(clarity){
+      const html=document.documentElement;
+      html.dataset.screen=type;
+      html.dataset.role=role||'guest';
+      const title=account?'Аккаунт':type==='home'?'':type==='chat-thread'?'Чат':
+        type==='catalogue'?'Упражнения':type==='favorites'?'Избранное':
+        primary.find(item=>item[2]==='#/'+type)?.[1]||'Кабинет';
+      document.title=title?title+' · Fito':'Fito Platform';
+    }
+    const nested=clarity&&({
+      'chat-thread':'#/chat','trainee-photos':'#/trainees','trainee-report':'#/trainees',
+      'my-session-exercise':'#/client?panel=plan','my-report':'#/client?panel=progress',
+      'club-report':'#/club',review:'#/review',favorites:'#/catalogue'
+    })[type];
+    const current=nested||(account?'':panel==='plan'?'#/client?panel=plan':panel==='progress'?'#/client?panel=progress':
+      ({'my-session':'#/client?panel=plan','my-workout-new':'#/client?panel=plan','trainee':'#/trainees','trainee-session':'#/trainees','trainee-assign':'#/trainees',review:'#/trainer'})[type]||'#/'+type);
     const prefix=account?'./':'';
     const logo=primary[0][2];
-    root.innerHTML=`<a class="v2-brand" href="${prefix+logo}" aria-label="DBA · Главная"><i></i>DBA</a>
+    root.innerHTML=`<a class="v2-brand" href="${prefix+logo}" aria-label="${clarity?'Fito':'DBA'} · Главная"><i></i>${clarity?'Fito':'DBA'}</a>
       <nav aria-label="Быстрый доступ">${primary.map(([k,n,d])=>{
         const button=['menu','trainers','clients'].includes(d);
         const attrs=button?'type="button" data-v2-action="'+d+'"':'href="'+(d.startsWith('#')?prefix:'')+d+'"';
-        return `<${button?'button':'a'} ${attrs}${d===current?' aria-current="page"':''}>${icon(k)}<span>${n}</span>${k==='chat'?'<b id="v2-unread" hidden></b>':''}</${button?'button':'a'}>`;
+        return `<${button?'button':'a'} ${attrs}${d===current?' aria-current="page"':''}>${icon(k)}<span>${n}</span>${k==='review'?'<b id="v2-waiting" hidden></b>':k==='chat'?'<b id="v2-unread" hidden></b>':''}</${button?'button':'a'}>`;
       }).join('')}</nav>`;
     if(account)return;
     if(type==='home' && app.querySelector('.hero')) app.innerHTML=landing(role);
@@ -243,6 +263,11 @@
     const read=document.getElementById('chat-nav-badge'), tag=document.getElementById('v2-unread');
     if(tag){tag.hidden=!read||read.hidden||!read.textContent;tag.textContent=read?.textContent||''}
     const original=document.getElementById('review-nav-badge'),dest=document.querySelector('[data-v2-count]');
+    const waiting=clarity&&document.getElementById('v2-waiting');
+    if(waiting){
+      waiting.hidden=!original||original.hidden||!original.textContent;
+      waiting.textContent=waiting.hidden?'':original.textContent;
+    }
     if(dest)dest.textContent=original&&!original.hidden?original.textContent:'';
   }
   function init(){
@@ -279,6 +304,7 @@
   }
   window.dbaV2={render,clientDashboard,links,upcoming};
   document.documentElement.classList.add('design-v2');
+  if(clarity)document.documentElement.classList.add('ux154');
   init();
 })();
 

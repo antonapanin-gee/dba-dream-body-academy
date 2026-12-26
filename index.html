@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DBA — Dream Body Academy</title>
+<title>Fito Platform</title>
 <style>
 *{box-sizing:border-box}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
@@ -663,25 +663,32 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .program-versions .pri{width:100%;margin-bottom:8px}
 @media(max-width:380px){dialog.program-versions{padding:14px}}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
-</style><script src="js/features.js?v=1.53.0"></script>
-<link rel="stylesheet" href="assets/design-v2.css?v=1.53.0">
+</style><script src="js/features.js?v=1.54.0"></script>
+<link rel="stylesheet" href="assets/design-v2.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-core.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-entry.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-today.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-trainer.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-client.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-business.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-club.css?v=1.54.0">
 <script type="importmap">
 {"imports":{
-  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.53.0",
-  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.53.0",
-  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.53.0"
+  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.54.0",
+  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.54.0",
+  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.54.0"
 }}
 </script>
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
- <div class="drawer-head"><div class="drawer-logo">DBA <span>· Dream Body Academy</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
+ <div class="drawer-head"><div class="drawer-logo">Fito <span>Platform</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
  <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
-<script src="js/design-v2.js?v=1.53.0"></script>
-<script src="js/trainee-search.js?v=1.53.0"></script>
+<script src="js/design-v2.js?v=1.54.0"></script>
+<script src="js/trainee-search.js?v=1.54.0"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -1239,7 +1246,7 @@ async function copyReportLink(){
  catch{const i=document.querySelector('[data-report-link-url]');i?.focus();i?.select?.();toast('Скопируйте ссылку из поля')}}
 async function shareReportLink(){
  const url=reportLinkUi.created?.url;if(!url||typeof navigator.share!=='function')return;
- try{await navigator.share({title:'Мой отчёт о прогрессе — DBA',url})}catch{/* отменено */}}
+ try{await navigator.share({title:'Мой отчёт о прогрессе — Fito',url})}catch{/* отменено */}}
 document.addEventListener('click',event=>{const t=event.target;
  if(t.closest?.('[data-report-link-create]')){event.preventDefault();createReportLinkNow()}
  else if(t.closest?.('[data-report-link-copy]')){event.preventDefault();copyReportLink()}
@@ -1605,7 +1612,7 @@ document.addEventListener('keydown',event=>{
  }
 });
 function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
- <p>DBA — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
+ <p>Fito — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
  <div class="row"><button class="pri" onclick="goLogin()">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
  <div class="grid">
  <div class="card"><h2>🏋️ Тренерам</h2><p>Заполните свой профиль, создавайте свои тренировки и пакеты из них, приглашайте клиентов, смотрите их анкету и статистику и присоединяйте им готовый пакет или кастомную тренировку. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
@@ -1683,7 +1690,7 @@ function invite(){const n=$('invName').value.trim();if(!n)return toast('Введ
  S.trainers.push({id:'t'+Date.now(),name:n,spec:$('invSpec').value||'Персональный тренинг',price:$('invPrice').value||'цена по запросу',clubId:'c1',status:'invited'});
  S.invites.push({name:n,status:'ожидает подтверждения тренера'});save();render();toast('Приглашение отправлено')}
 function regClub(){const n=$('ncName').value.trim(),city=$('ncCity').value.trim();if(!n||!city)return toast('Нужны название и город');
- S.clubs.push({id:'c'+Date.now(),name:n,city,district:$('ncDist').value,region:$('ncReg').value,country:$('ncCountry').value,contact:$('ncContact').value,about:'Новый клуб в DBA.'});
+ S.clubs.push({id:'c'+Date.now(),name:n,city,district:$('ncDist').value,region:$('ncReg').value,country:$('ncCountry').value,contact:$('ncContact').value,about:'Новый клуб в Fito.'});
  save();navigate('/clubs');toast('Клуб зарегистрирован и появился в каталоге')}
 function clientStats(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status==='done');
  const assigned=S.workouts.filter(w=>w.clientId===u.id&&w.status!=='done');
@@ -2490,7 +2497,7 @@ function inviteAcceptance(token){
    <label for="invite-password">Придумайте пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" value="${esc(user.fullName||'')}" required>`:''}`:window.DBA_FEATURES?.inviteHardening?`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" maxlength="120">
-   <label for="invite-password">Пароль — только если у вас уже есть аккаунт DBA</label><input id="invite-password" type="password" autocomplete="current-password" aria-describedby="invite-password-hint">
+   <label for="invite-password">Пароль — только если у вас уже есть аккаунт Fito</label><input id="invite-password" type="password" autocomplete="current-password" aria-describedby="invite-password-hint">
    <p class="mut" id="invite-password-hint">Нет аккаунта — оставьте пустым: мы пришлём письмо, ссылка из него подтвердит e-mail, и вы зададите пароль.</p>`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-password">Пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name">`}
@@ -2551,7 +2558,7 @@ function passwordFields(label){return `<label for="auth-password">${label}</labe
  <label for="auth-password2">Повторите пароль</label><input id="auth-password2" type="password" minlength="8" autocomplete="new-password" required>`}
 function registrationView(){ensurePendingInvites();
  return `<div class="card auth-card"><h1>Завершите регистрацию</h1>
- <p>Придумайте пароль, чтобы входить в DBA. Ссылка из письма одноразовая.</p>${invitedByLine()}
+ <p>Придумайте пароль, чтобы входить в Fito. Ссылка из письма одноразовая.</p>${invitedByLine()}
  <form id="auth-register" onsubmit="submitAuthPassword(event)">
   <label for="auth-email">Email</label><input id="auth-email" type="email" value="${esc(user.email||'')}" readonly autocomplete="username">
   <label for="auth-name">Имя</label><input id="auth-name" autocomplete="name" maxlength="120" required value="${esc(authUi.name??user.fullName??'')}">
@@ -2574,7 +2581,7 @@ function authErrorView(flow){
  const token=inviteToken();
  const stale=['otp_expired','access_denied','otp_disabled'].includes(flow.code)||/expired|invalid/i.test(flow.description||'');
  return `<div class="card auth-card"><h1>${stale?'Ссылка устарела или уже использована':'Не удалось войти по ссылке'}</h1>
- <p>Ссылки из писем DBA одноразовые и действуют ограниченное время.</p>
+ <p>Ссылки из писем Fito одноразовые и действуют ограниченное время.</p>
  <ul><li>Уже задали пароль — войдите с ним.</li><li>Забыли пароль — запросите новую ссылку для восстановления.</li>
  <li>Это приглашение от тренера — попросите тренера отправить его повторно.</li></ul>
  <div class="row"><a class="btnlink" href="account.html?next=./">Войти с паролем</a><a class="btnlink btnlink--ghost" href="account.html?reset=1&amp;next=./">Восстановить пароль</a></div></div>
@@ -3847,8 +3854,8 @@ function chatThreadView(id){
      <button type="button" class="pri" onclick="stopAndSendChatVoice()">Отправить голосовое</button>
     </div>`
   :`<div class="chat-composer">
-     <textarea id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
-     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
+     <textarea aria-label="Сообщение" id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
+     <button type="button" aria-label="Отправить" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
      <button type="button" onclick="startChatRecording()" ${disabled} aria-label="Записать голосовое сообщение">🎙</button>
     </div>`}
  </div>`;
@@ -4000,8 +4007,8 @@ function routeContent(route){
  switch(route.type){
   case'home':return home();
   case'clubs':return clubOn()?clubDirectoryView():catalog();
-  case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
-  case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
+  case'account':return `<div class="card"><h1>Аккаунт Fito</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта Fito.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
+  case'trainer':return `<h1>${uiFlag('siteDesignV154')&&uiFlag('designV2')?'Сегодня':'Тренер · '+esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
   case'trainees':return `<h1>Мои подопечные</h1>${traineeSearchOn()?traineeInvitation(true):''}${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'review':return reviewView();
@@ -4104,7 +4111,7 @@ if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
 render();
 </script>
 <script src="supabase-config.js"></script>
-<script type="module" src="js/home-supabase.js?v=1.53.0"></script>
+<script type="module" src="js/home-supabase.js?v=1.54.0"></script>
 <script type="module" src="js/exercise-autocomplete.js"></script>
 <script type="module" src="js/favourites-picker.js"></script>
 </body></html>

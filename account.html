@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DBA — аккаунт</title>
+<title>Аккаунт · Fito</title>
 <style>
 *{box-sizing:border-box}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
@@ -50,20 +50,22 @@ button:disabled{opacity:.6;cursor:default}
 .avatar-crop-actions{display:flex;justify-content:flex-end;gap:var(--space-2)}.avatar-crop-actions button{min-height:44px}
 @media(max-width:600px){main{padding:var(--space-8) var(--space-4) var(--space-5)}}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer-backdrop{transition:none}}
-</style><script src="js/features.js?v=1.53.0"></script>
-<link rel="stylesheet" href="assets/design-v2.css?v=1.53.0">
+</style><script src="js/features.js?v=1.54.0"></script>
+<link rel="stylesheet" href="assets/design-v2.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-core.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-entry.css?v=1.54.0">
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
-  <div class="drawer-head"><div class="drawer-logo">DBA <span>· Dream Body Academy</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
+  <div class="drawer-head"><div class="drawer-logo">Fito <span>Platform</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
   <div class="drawer-account">Аккаунт</div>
   <nav id="account-nav" aria-label="Основные разделы" data-role="">
     <a href="./#/home">О приложении</a><a href="./#/clubs">Каталог клубов</a>
     <a href="./#/catalogue">Каталог упражнений</a><a href="account.html" aria-current="page">Аккаунт</a>
   </nav>
 </aside>
-<script src="js/design-v2.js?v=1.53.0"></script>
+<script src="js/design-v2.js?v=1.54.0"></script>
 <main id="account-main">
   <p id="status" data-state="loading">Подключение к Supabase…</p>
 
