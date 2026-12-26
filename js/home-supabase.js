@@ -684,6 +684,14 @@ win().dbaGetTraineeProgress = (clientId) => dba.traineeProgress.getTraineeProgre
 win().dbaListAssignableTemplates = () => dba.traineeAssign.listAssignableTemplates();
 win().dbaProgramCalendar=programCalendar;
 win().dbaOpenProgram=(client,templates,start,changed)=>openProgram(dba.supabase,client,templates,start,changed,featureOn('workoutVersions'));
+// Проверяем только повтор после сбоя. Совпадение не доказывает, какой запрос создал запись.
+win().dbaHasAssignment = async ({ trainerId, clientId, templateId, scheduledOn }) => {
+  const { data, error } = await dba.supabase.from('workout_sessions').select('id')
+    .eq('trainer_id', trainerId).eq('client_id', clientId).eq('template_id', templateId)
+    .eq('scheduled_on', scheduledOn).is('plan_id', null).neq('status', 'cancelled').limit(1);
+  if (error || !Array.isArray(data)) throw new Error('Не удалось проверить назначение');
+  return data.length > 0;
+};
 win().dbaAssignTemplate = (args) => dba.traineeAssign.assignTemplate(args);
 win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.createWorkoutTemplate({
   title,
@@ -796,14 +804,24 @@ win().dbaWorkoutNotificationText = async (notification) => dba.notifications.wor
   await dba.notifications.getWorkoutNotification(notification).catch(() => null));
 let chatRecorder = null;
 win().dbaStartVoiceRecording = async () => {
-  chatRecorder = new dba.chat.VoiceRecorder();
-  await chatRecorder.start();
+  const recorder = new dba.chat.VoiceRecorder();
+  chatRecorder = recorder;
+  try {
+    await recorder.start();
+    // Permission can resolve after the user has already changed dialogs.
+    if (chatRecorder !== recorder) recorder.cancel();
+  } catch (err) {
+    recorder.cancel();
+    if (chatRecorder === recorder) chatRecorder = null;
+    throw err;
+  }
 };
 win().dbaStopVoiceRecording = async () => {
   if (!chatRecorder) throw new Error('Recorder is not started');
-  const rec = await chatRecorder.stop();
+  const recorder = chatRecorder;
   chatRecorder = null;
-  return rec;
+  try { return await recorder.stop(); }
+  catch (err) { recorder.cancel(); throw err; }
 };
 win().dbaCancelVoiceRecording = () => {
   try { chatRecorder?.cancel?.(); } catch { /* recorder already stopped */ }

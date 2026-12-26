@@ -64,27 +64,69 @@ function reviewTarget(review) {
   throw new Error('Выберите тренировку или чек-ин.');
 }
 
-/** @param {any} sb @param {{ conversationId: string, body: string, replyToId?: string, review?: {kind:string,id:string} }} p */
-export async function sendTextMessage(sb, { conversationId, body, replyToId, review }) {
+/** @typedef {{id:string,actor:string,retry:boolean,active?:()=>boolean}} Recovery */
+
+// A lost response is not proof that the insert failed. Reuse the existing
+// messages primary key and never overwrite a private audio object.
+function checkActor(recovery, senderId) {
+  if (recovery.actor !== senderId || recovery.active?.() === false)
+    throw new Error('Сеанс изменился.');
+}
+
+async function previousMessage(sb, recovery, conversationId, review, kind) {
+  const row = unwrap(await sb.from('messages').select(MESSAGE_COLUMNS)
+    .eq('id', recovery.id).eq('conversation_id', conversationId)
+    .eq('sender_id', recovery.actor).maybeSingle());
+  if (row && (row.sender_id !== recovery.actor || row.conversation_id !== conversationId ||
+      row.kind !== kind || row.deleted_at ||
+      (row.review_checkin_id ?? null) !== (review?.kind === 'checkin' ? review.id : null) ||
+      (row.review_workout_id ?? null) !== (review?.kind === 'workout' ? review.id : null)))
+    throw new Error('Не удалось подтвердить отправку.');
+  return row;
+}
+
+/** @param {any} sb @param {{ conversationId: string, body: string, replyToId?: string, review?: {kind:string,id:string}, recovery?: Recovery }} p */
+export async function sendTextMessage(sb, { conversationId, body, replyToId, review, recovery }) {
   const text = String(body ?? '').trim();
   if (!text) throw new Error('Message is empty');
-  return unwrap(await sb.from('messages')
-    .insert({ ...reviewTarget(review), conversation_id: conversationId, kind: 'text', body: text, reply_to_id: replyToId ?? null })
-    .select(MESSAGE_COLUMNS).single());
+  if (recovery) {
+    checkActor(recovery, await currentUserId(sb));
+    if (recovery.retry) {
+      const sent = await previousMessage(sb, recovery, conversationId, review, 'text');
+      if (sent) return sent;
+      checkActor(recovery, recovery.actor);
+    }
+  }
+  const res = await sb.from('messages')
+    .insert({ ...(recovery ? {id:recovery.id} : {}), ...reviewTarget(review), conversation_id: conversationId, kind: 'text', body: text, reply_to_id: replyToId ?? null })
+    .select(MESSAGE_COLUMNS).single();
+  if (recovery && res.error?.code === '23505') {
+    const sent = await previousMessage(sb, recovery, conversationId, review, 'text');
+    if (sent) return sent;
+  }
+  return unwrap(res);
 }
 
 /**
  * Upload a recording to the private bucket, then create the voice message.
- * If the row insert fails the uploaded object is removed again.
+ * A retry keeps the same object when delivery is uncertain.
  * @param {any} sb
  * @param {{ conversationId: string, blob: Blob | { size: number, type?: string }, durationMs: number, mimeType?: string,
- *           waveform?: number[], requestTranscript?: boolean, caption?: string, replyToId?: string, review?: {kind:string,id:string} }} p
+ *           waveform?: number[], requestTranscript?: boolean, caption?: string, replyToId?: string, review?: {kind:string,id:string}, recovery?: Recovery }} p
  */
-export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, mimeType, waveform, requestTranscript = false, caption, replyToId, review }) {
+export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, mimeType, waveform, requestTranscript = false, caption, replyToId, review, recovery }) {
   const target = reviewTarget(review);
   const meta = validateVoiceRecording(blob, { durationMs, mimeType });
   const senderId = await currentUserId(sb);
-  const path = buildVoicePath({ conversationId, senderId, mimeType: meta.mimeType });
+  if (recovery) {
+    checkActor(recovery, senderId);
+    if (recovery.retry) {
+      const sent = await previousMessage(sb, recovery, conversationId, review, 'voice');
+      if (sent) return sent;
+      checkActor(recovery, senderId);
+    }
+  }
+  const path = buildVoicePath({ conversationId, senderId, mimeType: meta.mimeType, id: recovery?.id });
 
   const storage = sb.storage.from(VOICE_BUCKET);
   const { error: upErr } = await storage.upload(path, blob, {
@@ -92,9 +134,13 @@ export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, m
     cacheControl: '3600',
     upsert: false,
   });
-  if (upErr) throw new Error(`Voice upload failed: ${upErr.message}`);
+  const duplicate = recovery?.retry && (upErr?.error === 'Duplicate' || upErr?.code === 'Duplicate' ||
+    String(upErr?.statusCode) === '409');
+  if (upErr && !duplicate) throw new Error(`Voice upload failed: ${upErr.message}`);
 
+  if (recovery) checkActor(recovery, senderId);
   const res = await sb.from('messages').insert({
+    ...(recovery ? {id:recovery.id} : {}),
     conversation_id: conversationId,
     ...target,
     kind: 'voice',
@@ -109,7 +155,13 @@ export async function sendVoiceMessage(sb, { conversationId, blob, durationMs, m
   }).select(MESSAGE_COLUMNS).single();
 
   if (res.error) {
-    await storage.remove([path]).catch(() => {});
+    if (recovery && res.error.code === '23505') {
+      const sent = await previousMessage(sb, recovery, conversationId, review, 'voice');
+      if (sent) return sent;
+    }
+    // Only remove a fresh upload after a definitive database rejection.
+    if (!recovery || (!duplicate && /^(42501|23514|23503)$/.test(res.error.code)))
+      await storage.remove([path]).catch(() => {});
     throw new Error(`Voice message failed: ${res.error.message}`);
   }
   return res.data;

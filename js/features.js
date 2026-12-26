@@ -53,10 +53,13 @@ window.DBA_FEATURES = Object.freeze({
   // activity (INACTIVE_DAYS in js/supabase/trainee-activity.js). false = the v1.15.0 list (newest
   // link first, no activity lines).
   traineeActivity: true,
+  traineeSearch: true,
   // Раунд 4, этап 2 (пункт 2, DBA-M20): «Ждут разбора (N)» in the trainer's menu, the queue screen
   // #/review (finished assigned workouts of active clients, oldest first) and «Разобрано» there and
   // in the opened workout. false = no menu item, no screen, no button (the server functions stay).
   reviewQueue: true,
+  reviewQueuePaging: true,
+  reviewWorkspace: true,
   // Раунд 4, этап 2 (пункт 6, дополнение M18): «Ссылка на отчёт» on the client's own report
   // (#/client/report) — a snapshot opened without signing in at report.html#t=…, 7 / 14 / 30 days,
   // no photos, the list of links with «Отозвать». false = no block (existing links keep working
@@ -102,6 +105,8 @@ window.DBA_FEATURES = Object.freeze({
   packageAssignMany: true,
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
   designV2: true,
+  assignmentRecovery: true, // DBA-M06 · восстановление формы и проверка перед повтором
+  replyRecovery: true, // DBA-M10 · черновики и повтор в текущей вкладке
   reviewReplies: true,
   reviewUndo: true,
   multiWeekPrograms: true,
@@ -112,4 +117,5 @@ window.DBA_FEATURES = Object.freeze({
   exerciseHistoryV21: true,
   compactSets: true,
   homeV21: true,
+  trainerToday: true,
 });

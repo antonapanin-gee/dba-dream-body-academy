@@ -126,3 +126,55 @@ test('M20: reply is separate from marking and gated',()=>{
  assert.doesNotMatch(reviewItemHtml(item),/data-reply/);
  assert.match(reviewItemHtml(item,{replies:true}),/data-reply="s1".*Ответить/);
 });
+
+test('M20 · неполная очередь не скрывает оставшиеся события', () => {
+  const html = reviewQueueHtml({status:'ready',items:[row({total_count:201})],kind:'checkin'});
+  assert.match(html, /<b>201<\/b>/);
+  assert.match(html, /среди первых 1 /);
+  assert.doesNotMatch(html, /По этому фильтру ничего нет|Всё разобрано/);
+});
+
+for (const count of [0,49,50,51,200,201,405]) {
+  test('M20 · полная очередь из '+count+' событий с одинаковым временем', async () => {
+    const rows=Array.from({length:count},(_,i)=>row({id:String(i),total_count:count,kind:i===200?'checkin':'workout'}));
+    const items=await listReviewQueue({rpc:async(name,args)=>{
+      assert.equal(name,'list_review_queue_page');
+      const start=args.p_after_id===null?0:Number(args.p_after_id)+1;
+      if(start) {
+        assert.equal(args.p_after_time,rows[start-1].submitted_at);
+        assert.equal(args.p_after_kind,rows[start-1].kind);
+      }
+      return {data:rows.slice(start,start+args.p_limit)};
+    }},{paging:true,limit:200});
+    assert.ok(items);
+    assert.deepEqual(items.map(item=>item.id),rows.map(item=>item.id));
+    if(count>200)assert.match(reviewQueueHtml({status:'ready',items,kind:'checkin'}),/data-review-item="200"/);
+  });
+}
+test('M20 · с другого устройства закрыли дело, очередь перечитывается',async()=>{
+  let calls=0;
+  const items=await listReviewQueue({rpc:async()=>({data:[[row()],[],[row({id:'new',total_count:1})]][calls++]})},{paging:true});
+  assert.ok(items);
+  assert.deepEqual(items.map(i=>i.id),['new']);
+});
+test('M20 · при недоступной миграции используется старая очередь, ошибки сети не маскируются',async()=>{
+  const items=await listReviewQueue({rpc:async name=>name==='list_review_queue_page'?{error:{code:'PGRST202'}}:{data:[row()] }},{paging:true});
+  assert.ok(items);
+  assert.equal(items[0].id,'s1');
+  await assert.rejects(listReviewQueue(fakeSb({error:{message:'Сеть'}}),{paging:true}));
+  await assert.rejects(listReviewQueue(fakeSb({data:[row()]}),{paging:true}),/изменилась/);
+});
+
+test('M20 · при полной первой странице дополнительный RPC не нужен',async()=>{
+  const calls=[];
+  const client=fakeSb({data:[row({total_count:1})]},calls);
+  const result=await listReviewQueue(client,{limit:200,paging:'auto'});
+  assert.equal(result?.length,1);
+  assert.deepEqual(calls,[['list_review_queue',{p_kind:null,p_limit:200}]]);
+});
+test('M20 · неполная выдача переключается на устойчивую сортировку с первой страницы',async()=>{
+  const rows=[row(),row({id:'s2'})];
+  const client={rpc:async(name,args)=>({data:name==='list_review_queue'?[rows[1]]:[rows[args.p_after_id?1:0]]})};
+  const result=await listReviewQueue(client,{limit:1,paging:'auto'});
+  assert.deepEqual(result?.map(r=>r.id),['s1','s2']);
+});

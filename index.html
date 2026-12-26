@@ -145,6 +145,14 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .drawer-account{padding:var(--space-4) 0;border-bottom:1px solid #e2e6dc}
 .drawer-account a{color:#172012}
 .trainee-link{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);margin:var(--space-3) 0;border:1px solid #e2e6dc;border-radius:12px;background:#fbfcfa;color:#172012;text-decoration:none}
+#trainee-results [hidden],#trainee-clear[hidden]{display:none}
+#trainee-results .trainee-link-name{flex-wrap:wrap;overflow-wrap:anywhere}
+#trainee-results .trainee-link-name b{min-width:0;flex:1}
+.trainee-search-bar{display:flex;align-items:center;gap:8px}
+.trainee-search-bar input{flex:1;min-width:0;font-size:16px;margin:0}
+.trainee-search-bar button,.trainee-search-bar input{min-height:44px}
+.trainee-invite summary{cursor:pointer;font-weight:700;min-height:44px;padding:10px 0}
+.trainee-invite[open] summary{margin-bottom:10px}
 .trainee-link:hover{border-color:#9fc92e;background:#f4fae4}
 .dba-avatar{display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;font-weight:700;color:#2f3d1d;background:#e3f0c8;line-height:1;user-select:none;vertical-align:middle}
 .dba-avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -164,6 +172,10 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .review-facts{font-weight:600}
 .review-item-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .review-item-actions .btnlink,.review-item-actions button{margin:0}
+.review-compact .review-filter label{min-width:0;flex:1}
+.review-compact .review-filter select{width:100%;min-height:44px;margin:0}
+.review-compact .review-item-who,[data-workout-reply]{overflow-wrap:anywhere}
+@media(max-width:500px){.review-compact>p:first-child{display:none}}
 .review-empty{padding:var(--space-3);border-radius:12px;background:#f3f8e8}
 .session-review,.session-reviewed{margin-top:var(--space-3)}
 .session-reviewed{color:#3d6b00;font-weight:600}
@@ -651,8 +663,15 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .program-versions .pri{width:100%;margin-bottom:8px}
 @media(max-width:380px){dialog.program-versions{padding:14px}}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
-</style><script src="js/features.js?v=1.52.0"></script>
-<link rel="stylesheet" href="assets/design-v2.css">
+</style><script src="js/features.js?v=1.53.0"></script>
+<link rel="stylesheet" href="assets/design-v2.css?v=1.53.0">
+<script type="importmap">
+{"imports":{
+  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.53.0",
+  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.53.0",
+  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.53.0"
+}}
+</script>
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -661,7 +680,8 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
  <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
-<script src="js/design-v2.js"></script>
+<script src="js/design-v2.js?v=1.53.0"></script>
+<script src="js/trainee-search.js?v=1.53.0"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -1596,9 +1616,12 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
+ if(uiFlag('assignmentRecovery')&&(!p||user?.id!==p.id||user?.role!==p.role))resetAssignmentRecovery();
+ if(user?.id!==p?.id||user?.role!==p?.role)window.fitoTraineeSearch?.reset();
  if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(uiFlag('workoutVersions')&&user?.id!==p?.id)document.querySelector('dialog.program-versions')?.close();
+ if(p&&user&&(p.id!==user.id||p.role!==user.role))stopChatWatch();
  if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
@@ -1635,7 +1658,7 @@ async function refreshTrainerData(){
  }
  render()}
 window.dbaRefreshTrainerData=refreshTrainerData;
-function logout(){trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
+function logout(){stopChatWatch();window.fitoTraineeSearch?.reset();if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:var(--space-3)">Тренеры клуба</h3>
@@ -1703,17 +1726,52 @@ function reviewOn(){return uiFlag('reviewQueue')&&user?.role==='trainer'&&typeof
 function setReviewCount(n){
  reviewCount=Math.max(0,Number(n)||0);
  const badge=$('review-nav-badge');if(badge){badge.hidden=!reviewCount;badge.textContent=reviewCount?String(reviewCount):''}}
+let reviewRequest=0,badgeRequest=0,reviewAnchor=null;
+document.addEventListener('click',event=>{
+ if(!uiFlag('reviewWorkspace'))return;
+ const row=event.target.closest?.('[data-review-item]');
+ if(!row||!event.target.closest('a,button[data-reply]'))return;
+ const rows=Array.from(document.querySelectorAll('[data-review-item]'));
+ reviewAnchor={id:row.dataset.reviewItem,kind:row.dataset.reviewKind,index:rows.indexOf(row)};
+},true);
+function restoreReviewAnchor(){
+ if(!reviewAnchor||reviewUi.status!=='ready')return;
+ const rows=Array.from(document.querySelectorAll('[data-review-item]'));
+ const row=rows.find(r=>r.dataset.reviewItem===reviewAnchor.id&&r.dataset.reviewKind===reviewAnchor.kind)
+  ||rows[Math.min(reviewAnchor.index,rows.length-1)];
+ reviewAnchor=null;
+ if(row){row.querySelector('a')?.focus({preventScroll:true});row.scrollIntoView({block:'center'})}}
+
 function updateReviewBadge(){
  if(!reviewOn()||typeof window.dbaReviewQueueCount!=='function')return;
- window.dbaReviewQueueCount().then(setReviewCount).catch(()=>{})}
+ const request=++badgeRequest,actor=user.id;
+ window.dbaReviewQueueCount().then(n=>{if(request===badgeRequest&&user?.id===actor)setReviewCount(n)}).catch(()=>{})}
 function loadReviewQueue(){
  if(!reviewOn())return;
+ const request=++reviewRequest,actor=user.id;
+ const current=()=>request===reviewRequest&&user?.id===actor;
  reviewUi={...reviewUi,status:'loading',error:''};
- window.dbaListReviewQueue({}).then(items=>{
+ window.dbaListReviewQueue({limit:200,paging:uiFlag('reviewQueuePaging')?'auto':false}).then(items=>{
+  if(!current())return;
   reviewUi={...reviewUi,status:items===null?'unavailable':'ready',items:items||[],error:''};
-  setReviewCount(items&&items.length?items[0].total_count:0);
- }).catch(err=>{reviewUi={...reviewUi,status:'error',error:err?.message||String(err)}})
-  .finally(()=>{if(routeFromHash().type==='review')render()})}
+  syncReviewClient();
+  badgeRequest++;
+  setReviewCount(items?.[0]?.total_count||items?.length||0);
+ }).catch(err=>{if(current())reviewUi={...reviewUi,status:'error',error:err?.message||String(err)}})
+  .finally(()=>{if(current()&&routeFromHash().type==='review'){render();restoreReviewAnchor()}})}
+function syncReviewClient(){
+ if(reviewUi.clientId&&!reviewUi.items.some(item=>item.client_id===reviewUi.clientId))reviewUi.clientId=''}
+function removeReviewedItem(id,kind){
+ const rows=reviewUi.items;
+ const items=rows.filter(item=>item.id!==id||item.kind!==kind);
+ const reload=!items.length||rows[0]?.total_count>rows.length||reviewUi.status!=='ready';
+ reviewRequest++;
+ reviewUi={...reviewUi,busyId:'',status:reload?'idle':'ready',items};
+ if(!reload){
+  items[0]={...items[0],total_count:items.length};
+  syncReviewClient();
+ }
+ setReviewCount(Math.max(0,reviewCount-(rows.length-items.length)))}
 function reloadReviewQueue(){reviewUi={...reviewUi,status:'idle',busyId:''};render()}
 function setReviewFilter(which,value){if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;render()}
 let lastReview=null,reviewReply=null;
@@ -1752,7 +1810,9 @@ function replyBanner(id){
  return r?`<p data-reply-banner>Ответ на ${r.kind==='checkin'?'чек-ин':'тренировку'} «${esc(r.title)}».
  <button type="button" onclick="clearReviewReply()">Убрать привязку</button></p>`:''}
 function clearReviewReply(){
- reviewReply=null;document.querySelector('[data-reply-banner]')?.remove()}
+ if(uiFlag('replyRecovery')&&(chatThread.recording||chatThread.starting))return toast('Сначала завершите запись.');
+ reviewReply=null;document.querySelector('[data-reply-banner]')?.remove();
+ if(uiFlag('replyRecovery'))render()}
 function replyList(kind,id,label='Ответы тренера'){
  if(!uiFlag('reviewReplies')||!id)return '';
  return `<div><button type="button" data-result="${esc(id)}" data-kind="${kind}" onclick="showReviewMessages(this)">${esc(label)}</button><div role="status"></div></div>`}
@@ -1769,8 +1829,11 @@ function reviewView(){
  if(!uiFlag('reviewQueue'))return '<div class="card"><h1>Ждут разбора</h1><p class="mut">Раздел пока недоступен.</p></div>';
  if(reviewUi.status==='idle')loadReviewQueue();
  const R=window.dbaReviewQueue;
- return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card" data-review-screen><p class="mut">Тренировки, которые клиенты выполнили и вы ещё не разобрали. Отметка «Разобрано» убирает тренировку из списка.</p>
-  ${R?R.reviewQueueHtml(reviewUi,{avatarHtml,replies:uiFlag('reviewReplies')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
+ const labels=traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients):null;
+ const view=labels?.size?{...reviewUi,items:reviewUi.items.map(item=>labels.has(item.client_id)
+  ?{...item,client_name:(item.client_name||'Клиент')+' · '+labels.get(item.client_id)}:item)}:reviewUi;
+ return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.</p>
+  ${R?R.reviewQueueHtml(view,{avatarHtml,replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
 async function markReviewItem(id,kind='workout'){
  if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
  reviewUi={...reviewUi,busyId:id};render();
@@ -1778,8 +1841,8 @@ async function markReviewItem(id,kind='workout'){
   const actor=user.id,at=await window.dbaMarkReviewed(id,kind==='checkin'?'checkin':'workout');
   if(user?.id!==actor)return;
   if(uiFlag('reviewUndo'))lastReview={actor,id,kind,at};
-  reviewUi={...reviewUi,busyId:'',items:reviewUi.items.filter(i=>i.id!==id)};
-  setReviewCount(reviewCount-1);toast(kind==='checkin'?'Чек-ин разобран':'Тренировка разобрана');updateReviewBadge();
+  removeReviewedItem(id,kind);
+  toast(kind==='checkin'?'Чек-ин разобран':'Тренировка разобрана');updateReviewBadge();
  }catch(err){reviewUi={...reviewUi,busyId:''};toast(err?.message||String(err))}
  render()}
 async function markSessionReviewed(){
@@ -1791,7 +1854,7 @@ async function markSessionReviewed(){
   if(user?.id!==actor)return;
   if(uiFlag('reviewUndo'))lastReview={actor,id:d.id,kind:'workout',at};
   if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,detail:{...sessionUi.detail,reviewed_at:at}};
-  reviewUi={...reviewUi,items:reviewUi.items.filter(i=>i.id!==d.id)};
+  removeReviewedItem(d.id,'workout');
   toast('Тренировка разобрана');updateReviewBadge();
  }catch(err){if(sessionUi.id===d.id)sessionUi={...sessionUi,reviewBusy:false,message:err?.message||String(err)}}
  render()}
@@ -1856,24 +1919,38 @@ function checkinMissTag(clientId){
  return window.dbaCheckins.missesTagHtml(checkinMisses.map[clientId])}
 // «Мои подопечные»: строка клиента. Раунд 4 (пункт 5, флаг traineeActivity): сначала самые активные,
 // «Активность: …» под именем и пометка «Неактивен N дн.» после 7 дней без активности.
+function traineeSearchOn(){return uiFlag('traineeSearch')&&user?.role==='trainer'&&!!window.fitoTraineeSearch}
 function traineeRowsHtml(){
+ const search=traineeSearchOn(),labels=search?window.fitoTraineeSearch.labels(trainerData.clients):null;
  const A=uiFlag('traineeActivity')&&trainerData.activity&&window.dbaTraineeActivity?window.dbaTraineeActivity:null;
  const list=A?A.sortByActivity(trainerData.clients,trainerData.activity):trainerData.clients,states=[];
  const rows=list.map(link=>{
   const id=link.client?.id||link.client_id||link.id;
   const st=A?A.activityState(trainerData.activity[id],link.started_at):null;if(st)states.push(st);
-  return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
+  const label=labels?.get(id)||'';
+  const lookup=search?` data-trainee-name="${esc((link.client?.full_name||'Клиент')+' '+label)}"`:'';
+  return `<a class="trainee-link"${lookup} href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
    <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
+   ${label?`<strong class="mut">${esc(label)}</strong>`:''}
    ${st?`<span class="trainee-link-activity">${A.activityLineHtml(st)}</span>`:''}
    ${checkinMissTag(id)?`<span class="trainee-link-activity">${checkinMissTag(id)}</span>`:''}
    ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
    ${packageBadge(id)?`<span class="pkg-badges">${packageBadge(id)}</span>`:''}
   </a>`}).join('');
- return (A?A.inactiveSummaryHtml(states):'')+rows}
+ const all=(A?A.inactiveSummaryHtml(states):'')+rows;
+ if(!search)return all;
+ return `<label for="trainee-query">Найти подопечного</label>
+ <div class="trainee-search-bar"><input type="search" id="trainee-query" placeholder="Имя, фамилия или метка" autocomplete="off" aria-controls="trainee-results">
+ <button type="button" id="trainee-clear" hidden>Очистить</button></div>
+ <p id="trainee-count" class="mut" role="status"></p><div id="trainee-results">${all}</div>` }
+function traineeInvitation(top){return window.DBA_FEATURES?.trainerVerification&&user?.trainerVerified===false&&window.dbaTrainerVerification?window.dbaTrainerVerification.pendingTrainerNoticeHtml():`${top?'<details class="card trainee-invite"><summary>＋ Пригласить клиента</summary>':'<div class="card"><h2>Пригласить клиента</h2>'}
+ <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
+ <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
+ <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
+ <div id="ci-result" aria-live="polite"></div>${top?'</details>':'</div>'}`}
 function trainerClients(pend){scheduleCooldownRefresh();return `
  ${pend.length?`<div class="card"><h2>Приглашения от клубов</h2>${pend.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> приглашён в GEE GYM</span><button class="pri" onclick="accept('${t.id}')">Подтвердить</button></div>`).join('')}</div>`:''}
- <div class="grid"><div class="card"><h2>Мои подопечные</h2>
- <h3>Активные</h3>
+ <div class="grid"><div class="card">${traineeSearchOn()?'<h2>Активные</h2>':'<h2>Мои подопечные</h2><h3>Активные</h3>'}
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка подопечных…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить подопечных: ${esc(trainerData.error)}</div>`:''}
  ${trainerData.status==='ready'&&trainerData.clients.length?traineeRowsHtml()
@@ -1896,11 +1973,7 @@ function trainerClients(pend){scheduleCooldownRefresh();return `
    ${expired?'<div class="mut">Срок действия ссылки истёк.</div>':''}
   </div>`}).join(''):trainerData.status==='ready'?'<div class="mut">Приглашений, ожидающих ответа, нет</div>':''}
  </div>
- ${window.DBA_FEATURES?.trainerVerification&&user?.trainerVerified===false&&window.dbaTrainerVerification?window.dbaTrainerVerification.pendingTrainerNoticeHtml():`<div class="card"><h2>Пригласить клиента</h2>
- <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
- <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
- <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
- <div id="ci-result" aria-live="polite"></div></div>`}</div>
+ ${traineeSearchOn()?'':traineeInvitation(false)}</div>
  `}
 function clientCardLinks(id){
  const parts=[['progress','Тренировки и прогресс'],['intake','Анкета']];
@@ -1917,9 +1990,11 @@ function trainerClientDetail(id){
  if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
  const client=S.clients.find(item=>item.id===id);
  const active=link.status==='active', compact=active&&uiFlag('clientCardV21');
+ const sameName=active&&traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients).get(id):'';
  const part=(name,html)=>compact&&html?`<div id="client-${name}" tabindex="-1">${html}</div>`:html;
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
+ ${sameName?`<p><b>${esc(sameName)}</b></p>`:''}
  ${!compact&&active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
@@ -3042,12 +3117,34 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
  }
  html+='</div>';
  return html}
+// DBA-M06. Только память текущей сессии. Дата входа из календаря отличает разные задания.
+const assignmentDrafts=new Map(), uncertainAssignments=new Set();
+function traineeDisplayName(link){
+ const name=link.client?.full_name||'Клиент';
+ const label=uiFlag('traineeSearch')&&window.fitoTraineeSearch?.labels(trainerData.clients)
+  .get(link.client?.id||link.client_id||link.id);
+ return label?name+' · '+label:name}
+function resetAssignmentRecovery(){
+ assignmentDrafts.clear();uncertainAssignments.clear();
+ assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''}}
+function assignmentDraft(id,day){
+ if(!uiFlag('assignmentRecovery'))return null;
+ let draft=assignmentDrafts.get(id);
+ if(!draft||(!draft.busy&&draft.day!==day)){
+  draft={day,busy:false,message:'',templateId:'',scheduledOn:null};
+  assignmentDrafts.set(id,draft)}
+ return draft}
+function rememberAssignment(){
+ const draft=assignmentDrafts.get(assignUi.id);
+ if(!draft||draft.busy)return;
+ draft.templateId=$('assignTpl').value;draft.scheduledOn=$('assignDate').value}
 function ensureAssignTemplates(id){
  if(assignUi.id===id&&assignUi.status!=='idle')return;
  if(typeof window.dbaListAssignableTemplates!=='function'){assignUi={id,status:'error',templates:[],error:'Сервис тренировок пока недоступен',busy:false,message:''};return}
  assignUi={id,status:'loading',templates:[],error:'',busy:false,message:''};
- window.dbaListAssignableTemplates().then(list=>{if(assignUi.id===id)assignUi={id,status:'ready',templates:list,error:'',busy:false,message:''}})
-  .catch(err=>{if(assignUi.id===id)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
+ const loading=assignUi;
+ window.dbaListAssignableTemplates().then(list=>{if(assignUi===loading)assignUi={id,status:'ready',templates:list,error:'',busy:false,message:''}})
+  .catch(err=>{if(assignUi===loading)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
   .finally(()=>{const r=routeFromHash();if(r.type==='trainee-assign'&&r.id===id)render()})}
 function reloadAssignTemplates(){assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};render()}
 function traineeAssignView(id,day=''){
@@ -3057,6 +3154,9 @@ function traineeAssignView(id,day=''){
  if(!link)return `<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>`;
  if(link.status!=='active')return `<div class="card"><button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button><h1>Назначить тренировку</h1><p class="mut">${link.status==='ended'?'Связь с клиентом завершена — назначение тренировок недоступно.':'Клиент ещё не принял приглашение — назначение станет доступно после принятия.'}</p></div>`;
  ensureAssignTemplates(id);
+ const draft=assignmentDraft(id,day),busy=draft?draft.busy:assignUi.busy;
+ const message=draft?draft.message:assignUi.message;
+ const fields=draft?' oninput="rememberAssignment()" onchange="rememberAssignment()"'+(busy?' disabled':''):'';
  const today=day||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
  // Раунд 4, п. 7: «＋» из календаря — дата дня и возврат в календарь.
  const fromCal=!!day&&uiFlag('trainerCalendar')&&window.dbaTrainerWeek,calBack=fromCal?window.dbaTrainerWeek.calendarHref(window.dbaTrainerWeek.isoWeek(new Date(day+'T12:00:00')),id):'';
@@ -3064,27 +3164,69 @@ function traineeAssignView(id,day=''){
  if(assignUi.id!==id||['idle','loading'].includes(assignUi.status))body='<p class="mut">Загрузка тренировок…</p>';
  else if(assignUi.status==='error')body=`<p>Не удалось загрузить тренировки: ${esc(assignUi.error)}</p><button type="button" onclick="reloadAssignTemplates()">Повторить</button>`;
  else if(!assignUi.templates.length)body='<p class="mut">У вас пока нет сохранённых тренировок. Создайте первую — кнопка ниже.</p>';
- else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl">${assignUi.templates.map(t=>`<option value="${esc(t.id)}">${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
- <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${today}">
- <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${assignUi.busy?' disabled':''}>Назначить тренировку</button>`;
+ else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl"${fields}>${draft?.templateId&&!assignUi.templates.some(t=>t.id===draft.templateId)?'<option value="" selected disabled>Выберите доступную тренировку</option>':''}${assignUi.templates.map(t=>`<option value="${esc(t.id)}"${draft?.templateId===t.id?' selected':''}>${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
+ <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${esc(draft?.scheduledOn??today)}"${fields}>
+ <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${busy?' disabled':''}>${draft&&busy?'Проверяем назначение…':'Назначить тренировку'}</button>`;
  return `${fromCal?`<a class="btnlink ghost" href="${esc(calBack)}" data-assign-back-calendar>← Календарь</a>`:`<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>`}
  <h1>Назначить тренировку</h1>
+ ${draft?`<p data-assign-recipient>Подопечный · <strong>${esc(traineeDisplayName(link))}</strong></p>`:''}
  <div class="card">${body}
+ ${message&&draft?`<p role="alert">${esc(message)}</p>`:''}
  ${uiFlag('multiWeekPrograms')&&assignUi.status==='ready'&&assignUi.templates.length?'<button type="button" onclick="buildProgram()">Программа по неделям</button>':''}
  <p><a class="btnlink" href="#/workouts/new?for=${encodeURIComponent(id)}">＋ Создать новую</a></p>
- ${assignUi.message?`<p>${esc(assignUi.message)}</p>`:''}</div>`}
+ ${!draft&&message?`<p>${esc(message)}</p>`:''}</div>`}
 function buildProgram(){
  const client=assignUi.id;
  if(!uiFlag('multiWeekPrograms')||!client||!assignUi.templates.length)return;
  window.dbaOpenProgram(client,assignUi.templates,$('assignDate').value,()=>{
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
   calUi.status='idle';navigate('/trainees/'+encodeURIComponent(client));toast('Программа назначена')})}
+async function recoverableAssignment(id,templateId,scheduledOn){
+ const draft=assignmentDrafts.get(id),trainerId=user?.id,screen=assignUi;
+ if(!draft||draft.busy||!trainerId||screen.id!==id||screen.status!=='ready')return false;
+ const route=routeFromHash();
+ if(route.type!=='trainee-assign'||route.id!==id)return false;
+ const current=()=>user?.id===trainerId&&assignmentDrafts.get(id)===draft;
+ const visible=()=>current()&&assignUi.id===id&&routeFromHash().type==='trainee-assign'&&routeFromHash().id===id;
+ const key=JSON.stringify([id,templateId,scheduledOn]);
+ const args={clientId:id,templateId,scheduledOn};
+ Object.assign(draft,{templateId,scheduledOn,busy:true,message:''});
+ render();
+ try{
+  if(!screen.templates.some(t=>t.id===templateId)||!scheduledOn){draft.message='Выберите тренировку и дату.';return false}
+  if(uncertainAssignments.has(key)){
+   let exists;
+   try{exists=await window.dbaHasAssignment({...args,trainerId})}
+   catch{draft.message='Не удалось проверить назначение. Повторите проверку при устойчивой связи. Повторно ничего не отправлено.';return false}
+   if(!visible()||assignUi!==screen)return false;
+   if(exists!==false){draft.message='Такая тренировка уже есть на выбранную дату. Повторно не назначали. Проверьте карточку клиента.';return false}}
+  uncertainAssignments.add(key);
+  await window.dbaAssignTemplate(args);
+  if(!current())return false;
+  uncertainAssignments.delete(key);
+  const stay=visible()&&assignUi===screen;
+  assignmentDrafts.delete(id);
+  if(!stay){
+   calUi.status='idle';
+   if(traineeProgress.id===id)traineeProgress.status='idle';
+   if(assignUi.id===id)render()}
+  return stay
+ }catch{
+  draft.message='Не удалось подтвердить назначение. Выбор сохранён. При повторе сначала проверим, есть ли уже такая тренировка.';
+  return false
+ }finally{
+  draft.busy=false;
+  if(visible())render()}}
 async function submitAssignWorkout(id){
  const templateId=$('assignTpl')?.value||'',scheduledOn=$('assignDate')?.value||'';
  if(typeof window.dbaAssignTemplate!=='function')return toast('Сервис назначения пока недоступен');
- assignUi.busy=true;assignUi.message='';render();
- try{
-  await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn});
+ if(uiFlag('assignmentRecovery')){
+  if(!(await recoverableAssignment(id,templateId,scheduledOn)))return
+ }else{
+  assignUi.busy=true;assignUi.message='';render();
+  try{await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn})}
+  catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render();return}}
+
   assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
   calUi={...calUi,status:'idle'};
@@ -3093,7 +3235,7 @@ async function submitAssignWorkout(id){
   const W=window.dbaTrainerWeek,r=routeFromHash();
   if(r.date&&uiFlag('trainerCalendar')&&W&&/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn))location.hash=W.calendarHref(W.isoWeek(new Date(scheduledOn+'T12:00:00')),id);
   else navigate('/trainees/'+id);
- }catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render()}
+
 }
 function backToAssignFlow(){navigate('/trainees/'+workoutForClient+'/assign/workout')}
 // ---------------------------------------------------------------------------
@@ -3113,6 +3255,45 @@ function reloadSessionDetail(){sessionUi={...NO_SESSION_UI};render()}
 function sessionLoadingHtml(backHref,backLabel){
  if(sessionUi.status==='error')return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a><div class="card"><h1>Тренировка</h1><p>Не удалось открыть тренировку: ${esc(sessionUi.error)}</p><button type="button" onclick="reloadSessionDetail()">Повторить</button></div>`;
  return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a><div class="card"><h1>Тренировка</h1><p class="mut">Загрузка тренировки…</p></div>`}
+const workoutReplies=new Map();
+function workoutReplyState(detail){
+ const key=JSON.stringify([user.id,detail.client_id,detail.id]);
+ if(!workoutReplies.has(key))workoutReplies.set(key,{text:'',busy:false,message:''});
+ return workoutReplies.get(key)}
+function workoutReplyHtml(detail,link){
+ if(!uiFlag('reviewWorkspace')||!uiFlag('reviewQueue')||!uiFlag('reviewReplies')||link.status!=='active'
+  ||detail.source==='client'||detail.status!=='completed')return '';
+ const state=workoutReplyState(detail);
+ return `<div class="card" data-workout-reply>
+  <label for="workout-reply">Ответ по тренировке «${esc(detail.title)}» · ${esc(traineeDisplayName(link))}</label>
+  <textarea rows="2" id="workout-reply" oninput="workoutReplyState(sessionUi.detail).text=this.value" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
+  <button type="button" class="pri" onclick="sendWorkoutReply()" ${state.busy?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
+  <p role="status" class="mut">${esc(state.message||'Отправка ответа и отметка разбора выполняются отдельно.')}</p>
+ </div>`}
+async function sendWorkoutReply(){
+ const detail=sessionUi.detail,actor=user?.id;
+ if(!detail||!actor||!$('workout-reply')||user.role!=='trainer')return;
+ const state=workoutReplyState(detail),body=state.text.trim();
+ if(state.busy)return;
+ if(!body){$('workout-reply').focus();return}
+ state.busy=true;state.message='';render();
+ try{
+  const conversationId=await window.dbaStartChatWith(detail.client_id);
+  if(user?.id!==actor||workoutReplyState(detail)!==state)return;
+  let recovery;
+  if(uiFlag('replyRecovery')){
+   const retry=state.pending?.body===body;
+   if(!retry)state.pending={body,id:crypto.randomUUID()};
+   recovery={id:state.pending.id,actor,retry,active:()=>user?.id===actor&&workoutReplyState(detail)===state};
+  }
+  await window.dbaSendChatText({conversationId,body,review:{id:detail.id,kind:'workout'},recovery});
+  state.pending=null;
+  state.text='';state.message='Ответ отправлен в чат.';
+ }catch{state.message='Отправка не подтверждена. Перед повтором проверьте чат.'}
+ finally{
+  state.busy=false;
+  if(user?.id===actor&&routeFromHash().type==='trainee-session'&&sessionUi.detail===detail)render();
+ }}
 function traineeSessionView(cid,sid){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
@@ -3134,11 +3315,14 @@ function traineeSessionView(cid,sid){
   :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- return message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
+ const context=uiFlag('reviewWorkspace')?`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere"><strong>${esc(traineeDisplayName(link))}</strong>
+  ${uiFlag('reviewQueue')?'<a class="btnlink ghost" href="#/review">К разборам</a>':''}</div>`:'';
+ return context+message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
    '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
   +(uiFlag('trainerCalendar')&&window.dbaTrainerWeek&&editable&&detail.source==='trainer'&&detail.trainer_id===user?.id?`<div class="card cal-reschedule-card">${window.dbaTrainerWeek.rescheduleHtml(detail,{busy:!!sessionUi.rescheduleBusy,message:sessionUi.rescheduleMessage||''})}</div>`:'')
+  +workoutReplyHtml(detail,link)
   +undoReviewHtml(detail.id)
   +(uiFlag('reviewQueue')&&window.dbaReviewQueue?(r=>r?`<div class="card session-review-card">${r}</div>`:'')(window.dbaReviewQueue.sessionReviewHtml(detail,{busy:!!sessionUi.reviewBusy,canMark:link.status==='active'})):'')}
 // DBA-M06 (правка 3, владелец 2026-12-18): клиент выполняет тренировку. Каждое упражнение — кнопка;
@@ -3434,10 +3618,10 @@ function stopChatWatch(){
  stopBookingOffers();
  try{notifUnsubscribe?.()}catch{}
  notifUnsubscribe=null;
- lastReview=null;reviewReply=null;
- teardownChatThread();
+ reviewAnchor=null;workoutReplies.clear();lastReview=null;reviewReply=null;
+ if(uiFlag('replyRecovery'))resetChatDrafts();else teardownChatThread();
  const badge=$('chat-nav-badge');if(badge){badge.hidden=true;badge.textContent=''}
- setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
+ reviewRequest++;badgeRequest++;setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
 }
 async function openChatWith(userId){
  if(typeof window.dbaStartChatWith!=='function')return toast('Чат пока недоступен');
@@ -3459,7 +3643,129 @@ function chatInboxView(){
  const view=window.dbaChatView;
  return `<h1>Сообщения</h1><div class="grid">${chatInbox.rows.map(row=>view.inboxItemHtml(row)).join('')}</div>`;
 }
+// DBA-M10. Only the current page owns these drafts. Never persist text or audio.
+const replyDrafts=new Map();
+function currentChatDraft(){
+ if(!uiFlag('replyRecovery')||!user?.id||!chatThread.id)return null;
+ const conversationId=chatThread.id,review=pendingReply(conversationId),actor=user.id;
+ const key=JSON.stringify([actor,conversationId,review?.kind,review?.id]);
+ if(!replyDrafts.has(key))replyDrafts.set(key,{key,actor,conversationId,review,text:'',pending:null,busy:false});
+ return replyDrafts.get(key);
+}
+function draftActive(d){
+ return replyDrafts.get(d.key)===d&&user?.id===d.actor;
+}
+function draftVisible(d){
+ const route=routeFromHash();
+ return draftActive(d)&&route.type==='chat-thread'&&route.id===d.conversationId&&currentChatDraft()===d;
+}
+function resetChatDrafts(){
+ replyDrafts.clear();
+ teardownChatThread();
+ chatThread={id:'',status:'idle',messages:[]};
+ chatInbox={status:'idle',rows:[],error:''};
+ reviewReply=null;
+}
+function pendingChatHtml(d){
+ if(!d)return '';
+ if(d.busy)return '<p role="status">Подождите…</p>';
+ const op=d.pending;
+ if(!op)return '';
+ const label=op.blob?'Голосовое сообщение · '+Math.ceil(op.durationMs/1000)+' с':esc(op.body);
+ return `<div role="status" style="overflow-wrap:anywhere">
+  <p>${op.retry?'Отправка не подтверждена.':'Запись не отправлена.'} ${label}</p>
+  <button type="button" class="pri" onclick="deliverDraft(currentChatDraft())">${op.retry?'Повторить':'Отправить голосовое'}</button>
+  <button type="button" onclick="discardPendingChat()">Удалить черновик</button>
+ </div>`;
+}
+function discardPendingChat(){
+ const d=currentChatDraft();
+ if(!d||d.busy||!d.pending)return;
+ d.pending=null;
+ render();
+}
+async function deliverDraft(d){
+ if(!d||d.busy||!d.pending||!draftVisible(d))return;
+ const op=d.pending;
+ const recovery={id:op.id,actor:d.actor,retry:op.retry,active:()=>draftActive(d)};
+ d.busy=true;
+ render();
+ let msg;
+ try{
+  const args={...op,conversationId:d.conversationId,review:d.review,recovery};
+  msg=await (op.blob?window.dbaSendChatVoice(args):window.dbaSendChatText(args));
+ }catch{
+  op.retry=true;
+ }finally{
+  d.busy=false;
+ }
+ if(!draftActive(d))return;
+ if(msg)d.pending=null;
+ // The user may already be typing the next sentence, or be in another thread.
+ if(msg&&chatThread.id===d.conversationId&&chatThread.status==='ready')onIncomingChatMessage(d.conversationId,msg);
+ if(!draftVisible(d))return;
+ if(msg&&!d.text&&d.review)clearReviewReply();
+ else render();
+ scrollChatToBottom();
+}
+async function beginDraftRecording(d){
+ if(d.busy||d.pending||chatThread.recording)return;
+ d.busy=true;
+ const thread=chatThread;
+ thread.starting=d;
+ render();
+ try{
+  await window.dbaStartVoiceRecording();
+  if(thread!==chatThread||thread.starting!==d||!draftVisible(d))return;
+  thread.recording=true;
+  thread.recordingDraft=d;
+  thread.recStartedAt=Date.now();
+  thread.recTimer=setInterval(()=>{
+   const el=$('chat-rec-time');
+   const s=Math.floor((Date.now()-thread.recStartedAt)/1000);
+   if(el)el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  },500);
+ }catch{
+  if(draftVisible(d))toast('Не удалось начать запись. Проверьте доступ к микрофону.');
+ }finally{
+  thread.starting=null;
+  d.busy=false;
+  if(draftVisible(d))render();
+ }
+}
+async function finishDraftRecording(send){
+ const d=chatThread.recordingDraft;
+ if(!d||d.busy||!chatThread.recording)return;
+ clearInterval(chatThread.recTimer);
+ chatThread.recTimer=null;
+ chatThread.recording=false;
+ chatThread.recordingDraft=null;
+ d.busy=true;
+ if(send)render();
+ try{
+  const rec=await window.dbaStopVoiceRecording();
+  if(!draftActive(d))return;
+  if(!rec.blob.size||rec.durationMs<1)throw new Error();
+  if(rec.blob.size>20*1024*1024||rec.durationMs>600000){
+   if(draftVisible(d))toast('Запись слишком длинная. Запишите до 10 минут и 20 МБ.');
+   return;
+  }
+  d.pending={...rec,id:crypto.randomUUID(),retry:false};
+ }catch{
+  if(draftVisible(d))toast('Не удалось сохранить запись. Попробуйте ещё раз.');
+ }finally{
+  d.busy=false;
+  if(draftVisible(d))render();
+ }
+ if(send&&draftVisible(d))await deliverDraft(d);
+}
+
 function teardownChatThread(){
+ if(chatThread.starting){
+  chatThread.starting=null;
+  window.dbaCancelVoiceRecording?.();
+ }
+ if(chatThread.recordingDraft&&draftActive(chatThread.recordingDraft))void finishDraftRecording(false);
  try{chatUnsubscribe?.()}catch{}
  chatUnsubscribe=null;
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
@@ -3469,9 +3775,11 @@ function teardownChatThread(){
 async function loadChatThread(id){
  if(typeof window.dbaListChatMessages!=='function'){chatThread={...chatThread,id,status:'error',error:'Сервис сообщений пока недоступен'};render();return}
  chatThread={id,status:'loading',messages:[],title:'',kind:'',otherUserId:'',otherReadAt:null,error:'',sending:false,recording:false,recStartedAt:0,recTimer:null};
+ const loading=chatThread;
  render();
  try{
   const [page,convs]=await Promise.all([window.dbaListChatMessages(id,{limit:100}),window.dbaListConversations().catch(()=>[])]);
+  if(uiFlag('replyRecovery')&&chatThread!==loading)return;
   const conv=(convs||[]).find(c=>c.id===id);
   const view=window.dbaChatView;
   const other=(conv?.conversation_participants||[]).find(p=>p.user_id!==user?.id);
@@ -3488,6 +3796,7 @@ async function loadChatThread(id){
   teardownChatSubscribeOnly();
   chatUnsubscribe=window.dbaSubscribeChat?.(id,msg=>onIncomingChatMessage(id,msg))||null;
  }catch(err){
+  if(uiFlag('replyRecovery')&&chatThread!==loading)return;
   chatThread={...chatThread,status:'error',error:err?.message||String(err)};render();
  }
 }
@@ -3500,6 +3809,7 @@ function onIncomingChatMessage(convId,msg){
  const view=window.dbaChatView;
  const box=$('chat-messages');
  if(box&&view){
+  box.querySelector('[data-chat-empty]')?.remove();
   const mine=msg.sender_id===user?.id;
   const dayChanged=!chatThread.messages[chatThread.messages.length-2]||view.dayKey(chatThread.messages[chatThread.messages.length-2].created_at)!==view.dayKey(msg.created_at);
   box.insertAdjacentHTML('beforeend',(dayChanged?view.daySeparatorHtml(view.dayLabel(msg.created_at)):'')+view.messageBubbleHtml(msg,{mine,read:false}));
@@ -3517,31 +3827,42 @@ function chatMessagesHtml(){
  ).join('');
 }
 function chatThreadView(id){
+ if(uiFlag('replyRecovery')&&chatThread.id&&chatThread.id!==id)teardownChatThread();
  if(reviewReply?.conversationId!==id)reviewReply=null;
  if(chatThread.id!==id||chatThread.status==='idle'){chatThread={...chatThread,id,status:'loading'};loadChatThread(id)}
  if(chatThread.status==='loading')return `<h1>Сообщения</h1><div class="card"><p class="mut">Загрузка диалога…</p></div>`;
  if(chatThread.status==='error')return `<h1>Сообщения</h1><div class="card"><p>Не удалось открыть диалог: ${esc(chatThread.error)}</p><p><a class="btnlink" href="#/chat">К списку диалогов</a></p></div>`;
- const rec=chatThread.recording;
+ const rec=chatThread.recording,draft=currentChatDraft();
+ const blocked=draft?.busy||draft?.pending;
+ const disabled=blocked?'disabled':'';
  return `<p><a href="#/chat">← Все диалоги</a></p>
  <h1 class="name-with-avatar">${avatarHtml(chatThread.title,chatThread.otherAvatarUrl,44)}<span>${esc(chatThread.title||'Диалог')}</span></h1>
  <div class="card">
-  <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut">Сообщений пока нет. Напишите первое!</p>'}</div>
+  <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut" data-chat-empty>Сообщений пока нет. Напишите первое!</p>'}</div>
   ${replyBanner(id)}
+  ${pendingChatHtml(draft)}
   ${rec?`<div class="row" style="align-items:center;margin-top:10px">
      <span>● Запись… <b id="chat-rec-time">0:00</b></span>
      <button type="button" onclick="cancelChatRecording()">Отмена</button>
      <button type="button" class="pri" onclick="stopAndSendChatVoice()">Отправить голосовое</button>
     </div>`
   :`<div class="chat-composer">
-     <textarea id="chat-text" rows="1" placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}"></textarea>
-     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':''}>Отправить</button>
-     <button type="button" onclick="startChatRecording()" aria-label="Записать голосовое сообщение">🎙</button>
+     <textarea id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
+     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
+     <button type="button" onclick="startChatRecording()" ${disabled} aria-label="Записать голосовое сообщение">🎙</button>
     </div>`}
  </div>`;
 }
 async function sendChatText(){
  const ta=$('chat-text');const body=(ta?.value||'').trim();
  if(!body||chatThread.sending)return;
+ const d=currentChatDraft();
+ if(d){
+  if(d.pending||d.busy||chatThread.recording)return;
+  d.pending={body,id:crypto.randomUUID(),retry:false};
+  d.text='';
+  return deliverDraft(d);
+ }
  chatThread.sending=true;
  try{
   const conversationId=chatThread.id,review=pendingReply(conversationId);
@@ -3554,6 +3875,8 @@ async function sendChatText(){
  chatThread.sending=false;
 }
 async function startChatRecording(){
+ const d=currentChatDraft();
+ if(d)return beginDraftRecording(d);
  if(typeof window.dbaStartVoiceRecording!=='function')return toast('Запись голоса недоступна в этом браузере');
  try{
   await window.dbaStartVoiceRecording();
@@ -3566,11 +3889,13 @@ async function startChatRecording(){
  }catch(err){toast('Не удалось начать запись: '+(err?.message||err))}
 }
 function cancelChatRecording(){
+ chatThread.recordingDraft=null;
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
  try{window.dbaCancelVoiceRecording?.()}catch{}
  chatThread.recording=false;render();
 }
 async function stopAndSendChatVoice(){
+ if(uiFlag('replyRecovery'))return finishDraftRecording(true);
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
  chatThread.recording=false;
  try{
@@ -3677,7 +4002,7 @@ function routeContent(route){
   case'clubs':return clubOn()?clubDirectoryView():catalog();
   case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
   case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
-  case'trainees':return `<h1>Мои подопечные</h1>${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
+  case'trainees':return `<h1>Мои подопечные</h1>${traineeSearchOn()?traineeInvitation(true):''}${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'review':return reviewView();
   case'calendar':return calendarView(route);
@@ -3725,12 +4050,16 @@ function render(){
  const route=routeFromHash();
  prepareRoute(route);
  nav();
+ const search=route.type==='trainees'&&traineeSearchOn()?window.fitoTraineeSearch:null;
+ const previous=search?.capture(user.id);
  const catalogVisible=route.type==='catalogue'||route.type==='favorites';
  $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
  $('app').innerHTML=routeContent(route);
  window.dbaV2?.render({route,role:user?.role,
+  trainer:route.type==='trainer'&&user?.role==='trainer'?{id:user.id,verified:user.trainerVerified,data:trainerData}:null,
   progress:route.type==='client'&&user?.role==='client'&&myCard.userId===user.id&&myCard.status==='ready'?myCard.progress:null,
   club:route.type==='club'&&user?.role==='club'&&clubOn()&&clubUi.uid===user.id&&clubUi.status==='ready'?clubUi.overview:null});
+ search?.mount(previous);
  renderBookingOffers(route);
  centerWeekStrips();
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
@@ -3756,7 +4085,10 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(next==='review')reviewUi={...reviewUi,status:'idle',busyId:''};
  if(next!=='calendar')calUi={...calUi,status:'idle'};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
- if(next!=='chat-thread'){reviewReply=null;teardownChatThread()}
+ if(next!=='chat-thread'){
+  reviewReply=null;teardownChatThread();
+  if(uiFlag('replyRecovery'))chatThread={id:'',status:'idle',messages:[]};
+ }
  if(next==='chat')loadChatInbox();
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(next==='client'&&myCard.status!=='loading')myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};
@@ -3772,7 +4104,7 @@ if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
 render();
 </script>
 <script src="supabase-config.js"></script>
-<script type="module" src="js/home-supabase.js"></script>
+<script type="module" src="js/home-supabase.js?v=1.53.0"></script>
 <script type="module" src="js/exercise-autocomplete.js"></script>
 <script type="module" src="js/favourites-picker.js"></script>
 </body></html>
