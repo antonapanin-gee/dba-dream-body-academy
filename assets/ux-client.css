@@ -1,0 +1,246 @@
+/* Fito M15 · клиентские экраны и общий каталог. Старый вид остаётся без ux154. */
+html.ux154[data-screen="client"] .client-head-name { gap: 10px; }
+html.ux154[data-screen="client"] .client-head-name h1 { min-width: 0; margin: 0; }
+html.ux154[data-screen="client"] .client-head-trainer a { color: #007548; }
+html.ux154[data-screen="client"] .v2-grid { gap: 14px; margin: 14px 0; }
+html.ux154[data-screen="client"] .v2-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 0;
+  border-radius: 25px;
+  background: linear-gradient(115deg,#103b31,#09583d);
+  padding: clamp(18px,3vw,32px);
+  gap: 10px;
+}
+html.ux154[data-screen="client"] .v2-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 25%;
+  background: repeating-radial-gradient(ellipse 70% 115% at 116% 120%,
+      transparent 0 9px, #c7fa7833 10px, transparent 11px 16px);
+  mask-image: linear-gradient(110deg,transparent,#000);
+  pointer-events: none;
+}
+html.ux154[data-screen="client"] .v2-hero .v2-label {
+  color: #cff4df; text-transform: none; font-size: 15px; letter-spacing: 0;
+}
+html.ux154[data-screen="client"] .v2-hero h2 {
+  margin: 0; max-width: 100%; color: white; font-size: clamp(28px,4vw,36px);
+  line-height: 1.1; letter-spacing: -.045em; text-wrap: balance;
+}
+html.ux154[data-screen="client"] .v2-hero .v2-cta {
+  border-radius: 30px; background: #c7fa78; color: #103b31; min-height: 44px;
+  margin-top: 5px; padding: 10px 18px; font-size: 15px; max-width: 100%;
+}
+html.ux154[data-screen="client"] .v2-hero .v2-cta:hover { background: #e3ffac; }
+html.ux154[data-screen="client"] .v2-week {
+  border: 0; border-radius: 20px; padding: 16px; color: #181a20; background: white;
+}
+html.ux154[data-screen="client"] .v2-week :is(small,.mut,.v2-stat) { color: #626771; }
+html.ux154[data-screen="client"] .v2-week .v2-days { gap: 2px; margin: 12px 0 8px; }
+html.ux154[data-screen="client"] .v2-week .v2-days button {
+  min-width: 0; min-height: 60px; padding: 6px 0; gap: 3px;
+  background: #f3f4f7; color: #181a20; border: 0; border-radius: 12px;
+}
+html.ux154[data-screen="client"] .v2-week .v2-days button:not([aria-pressed=true]):hover { background: #dbefe4; }
+html.ux154[data-screen="client"] .v2-week .v2-days button[aria-pressed=true] { background: #103b31; color: white; }
+html.ux154[data-screen="client"] .v2-days .marked { background: #007548; }
+html.ux154[data-screen="client"] .v2-days [aria-pressed=true] .marked { background: #c7fa78; }
+html.ux154[data-screen="client"] .v2-week a svg { background: #dbefe4; color: #007548; border-radius: 50%; }
+html.ux154[data-screen="client"] .v2-week a + a { border-top: 1px solid #e5e7ea; }
+html.ux154[data-screen="client"] .v2-week a::after { content: "›"; color: #626771; margin-left: auto; }
+html.ux154[data-screen="client"] .client-tabs { padding: 3px; border-radius: 14px; gap: 3px; background: #e4e6ea; }
+html.ux154[data-screen="client"] .client-tab {
+  min-width: 0; gap: 4px; padding: 6px 3px; color: #343941; font-size: 14px;
+  line-height: 1.22; text-align: center; border-radius: 11px; text-decoration: none;
+}
+html.ux154[data-screen="client"] .client-tab[aria-selected=true] {
+  background: #fff; color: #181a20; box-shadow: 0 1px 4px #0002;
+}
+html.ux154[data-screen="client"] .client-tab-count { color: #103b31; background: #c7fa78; }
+html.ux154[data-screen="client"] .session-row:not(.is-overdue) {
+  border: 0; border-bottom: 1px solid #e5e7ea; border-radius: 0; margin: 0; padding: 13px 0;
+}
+html.ux154[data-screen="client"] .session-row-chevron { color: #626771; }
+html.ux154[data-screen="client"] .session-row:hover { background: #f4f9f6; }
+
+/* Анкета и шкалы. Условия показа полей и признаки ошибок задаёт исходная форма. */
+html.ux154[data-screen="intake"] .intake-page { max-width: 790px; margin-inline: auto; }
+html.ux154[data-screen="intake"] :is(.intake-lead,.intake-progress-text) { color: #626771; }
+html.ux154[data-screen="intake"] .intake-bar { background: #dce1e5; }
+html.ux154[data-screen="intake"] .intake-bar span { background: #007548; }
+html.ux154[data-screen="intake"] .intake-steps { gap: 4px; }
+html.ux154[data-screen="intake"] .intake-step-t { max-width: 100%; }
+html.ux154[data-screen="intake"] button.intake-step {
+  min-width: 0; min-height: 66px; padding: 6px 2px; gap: 4px;
+  font-size: 13px; line-height: 1.2; color: #181a20; background: #fff; border-radius: 14px;
+}
+html.ux154[data-screen="intake"] .intake-step-n { background: #f3f4f7; color: #181a20; }
+html.ux154[data-screen="intake"] .intake-step--full .intake-step-n { background: #dbefe4; color: #007548; }
+html.ux154[data-screen="intake"] .intake-step--partial .intake-step-n { background: #ffeacf; color: #895315; }
+html.ux154[data-screen="intake"] button.intake-step[aria-current=step] {
+  color: #fff; background: #103b31; border-color: #103b31; box-shadow: none;
+}
+html.ux154[data-screen="intake"] .intake-step[aria-current=step] .intake-step-n { background: #c7fa78; color: #103b31; }
+html.ux154[data-screen="intake"] .intake-yn-q { color: #181a20; }
+html.ux154[data-screen="intake"] .intake-field { min-width: 0; }
+html.ux154[data-screen="intake"] .intake-details { border-color: #dbefe4; }
+html.ux154 :is(.intake-choice,#dba-catalogue) .dba-chip {
+  min-height: 44px; color: #181a20; border-radius: 22px; background: #fff;
+}
+html.ux154 #intake-workouts_per_week .dba-chip:has(~ .dba-chip input:checked),
+html.ux154 #dba-catalogue .dba-chip.on { background: #dbefe4; border-color: #007548; color: #103b31; }
+html.ux154 #intake-workouts_per_week .dba-chip:has(input:checked),
+html.ux154 .intake-choice .dba-chip:has(input:checked),
+html.ux154 #dba-catalogue .dba-chip.main,
+html.ux154 .checkin-form .checkin-scale-opt input:checked + span {
+  color: #fff; background: #103b31; border-color: #103b31; font-weight: 650;
+}
+html.ux154 .checkin-form { gap: 20px; }
+html.ux154 .checkin-form .checkin-field { min-width: 0; }
+html.ux154 .checkin-form :is(legend,.checkin-label) { color: #181a20; font-size: 16px; font-weight: 600; }
+html.ux154 .checkin-form .checkin-scale { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); max-width: 350px; }
+html.ux154 .checkin-form .checkin-scale-opt { margin: 0; }
+html.ux154 .checkin-form .checkin-scale-opt input { width: 100%; height: 100%; margin: 0; cursor: pointer; }
+html.ux154 .checkin-form .checkin-scale-opt span {
+  width: 100%; min-width: 0; border-radius: 14px; background: #f3f4f7; color: #181a20; border-color: #dde0e5;
+}
+html.ux154 :is(.intake-choice,#dba-catalogue) .dba-chip:focus-within,
+html.ux154 :is(.checkin-scale-opt,.photo-angle) input:focus-visible + span { outline: 3px solid #007548; outline-offset: 2px; }
+
+/* Список упражнений и выполнение. */
+html.ux154:is([data-screen="my-session"],[data-screen="my-session-exercise"]) .session-back {
+  color: #007548; font-weight: 600; display: inline-flex; align-items: center; min-height: 44px;
+}
+html.ux154[data-screen="my-session"] .run-progress { background: #e4e6ea; }
+html.ux154[data-screen="my-session"] .run-progress span { background: #007548; }
+html.ux154[data-screen="my-session"] .session-ex-open {
+  margin: 0; padding: 14px 4px; gap: 10px; border: 0; border-radius: 0; min-height: 65px;
+  color: #181a20; background: #fff; text-decoration: none;
+}
+html.ux154[data-screen="my-session"] li + li .session-ex-open { border-top: 1px solid #e5e7ea; }
+html.ux154[data-screen="my-session"] .session-ex-open:hover { background: #f4f9f6; }
+html.ux154[data-screen="my-session"] .session-ex-num,
+html.ux154 .session-exercise .set-num { color: #103b31; background: #e7ecef; }
+html.ux154[data-screen="my-session"] .session-ex-open[data-done=true] .session-ex-num,
+html.ux154 .session-exercise .set-row[data-done=true] .set-num { color: #fff; background: #007548; }
+html.ux154[data-screen="my-session"] :is(.session-ex-plan,.session-ex-has-rec) { color: #007548; }
+html.ux154[data-screen="my-session"] :is(.session-ex-state,.session-ex-chevron) { color: #626771; }
+html.ux154 .session-exercise { max-width: 800px; margin-inline: auto; }
+html.ux154 .session-exercise .ex-title { font-size: clamp(23px,3.5vw,32px); }
+html.ux154 .session-exercise .ex-plan-box {
+  padding: 14px 16px; background: #103b31; color: white; border-radius: 16px;
+}
+html.ux154 .session-exercise .ex-plan-box .mut { color: #cff4df; }
+html.ux154 .session-exercise .session-ex-rec { color: #103b31; background: #e8f6ef; }
+html.ux154 .session-exercise .rest-timer {
+  background: #f3f4f7; border: 1px solid #e4e6ea; border-radius: 18px; padding: 10px;
+}
+html.ux154 .session-exercise .rest-timer[data-running=true] {
+  background: #103b31; color: white; border-color: #103b31;
+}
+html.ux154 .session-exercise .rest-timer[data-running=true] button:focus-visible { outline-color: white; }
+html.ux154 .session-exercise .rest-timer[data-running=true] .rest-status { color: #cff4df; }
+html.ux154 .session-exercise .rest-timer[data-running=true] .rest-value { color: #c7fa78; }
+html.ux154 .session-exercise .rest-timer[data-done=true] { background: #dbefe4; border-color: #007548; }
+html.ux154 .session-exercise .rest-value { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+html.ux154 .session-exercise .rest-presets button { flex: 1; padding: 6px; min-width: 54px; }
+html.ux154 .session-exercise .rest-presets button[aria-pressed=true] { background: #103b31; border-color: #103b31; color: white; }
+html.ux154 .compact-sets .set-row :is(input,select,button) { scroll-margin-block-start: 178px; }
+html.ux154 .session-exercise .set-row { padding-block: 14px; border-color: #e5e7ea; }
+html.ux154 .session-exercise .set-row[data-done=true] { background: #f4f9f6; border-radius: 14px; }
+html.ux154 .session-exercise .set-fields :is(input,select) {
+  min-width: 0; padding: 6px 3px; background: white; color: #181a20; font-variant-numeric: tabular-nums;
+}
+html.ux154 .session-exercise .set-fields label { margin: 0; font-size: 13px; }
+html.ux154 .session-exercise .set-actions .set-btn.pri {
+  background: #007548; color: white; border-color: transparent; font-weight: 600;
+}
+html.ux154 .session-exercise .set-actions .set-btn.pri:hover { background: #103b31; }
+html.ux154 .session-exercise .set-was { color: #007548; }
+html.ux154 .session-exercise .ex-nav .btnlink.ghost { background: #f3f4f7; color: #103b31; border-color: #e4e6ea; }
+
+/* Снимки и динамика клиента. Сохраняем пропорции кадров и область сравнения. */
+html.ux154 .photo-switch input:checked { background: #007548; }
+html.ux154 .photo-angle input:checked + span,
+html.ux154 .photo-compare-modes button[aria-pressed=true] { background: #103b31; border-color: #103b31; color: white; }
+html.ux154 .photo-compare-slider input[type=range] { accent-color: #007548; }
+html.ux154 .photo-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,clamp(120px,16vw,170px)),1fr)); gap: 10px; }
+html.ux154 :is(.photo-thumb,.photo-viewer-img,.photo-compare-frame,.photo-upload-preview) {
+  border-radius: 17px; background: #f3f4f7;
+}
+html.ux154 .photo-upload-empty { color: #626771; border-color: #9299a3; }
+html.ux154 .photo-compare-side figure { min-width: 0; }
+html.ux154 .photo-reminder { border-color: #dbefe4; background: #f4f9f6; }
+html.ux154[data-screen="client"] .photo-tile { background: #fff; border: 0; border-radius: 18px; color: #181a20; }
+html.ux154[data-screen="client"] .photo-tile-thumb { background: #dbefe4; color: #007548; }
+html.ux154[data-screen="client"] .wk-cell { border-color: #e4e6ea; border-radius: 12px; }
+html.ux154[data-screen="client"] .wk-current { background: #e8f6ef; }
+html.ux154[data-screen="client"] .wk-cell.wk-current { box-shadow: inset 0 0 0 1px #007548; border-color: #007548; }
+html.ux154[data-screen="client"] :is(.wk-date,.wk-bar-val,.ww-hist,.ww-chev) { color: #626771; }
+html.ux154[data-screen="client"] .wk-bar-fill { background: #007548; border-radius: 6px 6px 0 0; }
+html.ux154[data-screen="client"] .wk-future .wk-bar-fill { background: #ccd7d1; }
+html.ux154[data-screen="client"] .ww-item { border-color: #e4e6ea; border-radius: 15px; }
+html.ux154[data-screen="client"] .ww-item.is-open { border-color: #007548; }
+html.ux154[data-screen="client"] .ww-head {
+  padding: 13px; text-align: left; color: #181a20; grid-template-columns: minmax(0,1fr) auto;
+}
+html.ux154[data-screen="client"] .ww-head:focus-visible { outline-offset: -3px; }
+html.ux154[data-screen="client"] .ww-head:is(:hover,[aria-expanded=true]) { background: #f4f9f6; }
+
+/* Каталог и избранное всех ролей, без изменения общего конструктора. */
+html.ux154 #dba-catalogue .dba-cards {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,250px),1fr)); gap: 12px;
+}
+html.ux154 #dba-catalogue .dba-card {
+  min-width: 0; background: #fff; border: 0; border-radius: 19px; padding: 16px; gap: 9px;
+}
+html.ux154 #dba-catalogue .dba-card--fav > :is(b,.mut[lang]) { padding-right: 50px; }
+html.ux154 #dba-catalogue .dba-card .mut { font-size: 14px; }
+html.ux154 #dba-catalogue .dba-ex-filters { margin-bottom: 12px; }
+html.ux154 #dba-catalogue .dba-card .tag { background: #e8f6ef; color: #103b31; white-space: normal; }
+html.ux154 #dba-catalogue .dba-draft-close {
+  min-height: 44px; padding: 8px 12px; flex: none; color: #007548; background: #f3f4f7; border: 0;
+}
+html.ux154 #dba-catalogue .dba-draft-head { flex-wrap: wrap; }
+html.ux154 #dba-catalogue .dba-fav {
+  width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%;
+  background: #f3f4f7; border-color: transparent; color: #626771; box-shadow: none;
+}
+html.ux154 #dba-catalogue .dba-fav:hover { background: #dbefe4; color: #103b31; }
+html.ux154 #dba-catalogue :is(.dba-fav[aria-pressed=true],.dba-tool.on,.dba-own-tag) {
+  background: #103b31; border-color: #103b31; color: #c7fa78;
+}
+html.ux154 #dba-catalogue .dba-count:not(.dba-count--zero) { background: #c7fa78; color: #103b31; }
+html.ux154 #dba-catalogue :is(.dba-fav-filters,.dba-ex-filters) { flex-wrap: wrap; gap: 8px; }
+html.ux154 #dba-catalogue :is(.dba-fav-filters,.dba-ex-filters) > * { min-width: 0; margin: 0; }
+html.ux154 #dba-catalogue .dba-fav-panel li { gap: 8px; padding: 10px 6px; border-color: #e5e7ea; }
+html.ux154 #dba-catalogue .dba-fav-panel li.is-picked { background: #e8f6ef; border-radius: 14px; }
+html.ux154 #dba-catalogue .dba-fav-pick { min-height: 44px; margin: 0; color: #181a20; font-weight: 600; }
+html.ux154 #dba-catalogue .dba-fav-pick input { accent-color: #007548; }
+html.ux154 #dba-catalogue .dba-draft-meta { color: #626771; font-weight: 400; font-size: 13px; }
+
+@media (max-width: 600px) {
+  html.ux154[data-screen="client"] .v2-week { padding: 14px 10px; }
+  html.ux154[data-screen="client"] .client-tab { flex-direction: column; }
+  html.ux154[data-screen="intake"] .intake-steps { display: flex; flex-wrap: wrap; }
+  html.ux154[data-screen="intake"] .intake-steps li { flex: 1 0 22%; }
+  html.ux154[data-screen="intake"] button.intake-step { font-size: 12px; min-height: 68px; }
+  html.ux154[data-screen="client"] .ww-head { grid-template-columns: minmax(0,1fr); }
+  html.ux154[data-screen="intake"] .intake-yn-row { flex-wrap: wrap; gap: 6px; }
+  html.ux154 .session-exercise .set-row {
+    grid-template-columns: 26px minmax(0,1fr);
+    grid-template-areas: "num fields" "plan plan" "was was" "actions actions";
+    gap: 6px;
+  }
+  html.ux154 .session-exercise .set-num { width: 26px; height: 26px; }
+  html.ux154 .session-exercise .set-actions { flex-direction: row; flex-wrap: wrap; max-width: none; }
+  html.ux154 .session-exercise .set-actions .set-btn { flex: 1; width: auto; }
+  html.ux154 #dba-catalogue .dba-own-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-height: 550px) {
+  html.ux154 .session-exercise .rest-timer:not([data-running=true]) { position: static; }
+  html.ux154 .compact-sets .set-row :is(input,select,button) { scroll-margin-block-start: 86px; }
+}
