@@ -102,6 +102,10 @@ try {
   }
 
   // ---- API
+  const paged = await listReviewQueue(trainerApi, {paging:true, limit:1});
+  check('API: two pages, oldest first', paged?.length === 2 && paged[0].id === sid.b && paged[1].id === sid.a);
+  const filtered = await trainerApi.rpc('list_review_queue_page', {p_client_id:ids.a, p_kind:'workout'});
+  check('API: server filter for client A', !filtered.error && filtered.data?.length === 1 && filtered.data[0].id === sid.a);
   const q = await listReviewQueue(trainerApi);
   check('API: the queue — B (finished first), then A; total 2', !!q && q.map((i) => i.id).join(',') === [sid.b, sid.a].join(',') && q[0].total_count === 2,
     JSON.stringify((q || []).map((i) => Object.keys(ids).find((k) => sid[k] === i.id))));
@@ -123,6 +127,16 @@ try {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('response', (r) => { if (r.status() >= 400) diag.push(`http ${r.status()}: ${r.url().replace(/\?.*/, '')}`); });
     await browserSignIn(page, email('trainer'));
+    await page.goto(`${base}#/trainer`);
+    await page.waitForSelector('[data-trainer-today] a[href*="/sessions/"]');
+    check('Today opens oldest workout', !!await page.locator(`[data-trainer-today] a[href$="/sessions/${sid.b}"]`).count());
+    await page.goto(`${base}#/trainees`);
+    await page.fill('#trainee-query', NAMES.a);
+    check('Search selects A only', await page.locator('[data-trainee-row]:visible').count() === 1 &&
+      await page.locator(`[data-trainee-row="${ids.a}"]`).isVisible());
+    await page.goto(`${base}#/trainees/${ids.a}/assign/workout`);
+    await page.waitForSelector('#assignTpl');
+    check('Recipient visible before assignment', (await page.innerText('[data-assign-recipient]')).includes(NAMES.a));
     await page.goto(`${base}#/review`);
     await page.waitForSelector('[data-review-item]', { timeout: 30000 });
     const order = await page.$$eval('[data-review-item]', (els) => els.map((e) => e.getAttribute('data-review-item')));
@@ -154,6 +168,12 @@ try {
     check('1280px: «Разобрано» on A\'s card — the card leaves, the badge shows 1', true);
     await page.click(`[data-review-item="${sid.b}"] a.btnlink`);
     await page.waitForSelector('[data-session-review-done]', { timeout: 30000 });
+    await page.fill('#workout-reply', 'E2E ответ по тренировке');
+    await page.click('[data-workout-reply] button');
+    await page.waitForFunction(() => document.querySelector('[data-workout-reply] [role=status]')?.textContent.includes('Ответ отправлен'));
+    const replies = await clientApi.b.from('messages').select('id').eq('review_workout_id',sid.b);
+    check('Client B sees one linked reply, workout still waiting', !replies.error && replies.data?.length === 1 &&
+      (await listReviewQueue(trainerApi))?.length === 1);
     await page.click('[data-session-review-done]');
     await page.waitForSelector('[data-session-reviewed]', { timeout: 30000 });
     check('1280px: «Разобрано» in B\'s opened workout → «✓ Разобрано …»', (await page.textContent('[data-session-reviewed]')).includes('✓ Разобрано'));

@@ -663,8 +663,15 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .program-versions .pri{width:100%;margin-bottom:8px}
 @media(max-width:380px){dialog.program-versions{padding:14px}}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
-</style><script src="js/features.js?v=1.52.0"></script>
-<link rel="stylesheet" href="assets/design-v2.css">
+</style><script src="js/features.js?v=1.53.0"></script>
+<link rel="stylesheet" href="assets/design-v2.css?v=1.53.0">
+<script type="importmap">
+{"imports":{
+  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.53.0",
+  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.53.0",
+  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.53.0"
+}}
+</script>
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
@@ -673,8 +680,8 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
  <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
-<script src="js/design-v2.js"></script>
-<script src="js/trainee-search.js"></script>
+<script src="js/design-v2.js?v=1.53.0"></script>
+<script src="js/trainee-search.js?v=1.53.0"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -4097,7 +4104,7 @@ if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
 render();
 </script>
 <script src="supabase-config.js"></script>
-<script type="module" src="js/home-supabase.js"></script>
+<script type="module" src="js/home-supabase.js?v=1.53.0"></script>
 <script type="module" src="js/exercise-autocomplete.js"></script>
 <script type="module" src="js/favourites-picker.js"></script>
 </body></html>
