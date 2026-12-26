@@ -109,3 +109,15 @@
 .design-v2 .home-v21 .v2-days .marked{background:var(--lime)}
 .design-v2 .home-v21 [aria-pressed=true] .marked{background:var(--ink)}
 .design-v2 .home-v21 .v2-week a svg{color:var(--ink)}
+
+/* M15 · Сегодня */
+.trainer-today header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.trainer-today h2{margin:0 auto 0 0}
+.trainer-today [data-today-time],.trainer-today .today-link span{color:var(--sub);font-size:14px}
+.trainer-today [data-today-list]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px}
+.trainer-today [data-today-list]>div{min-width:0}
+.trainer-today .today-link{display:grid;gap:4px;min-height:44px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere;padding:12px 14px;background:var(--paper);border-radius:14px}
+.trainer-today .today-link+.today-link,.trainer-today header+.today-link{margin-top:8px}
+.trainer-today [data-today-list]>div:first-child .today-link:first-child{background:#ebfacf}
+.trainer-today .today-link:hover strong{text-decoration:underline}
+.trainer-today .today-all{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);padding:0 12px}

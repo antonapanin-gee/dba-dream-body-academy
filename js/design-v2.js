@@ -70,10 +70,113 @@
       <a class="v2-directory" href="#/clubs">Посмотреть клубы</a></section>
       <div class="grid v2-features">${[['team','Тренерам','Планируйте занятия, ведите пакеты и разбирайте результаты клиентов.'],['gym','Клиентам','Смотрите план, отмечайте подходы и следите за прогрессом.'],['club','Клубам','Собирайте команду тренеров и координируйте работу клуба.']].map(([k,h,t])=>`<section class="card">${icon(k)}<h2>${h}</h2><p>${t}</p></section>`).join('')}</div>`;
   }
-  function trainerDashboard() {
+  // M15. A read-only snapshot independent of the queue's pagination and filters.
+  const sessionUrl = row => '#/trainees/'+encodeURIComponent(row.client_id)+'/sessions/'+encodeURIComponent(row.id);
+  const clock = d => d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const todayLink = (href,heading,detail) =>
+    `<a class="today-link" href="${safe(href)}"><strong>${safe(heading)}</strong><span>${safe(detail)}</span></a>`;
+
+  function oldestReview(rows) {
+    const item=rows[0];
+    if(!item)return todayLink('#/review','Всё разобрано','Открыть очередь');
+    const at=new Date(item.submitted_at);
+    const kind=item.kind==='checkin'?'Чек-ин':'Тренировка';
+    const text=[item.client_name||'Клиент',item.title||kind,label(at)+' в '+clock(at)].join(' · ');
+    return todayLink(item.kind==='workout'?sessionUrl(item):'#/review',
+      'Ждут разбора · '+item.total_count,text)+(item.kind==='workout'?'<a class="today-all" href="#/review">Вся очередь →</a>':'');
+  }
+
+  function todayCalendar(rows,now) {
+    const day=iso(now), W=window.dbaTrainerWeek;
+    const localDay=r=>r.scheduled_at?iso(new Date(r.scheduled_at)):r.scheduled_on;
+    const from=W.isoDay(now,-14),to=W.isoDay(now,6);
+    const pending=rows.filter(r=>(r.status==='planned'||r.status==='in_progress')&&
+      localDay(r)>=from&&localDay(r)<=to);
+    const next=pending.filter(r=>r.status==='planned'&&r.scheduled_at&&Date.parse(r.scheduled_at)>=now.getTime())
+      .sort((a,b)=>Date.parse(a.scheduled_at)-Date.parse(b.scheduled_at))[0];
+    const today=pending.filter(r=>localDay(r)===day);
+    const running=today.find(r=>r.status==='in_progress');
+    const untimed=today.filter(r=>!r.scheduled_at&&r.status==='planned');
+    const late=pending.filter(r=>r.status==='planned'&&localDay(r)<day)
+      .sort((a,b)=>localDay(a).localeCompare(localDay(b)));
+    const detail=r=>(r.client_name||'Клиент')+' · '+r.title;
+    const entry=r=>todayLink(sessionUrl(r),r.status==='in_progress'?'Сейчас идёт':
+      'Ближайшее · '+(localDay(r)===day?'сегодня':label(new Date(r.scheduled_at)))+' в '+clock(new Date(r.scheduled_at)),detail(r));
+    let html=running?entry(running):'';
+    if(next)html+=entry(next);
+    if(untimed.length)html+=todayLink(sessionUrl(untimed[0]),'Сегодня без времени · '+untimed.length,detail(untimed[0]));
+    if(!html){
+      const future=pending.find(r=>r.status==='planned'&&!r.scheduled_at&&r.scheduled_on>day);
+      html=future?todayLink(sessionUrl(future),W.dayText(future.scheduled_on)+' · без времени',detail(future)):
+        todayLink('#/calendar','Календарь','Нет предстоящих занятий на 7 дней');
+    }
+    html+=todayLink('#/calendar','Сегодня в плане и в работе · '+today.length,
+      late.length?'Просрочено за 14 дней · '+late.length:'Нет просроченных за 14 дней');
+    if(late.length)html+=todayLink(sessionUrl(late[0]),'Срок прошёл · '+W.dayText(localDay(late[0])),detail(late[0]));
+    return html;
+  }
+
+  function todayMisses(map,clients) {
+    const missed=Object.entries(map).filter(([,r])=>r.missed>0)
+      .sort((a,b)=>String(b[1].last_missed).localeCompare(String(a[1].last_missed)));
+    if(!missed.length)return todayLink('#/trainees','Чек-ины','Нет пропусков за 14 дней');
+    const [id,last]=missed[0], client=clients.find(link=>link.client?.id===id)?.client;
+    const count=missed.reduce((sum,[,r])=>sum+r.missed,0);
+    return todayLink('#/trainees/'+encodeURIComponent(id),'Пропуски чек-инов за 14 дней · '+count,
+      'Последний · '+(client?.full_name||'Клиент')+' · '+label(new Date(last.last_missed+'T12:00:00')));
+  }
+
+  let snapshot=null, staleTimer;
+  function mountToday(root,trainer,refresh=false) {
+    if(!snapshot||snapshot.actor!==trainer.id||refresh){
+      const now=new Date(), W=window.dbaTrainerWeek;
+      const sources=[];
+      function add(title,load,format){
+        const result=Promise.resolve().then(load).catch(()=>null);
+        sources.push({title,result,format});
+      }
+      if(flags.reviewQueue)add('Разборы',()=>window.dbaListReviewQueue({limit:1}),oldestReview);
+      if(flags.trainerCalendar)add('Календарь',
+        ()=>window.dbaTrainerWeekApi.listTrainerWeek(W.isoDay(now,-15),W.isoDay(now,7)),todayCalendar);
+      if(flags.checkins)add('Чек-ины',()=>window.dbaCheckinsApi.listCheckinMisses(14),
+        (rows,_,data)=>todayMisses(rows,data.clients));
+      snapshot={actor:trainer.id,now,sources};
+    }
+    const current=snapshot, {now,sources}=current;
+    const stamp=root.querySelector('[data-today-time]');
+    const refreshButton=root.querySelector('button');
+    refreshButton.onclick=()=>mountToday(root,trainer,true);
+    const valid=()=>root.isConnected&&snapshot===current;
+    function stampTime(){
+      stamp.textContent=(Date.now()-now.getTime()>=300000||iso(new Date())!==iso(now)?'Данные устарели · ':'На ')+clock(now);
+    }
+    stampTime();
+    clearTimeout(staleTimer);
+    staleTimer=setTimeout(()=>{if(valid())stampTime()},Math.max(0,300000-(Date.now()-now.getTime())));
+    const list=root.querySelector('[data-today-list]');
+    list.innerHTML=sources.map(s=>`<div>${s.title} · загрузка…</div>`).join('');
+    sources.forEach(({result,title,format},i)=>result.then(rows=>{
+      if(!valid())return;
+      const box=list.children[i];
+      if(rows==null)box.textContent=title+' · не удалось загрузить. Нажмите «Обновить».';
+      else box.innerHTML=format(rows,now,trainer.data);
+    }));
+  }
+
+  function trainerDashboard(trainer) {
+    const actions=`<div class="v2-actions">${cta('#/trainees','Клиенты','team')}${flags.trainerCalendar?cta('#/calendar','Календарь','cal'):''}${cta('#/workouts',flags.homeV21?'Планирование':'Тренировки','gym')}${cta('#/packages','Пакеты','book')}</div>`;
+    if(flags.trainerToday&&trainer){
+      const data=trainer.data;
+      const start=flags.trainerVerification&&!trainer.verified?
+        todayLink('#/trainees','Аккаунт на проверке','Пока можно подготовить тренировку. Условия проверки →'):
+        data.status==='ready'&&!data.clients.length?todayLink('#/trainees',data.invitations.length?'Проверить приглашения':'Пригласить подопечного','Перейти к клиентам →'):'';
+      return `<section class="card trainer-today" data-trainer-today aria-label="Сегодня">
+        <header><h2>Сегодня</h2><span data-today-time></span><button type="button">Обновить</button></header>
+        ${start}<div data-today-list aria-live="polite"></div></section>`+actions;
+    }
     return `<section class="v2-hero v2-stripe${flags.homeV21?' home-v21':''}"><div class="v2-label">${flags.homeV21?'Дела на сегодня':'Рабочий день'}</div>
       ${flags.reviewQueue?`<h2>Ждут разбора <span data-v2-count></span></h2>${cta('#/review','Открыть разборы','list')}`:`<h2>Мои подопечные</h2>${cta('#/trainees','Открыть список','team')}`}
-      </section><div class="v2-actions">${cta('#/trainees','Клиенты','team')}${flags.trainerCalendar?cta('#/calendar','Календарь','cal'):''}${cta('#/workouts',flags.homeV21?'Планирование':'Тренировки','gym')}${cta('#/packages','Пакеты','book')}</div>`;
+      </section>`+actions;
   }
   function clubDashboard(overview) {
     const trainers=(overview?.members||[]).filter(m=>m.role==='trainer');
@@ -88,7 +191,7 @@
     target.scrollIntoView({block:'start'});
   }
   let lastHash='', lastPanel='', menuSource=null;
-  function render({role,route,progress,club,account=false}) {
+  function render({role,route,progress,club,trainer,account=false}) {
     const app=document.getElementById('app');
     const root=document.getElementById('v2-shell');
     if(!root)return;
@@ -121,7 +224,14 @@
         requestAnimationFrame(()=>{if(target.isConnected)highlight(flags.exerciseHistoryV21&&panel==='progress'?target.querySelector('[data-ww].is-open')||target:target)});
       }
     }
-    if(type==='trainer'&&role==='trainer')app.querySelector('h1')?.insertAdjacentHTML('afterend',trainerDashboard());
+    if(type==='trainer'&&role==='trainer'){
+      app.querySelector('h1')?.insertAdjacentHTML('afterend',trainerDashboard(trainer));
+      const today=app.querySelector('[data-trainer-today]');
+      if(today)mountToday(today,trainer);
+    }else if(snapshot){
+      snapshot=null;
+      clearTimeout(staleTimer);
+    }
     if(clubReady && club)app.querySelector('h1')?.insertAdjacentHTML('afterend',clubDashboard(club));
     if(['trainer','client','club'].includes(type)&&type===role)app.insertAdjacentHTML('afterbegin',dateLine());
     if(!panel)lastPanel='';

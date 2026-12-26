@@ -3866,6 +3866,7 @@ function render(){
  $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
  $('app').innerHTML=routeContent(route);
  window.dbaV2?.render({route,role:user?.role,
+  trainer:route.type==='trainer'&&user?.role==='trainer'?{id:user.id,verified:user.trainerVerified,data:trainerData}:null,
   progress:route.type==='client'&&user?.role==='client'&&myCard.userId===user.id&&myCard.status==='ready'?myCard.progress:null,
   club:route.type==='club'&&user?.role==='club'&&clubOn()&&clubUi.uid===user.id&&clubUi.status==='ready'?clubUi.overview:null});
  renderBookingOffers(route);

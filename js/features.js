@@ -115,4 +115,5 @@ window.DBA_FEATURES = Object.freeze({
   exerciseHistoryV21: true,
   compactSets: true,
   homeV21: true,
+  trainerToday: true,
 });
