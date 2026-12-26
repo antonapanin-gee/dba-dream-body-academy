@@ -218,3 +218,16 @@ html.ux154 #app [data-trainer-builder] > :is(.addEx,.pri) {width:100%; margin-to
   html.ux154 #app [data-trainer-builder] .exGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
   html.ux154 #app [data-trainer-builder] .exGrid label:last-child {grid-column:1/-1}
 }
+html.ux154 .session-facts summary{min-height:44px;padding:11px 0;font-weight:600;color:#006944;cursor:pointer}
+html.ux154 .session-detail:has(.session-facts) .session-title{font-size:25px;margin:0 0 6px}
+html.ux154 .session-detail:has(.session-facts) > p.mut{margin:4px 0}
+html.ux154 .session-facts + .session-feedback{margin-top:5px;padding:11px 12px}
+html.ux154 .session-facts + .session-feedback h2{font-size:16px;letter-spacing:-.015em}
+html.ux154 .session-facts + .session-feedback .session-feedback-grid{gap:6px}
+html.ux154 .session-facts + .session-feedback dd{font-size:16px}
+html.ux154 #app [data-workout-reply] h2{margin:0 0 6px;font-size:20px}
+@media(max-width:480px){
+ html.ux154 #app [data-session-client]{margin:0 0 10px}
+ html.ux154 #app .trainer-session-stats{margin:10px 0}
+ html.ux154 #app :is([data-workout-reply],.session-detail){margin:10px 0;padding:14px}
+}

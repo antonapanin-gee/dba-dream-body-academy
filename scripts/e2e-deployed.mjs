@@ -391,6 +391,10 @@ try {
   await page.goto(`${home}#/trainer`, { waitUntil: 'domcontentloaded' });
   if (flags?.trainerToday) {
     const today = page.locator('#app [data-trainer-today]');
+    if (flags.siteDesignV154) {
+      check('M15: Fito trainer tabs and daily actions', await page.locator('html.ux154[data-screen="trainer"] #v2-shell a[href="#/review"]').count() === 1 &&
+        await page.locator('#v2-shell a[aria-current="page"][href="#/trainer"]').count() === 1);
+    }
     const queue = today.locator('a[href="#/review"]');
     await queue.waitFor({ state: 'visible', timeout: 15000 });
     check('M15: today shows a loaded review queue and refresh action',

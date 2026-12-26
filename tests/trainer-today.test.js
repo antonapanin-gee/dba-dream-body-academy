@@ -20,7 +20,7 @@ function mount(flags={},api={}) {
   const root={isConnected:true,querySelector:s=>(s==='button'||s==='.day-update button')?button:s==='[data-today-list]'?list:time};
   const app={insertAdjacentHTML(){},querySelector:s=>s==='h1'?{insertAdjacentHTML:(_,text)=>{html=text}}:
     s==='[data-trainer-today]'&&html.includes('data-trainer-today')?root:null};
-  const document={documentElement:{classList:{add(){}}},body:{prepend(){}},getElementById:id=>id==='app'?app:id==='v2-shell'?{}:null,
+  const document={documentElement:{dataset:{},classList:{add(){}}},body:{prepend(){}},getElementById:id=>id==='app'?app:id==='v2-shell'?{}:null,
     querySelector:()=>null,createElement:()=>({}),addEventListener(){}};
   let instant=new Date(2026,11,26,12).getTime();
   class Clock extends Date {

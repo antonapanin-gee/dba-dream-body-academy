@@ -676,6 +676,7 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 {"imports":{
   "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.54.0",
   "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.54.0",
+  "./js/supabase/session-view.js":"./js/supabase/session-view.js?v=1.54.0",
   "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.54.0"
 }}
 </script>
@@ -3358,7 +3359,7 @@ function traineeSessionView(cid,sid){
  const context=uiFlag('reviewWorkspace')?`<div class="card" data-session-client style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere">
   ${uiFlag('siteDesignV154')?`<a href="${esc(back)}">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<span><strong>${esc(traineeDisplayName(link))}</strong><small>Карточка клиента</small></span></a>`:`<strong>${esc(traineeDisplayName(link))}</strong>`}
   ${uiFlag('reviewQueue')?'<a class="btnlink ghost" href="#/review">К разборам</a>':''}</div>`:'';
- return context+message+trainerSessionStats(detail)+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
+ return context+message+trainerSessionStats(detail)+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compactReview:uiFlag('siteDesignV154'),compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
    '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')

@@ -292,7 +292,7 @@
         primary.find(item=>item[2]==='#/'+type)?.[1]||'Кабинет';
       document.title=title?title+' · Fito':'Fito Platform';
     }
-    const nested=clarity&&({
+    const nested=clarity&&(type==='trainee-session'&&app?.querySelector('[data-session-review-done]')?'#/review':{
       'chat-thread':'#/chat','trainee-photos':'#/trainees','trainee-report':'#/trainees',
       'my-session-exercise':'#/client?panel=plan','my-report':'#/client?panel=progress',
       'club-report':'#/club',review:'#/review',favorites:'#/catalogue'
