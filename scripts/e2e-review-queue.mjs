@@ -128,8 +128,13 @@ try {
     page.on('response', (r) => { if (r.status() >= 400) diag.push(`http ${r.status()}: ${r.url().replace(/\?.*/, '')}`); });
     await browserSignIn(page, email('trainer'));
     await page.goto(`${base}#/trainer`);
-    await page.waitForSelector('[data-trainer-today] a[href*="/sessions/"]');
-    check('Today opens oldest workout', !!await page.locator(`[data-trainer-today] a[href$="/sessions/${sid.b}"]`).count());
+    // The calendar also links to sessions and can finish before the review queue.
+    const firstReview = page.locator('[data-today-list] > div').filter({hasText:'Ждут разбора'})
+      .locator('a[href*="/sessions/"]').first();
+    await firstReview.waitFor({ state: 'visible' });
+    await firstReview.click();
+    await page.waitForSelector('[data-session-review-done]');
+    check('Today opens oldest workout', new URL(page.url()).hash === `#/trainees/${ids.b}/sessions/${sid.b}`);
     await page.goto(`${base}#/trainees`);
     await page.fill('#trainee-query', NAMES.a);
     check('Search selects A only', await page.locator('[data-trainee-row]:visible').count() === 1 &&
