@@ -804,14 +804,24 @@ win().dbaWorkoutNotificationText = async (notification) => dba.notifications.wor
   await dba.notifications.getWorkoutNotification(notification).catch(() => null));
 let chatRecorder = null;
 win().dbaStartVoiceRecording = async () => {
-  chatRecorder = new dba.chat.VoiceRecorder();
-  await chatRecorder.start();
+  const recorder = new dba.chat.VoiceRecorder();
+  chatRecorder = recorder;
+  try {
+    await recorder.start();
+    // Permission can resolve after the user has already changed dialogs.
+    if (chatRecorder !== recorder) recorder.cancel();
+  } catch (err) {
+    recorder.cancel();
+    if (chatRecorder === recorder) chatRecorder = null;
+    throw err;
+  }
 };
 win().dbaStopVoiceRecording = async () => {
   if (!chatRecorder) throw new Error('Recorder is not started');
-  const rec = await chatRecorder.stop();
+  const recorder = chatRecorder;
   chatRecorder = null;
-  return rec;
+  try { return await recorder.stop(); }
+  catch (err) { recorder.cancel(); throw err; }
 };
 win().dbaCancelVoiceRecording = () => {
   try { chatRecorder?.cancel?.(); } catch { /* recorder already stopped */ }

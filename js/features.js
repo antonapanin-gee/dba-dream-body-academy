@@ -106,6 +106,7 @@ window.DBA_FEATURES = Object.freeze({
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
   designV2: true,
   assignmentRecovery: true, // DBA-M06 · восстановление формы и проверка перед повтором
+  replyRecovery: true, // DBA-M10 · черновики и повтор в текущей вкладке
   reviewReplies: true,
   reviewUndo: true,
   multiWeekPrograms: true,

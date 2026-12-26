@@ -1614,6 +1614,7 @@ function dbaSetSessionUser(p){
  if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(uiFlag('workoutVersions')&&user?.id!==p?.id)document.querySelector('dialog.program-versions')?.close();
+ if(p&&user&&(p.id!==user.id||p.role!==user.role))stopChatWatch();
  if(!p){myIntake={status:'idle',userId:'',intake:null,stale:false};traineeIntake={id:'',status:'idle',intake:null,error:''};myCard={...NO_MY_CARD};trainerCardUi={id:'',status:'idle',card:null,error:''};myTrainerProfile={userId:'',status:'idle',card:null,error:'',saving:false};stopChatWatch();if(user){user=null;trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};pendingInvites={status:'idle',userId:'',items:[],expired:0};render()}return}
  const role=['club','trainer','client'].includes(p.role)?p.role:'client';
  const needs=p.needs&&typeof p.needs==='object'?p.needs:{mode:'none',password:false,name:false};
@@ -1650,7 +1651,7 @@ async function refreshTrainerData(){
  }
  render()}
 window.dbaRefreshTrainerData=refreshTrainerData;
-function logout(){window.fitoTraineeSearch?.reset();if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
+function logout(){stopChatWatch();window.fitoTraineeSearch?.reset();if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:var(--space-3)">Тренеры клуба</h3>
@@ -1802,7 +1803,9 @@ function replyBanner(id){
  return r?`<p data-reply-banner>Ответ на ${r.kind==='checkin'?'чек-ин':'тренировку'} «${esc(r.title)}».
  <button type="button" onclick="clearReviewReply()">Убрать привязку</button></p>`:''}
 function clearReviewReply(){
- reviewReply=null;document.querySelector('[data-reply-banner]')?.remove()}
+ if(uiFlag('replyRecovery')&&(chatThread.recording||chatThread.starting))return toast('Сначала завершите запись.');
+ reviewReply=null;document.querySelector('[data-reply-banner]')?.remove();
+ if(uiFlag('replyRecovery'))render()}
 function replyList(kind,id,label='Ответы тренера'){
  if(!uiFlag('reviewReplies')||!id)return '';
  return `<div><button type="button" data-result="${esc(id)}" data-kind="${kind}" onclick="showReviewMessages(this)">${esc(label)}</button><div role="status"></div></div>`}
@@ -3262,7 +3265,14 @@ async function sendWorkoutReply(){
  try{
   const conversationId=await window.dbaStartChatWith(detail.client_id);
   if(user?.id!==actor||workoutReplyState(detail)!==state)return;
-  await window.dbaSendChatText({conversationId,body,review:{id:detail.id,kind:'workout'}});
+  let recovery;
+  if(uiFlag('replyRecovery')){
+   const retry=state.pending?.body===body;
+   if(!retry)state.pending={body,id:crypto.randomUUID()};
+   recovery={id:state.pending.id,actor,retry,active:()=>user?.id===actor&&workoutReplyState(detail)===state};
+  }
+  await window.dbaSendChatText({conversationId,body,review:{id:detail.id,kind:'workout'},recovery});
+  state.pending=null;
   state.text='';state.message='Ответ отправлен в чат.';
  }catch{state.message='Отправка не подтверждена. Перед повтором проверьте чат.'}
  finally{
@@ -3594,7 +3604,7 @@ function stopChatWatch(){
  try{notifUnsubscribe?.()}catch{}
  notifUnsubscribe=null;
  reviewAnchor=null;workoutReplies.clear();lastReview=null;reviewReply=null;
- teardownChatThread();
+ if(uiFlag('replyRecovery'))resetChatDrafts();else teardownChatThread();
  const badge=$('chat-nav-badge');if(badge){badge.hidden=true;badge.textContent=''}
  reviewRequest++;badgeRequest++;setReviewCount(0);reviewUi={status:'idle',items:[],error:'',kind:'',clientId:'',busyId:''};
 }
@@ -3618,7 +3628,129 @@ function chatInboxView(){
  const view=window.dbaChatView;
  return `<h1>Сообщения</h1><div class="grid">${chatInbox.rows.map(row=>view.inboxItemHtml(row)).join('')}</div>`;
 }
+// DBA-M10. Only the current page owns these drafts. Never persist text or audio.
+const replyDrafts=new Map();
+function currentChatDraft(){
+ if(!uiFlag('replyRecovery')||!user?.id||!chatThread.id)return null;
+ const conversationId=chatThread.id,review=pendingReply(conversationId),actor=user.id;
+ const key=JSON.stringify([actor,conversationId,review?.kind,review?.id]);
+ if(!replyDrafts.has(key))replyDrafts.set(key,{key,actor,conversationId,review,text:'',pending:null,busy:false});
+ return replyDrafts.get(key);
+}
+function draftActive(d){
+ return replyDrafts.get(d.key)===d&&user?.id===d.actor;
+}
+function draftVisible(d){
+ const route=routeFromHash();
+ return draftActive(d)&&route.type==='chat-thread'&&route.id===d.conversationId&&currentChatDraft()===d;
+}
+function resetChatDrafts(){
+ replyDrafts.clear();
+ teardownChatThread();
+ chatThread={id:'',status:'idle',messages:[]};
+ chatInbox={status:'idle',rows:[],error:''};
+ reviewReply=null;
+}
+function pendingChatHtml(d){
+ if(!d)return '';
+ if(d.busy)return '<p role="status">Подождите…</p>';
+ const op=d.pending;
+ if(!op)return '';
+ const label=op.blob?'Голосовое сообщение · '+Math.ceil(op.durationMs/1000)+' с':esc(op.body);
+ return `<div role="status" style="overflow-wrap:anywhere">
+  <p>${op.retry?'Отправка не подтверждена.':'Запись не отправлена.'} ${label}</p>
+  <button type="button" class="pri" onclick="deliverDraft(currentChatDraft())">${op.retry?'Повторить':'Отправить голосовое'}</button>
+  <button type="button" onclick="discardPendingChat()">Удалить черновик</button>
+ </div>`;
+}
+function discardPendingChat(){
+ const d=currentChatDraft();
+ if(!d||d.busy||!d.pending)return;
+ d.pending=null;
+ render();
+}
+async function deliverDraft(d){
+ if(!d||d.busy||!d.pending||!draftVisible(d))return;
+ const op=d.pending;
+ const recovery={id:op.id,actor:d.actor,retry:op.retry,active:()=>draftActive(d)};
+ d.busy=true;
+ render();
+ let msg;
+ try{
+  const args={...op,conversationId:d.conversationId,review:d.review,recovery};
+  msg=await (op.blob?window.dbaSendChatVoice(args):window.dbaSendChatText(args));
+ }catch{
+  op.retry=true;
+ }finally{
+  d.busy=false;
+ }
+ if(!draftActive(d))return;
+ if(msg)d.pending=null;
+ // The user may already be typing the next sentence, or be in another thread.
+ if(msg&&chatThread.id===d.conversationId&&chatThread.status==='ready')onIncomingChatMessage(d.conversationId,msg);
+ if(!draftVisible(d))return;
+ if(msg&&!d.text&&d.review)clearReviewReply();
+ else render();
+ scrollChatToBottom();
+}
+async function beginDraftRecording(d){
+ if(d.busy||d.pending||chatThread.recording)return;
+ d.busy=true;
+ const thread=chatThread;
+ thread.starting=d;
+ render();
+ try{
+  await window.dbaStartVoiceRecording();
+  if(thread!==chatThread||thread.starting!==d||!draftVisible(d))return;
+  thread.recording=true;
+  thread.recordingDraft=d;
+  thread.recStartedAt=Date.now();
+  thread.recTimer=setInterval(()=>{
+   const el=$('chat-rec-time');
+   const s=Math.floor((Date.now()-thread.recStartedAt)/1000);
+   if(el)el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  },500);
+ }catch{
+  if(draftVisible(d))toast('Не удалось начать запись. Проверьте доступ к микрофону.');
+ }finally{
+  thread.starting=null;
+  d.busy=false;
+  if(draftVisible(d))render();
+ }
+}
+async function finishDraftRecording(send){
+ const d=chatThread.recordingDraft;
+ if(!d||d.busy||!chatThread.recording)return;
+ clearInterval(chatThread.recTimer);
+ chatThread.recTimer=null;
+ chatThread.recording=false;
+ chatThread.recordingDraft=null;
+ d.busy=true;
+ if(send)render();
+ try{
+  const rec=await window.dbaStopVoiceRecording();
+  if(!draftActive(d))return;
+  if(!rec.blob.size||rec.durationMs<1)throw new Error();
+  if(rec.blob.size>20*1024*1024||rec.durationMs>600000){
+   if(draftVisible(d))toast('Запись слишком длинная. Запишите до 10 минут и 20 МБ.');
+   return;
+  }
+  d.pending={...rec,id:crypto.randomUUID(),retry:false};
+ }catch{
+  if(draftVisible(d))toast('Не удалось сохранить запись. Попробуйте ещё раз.');
+ }finally{
+  d.busy=false;
+  if(draftVisible(d))render();
+ }
+ if(send&&draftVisible(d))await deliverDraft(d);
+}
+
 function teardownChatThread(){
+ if(chatThread.starting){
+  chatThread.starting=null;
+  window.dbaCancelVoiceRecording?.();
+ }
+ if(chatThread.recordingDraft&&draftActive(chatThread.recordingDraft))void finishDraftRecording(false);
  try{chatUnsubscribe?.()}catch{}
  chatUnsubscribe=null;
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
@@ -3628,9 +3760,11 @@ function teardownChatThread(){
 async function loadChatThread(id){
  if(typeof window.dbaListChatMessages!=='function'){chatThread={...chatThread,id,status:'error',error:'Сервис сообщений пока недоступен'};render();return}
  chatThread={id,status:'loading',messages:[],title:'',kind:'',otherUserId:'',otherReadAt:null,error:'',sending:false,recording:false,recStartedAt:0,recTimer:null};
+ const loading=chatThread;
  render();
  try{
   const [page,convs]=await Promise.all([window.dbaListChatMessages(id,{limit:100}),window.dbaListConversations().catch(()=>[])]);
+  if(uiFlag('replyRecovery')&&chatThread!==loading)return;
   const conv=(convs||[]).find(c=>c.id===id);
   const view=window.dbaChatView;
   const other=(conv?.conversation_participants||[]).find(p=>p.user_id!==user?.id);
@@ -3647,6 +3781,7 @@ async function loadChatThread(id){
   teardownChatSubscribeOnly();
   chatUnsubscribe=window.dbaSubscribeChat?.(id,msg=>onIncomingChatMessage(id,msg))||null;
  }catch(err){
+  if(uiFlag('replyRecovery')&&chatThread!==loading)return;
   chatThread={...chatThread,status:'error',error:err?.message||String(err)};render();
  }
 }
@@ -3659,6 +3794,7 @@ function onIncomingChatMessage(convId,msg){
  const view=window.dbaChatView;
  const box=$('chat-messages');
  if(box&&view){
+  box.querySelector('[data-chat-empty]')?.remove();
   const mine=msg.sender_id===user?.id;
   const dayChanged=!chatThread.messages[chatThread.messages.length-2]||view.dayKey(chatThread.messages[chatThread.messages.length-2].created_at)!==view.dayKey(msg.created_at);
   box.insertAdjacentHTML('beforeend',(dayChanged?view.daySeparatorHtml(view.dayLabel(msg.created_at)):'')+view.messageBubbleHtml(msg,{mine,read:false}));
@@ -3676,31 +3812,42 @@ function chatMessagesHtml(){
  ).join('');
 }
 function chatThreadView(id){
+ if(uiFlag('replyRecovery')&&chatThread.id&&chatThread.id!==id)teardownChatThread();
  if(reviewReply?.conversationId!==id)reviewReply=null;
  if(chatThread.id!==id||chatThread.status==='idle'){chatThread={...chatThread,id,status:'loading'};loadChatThread(id)}
  if(chatThread.status==='loading')return `<h1>Сообщения</h1><div class="card"><p class="mut">Загрузка диалога…</p></div>`;
  if(chatThread.status==='error')return `<h1>Сообщения</h1><div class="card"><p>Не удалось открыть диалог: ${esc(chatThread.error)}</p><p><a class="btnlink" href="#/chat">К списку диалогов</a></p></div>`;
- const rec=chatThread.recording;
+ const rec=chatThread.recording,draft=currentChatDraft();
+ const blocked=draft?.busy||draft?.pending;
+ const disabled=blocked?'disabled':'';
  return `<p><a href="#/chat">← Все диалоги</a></p>
  <h1 class="name-with-avatar">${avatarHtml(chatThread.title,chatThread.otherAvatarUrl,44)}<span>${esc(chatThread.title||'Диалог')}</span></h1>
  <div class="card">
-  <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut">Сообщений пока нет. Напишите первое!</p>'}</div>
+  <div class="chat-messages" id="chat-messages">${chatThread.messages.length?chatMessagesHtml():'<p class="mut" data-chat-empty>Сообщений пока нет. Напишите первое!</p>'}</div>
   ${replyBanner(id)}
+  ${pendingChatHtml(draft)}
   ${rec?`<div class="row" style="align-items:center;margin-top:10px">
      <span>● Запись… <b id="chat-rec-time">0:00</b></span>
      <button type="button" onclick="cancelChatRecording()">Отмена</button>
      <button type="button" class="pri" onclick="stopAndSendChatVoice()">Отправить голосовое</button>
     </div>`
   :`<div class="chat-composer">
-     <textarea id="chat-text" rows="1" placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}"></textarea>
-     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':''}>Отправить</button>
-     <button type="button" onclick="startChatRecording()" aria-label="Записать голосовое сообщение">🎙</button>
+     <textarea id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
+     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
+     <button type="button" onclick="startChatRecording()" ${disabled} aria-label="Записать голосовое сообщение">🎙</button>
     </div>`}
  </div>`;
 }
 async function sendChatText(){
  const ta=$('chat-text');const body=(ta?.value||'').trim();
  if(!body||chatThread.sending)return;
+ const d=currentChatDraft();
+ if(d){
+  if(d.pending||d.busy||chatThread.recording)return;
+  d.pending={body,id:crypto.randomUUID(),retry:false};
+  d.text='';
+  return deliverDraft(d);
+ }
  chatThread.sending=true;
  try{
   const conversationId=chatThread.id,review=pendingReply(conversationId);
@@ -3713,6 +3860,8 @@ async function sendChatText(){
  chatThread.sending=false;
 }
 async function startChatRecording(){
+ const d=currentChatDraft();
+ if(d)return beginDraftRecording(d);
  if(typeof window.dbaStartVoiceRecording!=='function')return toast('Запись голоса недоступна в этом браузере');
  try{
   await window.dbaStartVoiceRecording();
@@ -3725,11 +3874,13 @@ async function startChatRecording(){
  }catch(err){toast('Не удалось начать запись: '+(err?.message||err))}
 }
 function cancelChatRecording(){
+ chatThread.recordingDraft=null;
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
  try{window.dbaCancelVoiceRecording?.()}catch{}
  chatThread.recording=false;render();
 }
 async function stopAndSendChatVoice(){
+ if(uiFlag('replyRecovery'))return finishDraftRecording(true);
  if(chatThread.recTimer){clearInterval(chatThread.recTimer);chatThread.recTimer=null}
  chatThread.recording=false;
  try{
@@ -3919,7 +4070,10 @@ window.addEventListener('hashchange',()=>{closeMenu($('menu-toggle').getAttribut
  if(next==='review')reviewUi={...reviewUi,status:'idle',busyId:''};
  if(next!=='calendar')calUi={...calUi,status:'idle'};
  if(next==='trainee-assign')assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
- if(next!=='chat-thread'){reviewReply=null;teardownChatThread()}
+ if(next!=='chat-thread'){
+  reviewReply=null;teardownChatThread();
+  if(uiFlag('replyRecovery'))chatThread={id:'',status:'idle',messages:[]};
+ }
  if(next==='chat')loadChatInbox();
  if(['intake','client'].includes(next)&&myIntake.status==='ready')myIntake.stale=true;
  if(next==='client'&&myCard.status!=='loading')myCard={...NO_MY_CARD,exerciseId:myCard.exerciseId};
