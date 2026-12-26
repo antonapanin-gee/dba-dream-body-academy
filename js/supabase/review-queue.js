@@ -203,7 +203,7 @@ export function reviewItemHtml(item, { workspace = false, replies = false, busy 
 /**
  * The whole screen body (filter, list or empty state).
  * @param {{ status: string, items: ReviewItem[], error?: string, kind?: string, clientId?: string, busyId?: string }} st
- * @param {{ workspace?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
+ * @param {{ design?: boolean, workspace?: boolean, replies?: boolean, now?: Date, avatarHtml?: (name: string | null, url: string | null, size: number) => string }} [opts]
  */
 export function reviewQueueHtml(st, opts = {}) {
   if (st.status === 'loading' || st.status === 'idle') return '<p class="mut">Загрузка очереди…</p>';
@@ -213,7 +213,10 @@ export function reviewQueueHtml(st, opts = {}) {
     .sort((a, b) => a[1].localeCompare(b[1], 'ru'));
   const kinds = REVIEW_KINDS.map(([k, label]) => `<option value="${k}"${(st.kind || '') === k ? ' selected' : ''}>${label}</option>`).join('');
   const who = `<option value="">Все клиенты</option>${clients.map(([id, name]) => `<option value="${esc(id)}"${st.clientId === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}`;
-  const filter = `<div class="review-filter"><label>Что <select data-review-filter-kind onchange="setReviewFilter('kind',this.value)">${kinds}</select></label>
+  const segments = opts.design ? `<div class="review-segments" role="group" aria-label="Тип события">${REVIEW_KINDS.map(([key,label]) =>
+    `<button type="button" data-review-segment="${key}" aria-pressed="${(st.kind || '') === key}" onclick="setReviewFilter('kind',this.dataset.reviewSegment)">${label}</button>`
+  ).join('')}</div>` : '';
+  const filter = `<div class="review-filter">${segments}<label>${opts.design ? 'Тип события' : 'Что'} <select data-review-filter-kind onchange="setReviewFilter('kind',this.value)">${kinds}</select></label>
    <label>Клиент <select data-review-filter-client onchange="setReviewFilter('client',this.value)">${who}</select></label></div>`;
   const shown = st.items.filter((i) => (!st.kind || i.kind === st.kind) && (!st.clientId || i.client_id === st.clientId));
   if (!st.items.length) return `${filter}<p class="review-empty" data-review-empty>Всё разобрано — новых тренировок и чек-инов от клиентов нет.</p>`;
@@ -224,6 +227,11 @@ export function reviewQueueHtml(st, opts = {}) {
     ? `<ol class="review-list" data-review-list>${shown.map((i) => reviewItemHtml(i, { ...opts, busy: st.busyId === i.id })).join('')}</ol>`
     : partial ? '<p class="mut">Среди загруженных событий совпадений нет. В очереди есть другие события.</p>'
     : '<p class="mut">По этому фильтру ничего нет.</p>';
+  if (opts.design) {
+    return `${filter}<div class="review-overview" data-review-total role="status"><strong>По времени ожидания</strong>
+      <span>Показано ${shown.length} из ${total}</span></div>
+      ${partial ? `<p class="mut">Поиск среди первых ${st.items.length} событий. После отметки список обновится.</p>` : ''}${list}`;
+  }
   return `${filter}<p class="mut" data-review-total>Ждут разбора: <b>${total}</b>${note}${st.items.length > 1 ? ' · сначала те, кто ждёт дольше' : ''}</p>${list}`;
 }
 

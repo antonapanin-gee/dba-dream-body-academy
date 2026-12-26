@@ -1780,11 +1780,17 @@ function removeReviewedItem(id,kind){
  }
  setReviewCount(Math.max(0,reviewCount-(rows.length-items.length)))}
 function reloadReviewQueue(){reviewUi={...reviewUi,status:'idle',busyId:''};render()}
-function setReviewFilter(which,value){if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;render()}
+function setReviewFilter(which,value){
+ const source=document.activeElement;
+ const control=source?.matches('[data-review-segment]')?'[data-review-segment][aria-pressed="true"]':
+  which==='kind'?'[data-review-filter-kind]':'[data-review-filter-client]';
+ if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;
+ render();
+ if(uiFlag('siteDesignV154'))document.querySelector(control)?.focus({preventScroll:true})}
 let lastReview=null,reviewReply=null;
 function undoReviewHtml(id){
  if(!uiFlag('reviewUndo')||!lastReview||lastReview.actor!==user?.id||(id&&lastReview.id!==id))return '';
- return `<div class="card" role="status">Последняя отметка · ${lastReview.kind==='checkin'?'чек-ин':'тренировка'}
+ return `<div class="card" data-review-undo role="status">Последняя отметка · ${lastReview.kind==='checkin'?'чек-ин':'тренировка'}
   <button type="button" onclick="undoLastReview(this)">Вернуть в очередь</button></div>`}
 async function undoLastReview(btn){
  const target=lastReview;
@@ -1839,8 +1845,8 @@ function reviewView(){
  const labels=traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients):null;
  const view=labels?.size?{...reviewUi,items:reviewUi.items.map(item=>labels.has(item.client_id)
   ?{...item,client_name:(item.client_name||'Клиент')+' · '+labels.get(item.client_id)}:item)}:reviewUi;
- return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.</p>
-  ${R?R.reviewQueueHtml(view,{avatarHtml,replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
+ return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">${uiFlag('siteDesignV154')?'Ответ уходит в чат. Чтобы закрыть событие, нажмите «Разобрано».':'Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.'}</p>
+  ${R?R.reviewQueueHtml(view,{avatarHtml,design:uiFlag('siteDesignV154'),replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
 async function markReviewItem(id,kind='workout'){
  if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
  reviewUi={...reviewUi,busyId:id};render();
@@ -2000,11 +2006,11 @@ function trainerClientDetail(id){
  const sameName=active&&traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients).get(id):'';
  const part=(name,html)=>compact&&html?`<div id="client-${name}" tabindex="-1">${html}</div>`:html;
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
- <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
+ <h1 class="name-with-avatar" data-trainee-title>${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span><span class="trainee-prefix">Карточка клиента · </span>${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
  ${sameName?`<p><b>${esc(sameName)}</b></p>`:''}
  ${!compact&&active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
- ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
+ ${active?`<p data-trainee-actions><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
  ${compact?clientCardLinks(id):''}${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${part('package',traineePackageBlock(id,active))}${traineeCheckinBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${part('intake',traineeIntakeBlock(id))}${part('progress',traineeProgressBlock(id))}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
@@ -2179,11 +2185,11 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
 let constructorForClient=false;
 function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint='',extra='',{forClient=false}={}){const d=workoutDraft;
  constructorForClient=forClient;
- return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
+ return `<div class="card"${forClient?'':' data-trainer-builder'}><button onclick="${backFn}()">${esc(backLabel)}</button>
  <h2 style="margin-top:var(--space-3)">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
- <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка${forClient?'':' и рекомендация клиенту'}.</div>
+ ${!forClient&&uiFlag('siteDesignV154')?'':`<div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка${forClient?'':' и рекомендация клиенту'}.</div>`}
  ${forClient?'':'<section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>'}
- <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">${extra}
+ <label for="workout-title">Название тренировки</label><input id="workout-title" value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">${extra}
  ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
  <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
  <button class="pri" onclick="${saveFn}()" style="padding:var(--space-4) var(--space-5);font-size:16px">${saveLabel}</button></div>`}
@@ -2200,7 +2206,7 @@ function trainerWorkouts(){
   return workoutConstructor('Редактировать тренировку','Сохранить изменения','saveEditedWorkout','backToWorkouts','← Мои тренировки',tplDbActive()?TPL_DB_HINT:'');
  workoutMode='list';
  return `${tplImportBanner()}<button class="createPlaque" onclick="openCreateWorkout()">＋ Создать тренировку</button>
- <div class="card"><h2>Мои тренировки</h2>
+ <div class="card" data-trainer-library><h2>${uiFlag('siteDesignV154')?'Шаблоны тренировок':'Мои тренировки'}</h2>
  <div class="mut">Нажмите на тренировку, чтобы открыть её в конструкторе и отредактировать.</div>
  ${TW().length?TW().map(w=>`<button class="workoutItem" onclick="openWorkout('${w.id}')" aria-label="Открыть тренировку ${esc(w.title)}"><b>${esc(w.title)}</b>
  <div class="mut">${w.exercises.map(e=>{e=parseExercise(e);return esc(e.name)+(exPlan(e)?' · '+esc(exPlan(e)):'')}).join(' · ')}</div></button>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>`}
@@ -3272,13 +3278,26 @@ function workoutReplyState(detail){
 function workoutReplyHtml(detail,link){
  if(!uiFlag('reviewWorkspace')||!uiFlag('reviewQueue')||!uiFlag('reviewReplies')||link.status!=='active'
   ||detail.source==='client'||detail.status!=='completed')return '';
- const state=workoutReplyState(detail);
+ const state=workoutReplyState(detail),design=uiFlag('siteDesignV154');
  return `<div class="card" data-workout-reply>
+  ${design?'<h2>Ответ в чат</h2>':''}
   <label for="workout-reply">Ответ по тренировке «${esc(detail.title)}» · ${esc(traineeDisplayName(link))}</label>
-  <textarea rows="2" id="workout-reply" oninput="workoutReplyState(sessionUi.detail).text=this.value" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
-  <button type="button" class="pri" onclick="sendWorkoutReply()" ${state.busy?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
-  <p role="status" class="mut">${esc(state.message||'Отправка ответа и отметка разбора выполняются отдельно.')}</p>
+  <textarea rows="2" id="workout-reply" ${design?'placeholder="Комментарий к результату"':''} oninput="workoutReplyState(sessionUi.detail).text=this.value;if(uiFlag('siteDesignV154'))document.getElementById('workout-reply-send').disabled=!this.value.trim()" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
+  <button type="button" class="pri" id="workout-reply-send" onclick="sendWorkoutReply()" ${state.busy||(design&&!state.text.trim())?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
+  ${design?`<button type="button" data-voice-chat onclick="openWorkoutVoiceChat(this)" ${state.busy?'disabled':''}>Голосовой ответ в чате</button>`:''}
+  <p role="status" class="mut">${esc(state.message||(design?'Ответ не закрывает разбор.':'Отправка ответа и отметка разбора выполняются отдельно.'))}</p>
  </div>`}
+async function openWorkoutVoiceChat(btn){
+ const detail=sessionUi.detail,actor=user?.id;
+ if(!uiFlag('siteDesignV154')||!uiFlag('reviewReplies')||!actor||user.role!=='trainer'||!detail||btn.disabled)return;
+ btn.disabled=true;
+ try{
+  const conversationId=await window.dbaStartChatWith(detail.client_id);
+  if(!btn.isConnected||user?.id!==actor||sessionUi.detail!==detail)return;
+  reviewReply={actor,conversationId,id:detail.id,kind:'workout',title:detail.title};
+  navigate('/chat/'+conversationId);
+ }catch{if(btn.isConnected)toast('Не удалось открыть чат. Проверьте связь с клиентом.')}
+ finally{btn.disabled=false}}
 async function sendWorkoutReply(){
  const detail=sessionUi.detail,actor=user?.id;
  if(!detail||!actor||!$('workout-reply')||user.role!=='trainer')return;
@@ -3303,6 +3322,18 @@ async function sendWorkoutReply(){
   state.busy=false;
   if(user?.id===actor&&routeFromHash().type==='trainee-session'&&sessionUi.detail===detail)render();
  }}
+function trainerSessionStats(detail){
+ if(!uiFlag('siteDesignV154')||detail.status!=='completed')return '';
+ const sets=detail.exercises.flatMap(e=>e.sets);
+ if(!sets.length)return '';
+ const completed=sets.filter(s=>s.is_completed);
+ const weights=completed.map(s=>s.weight_kg).filter(w=>w!=null&&Number(w)>0);
+ const effort=detail.feedback?.effort;
+ return `<dl class="trainer-session-stats">
+  <div><dt>Подходы</dt><dd>${completed.length} из ${sets.length}</dd></div>
+  ${weights.length?`<div><dt>Макс. вес</dt><dd>${Math.max(...weights).toLocaleString('ru-RU')} кг</dd></div>`:''}
+  ${effort!=null?`<div><dt>Тяжесть</dt><dd>${esc(effort)} из 10</dd></div>`:''}
+ </dl>`}
 function traineeSessionView(cid,sid){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
@@ -3324,9 +3355,10 @@ function traineeSessionView(cid,sid){
   :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- const context=uiFlag('reviewWorkspace')?`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere"><strong>${esc(traineeDisplayName(link))}</strong>
+ const context=uiFlag('reviewWorkspace')?`<div class="card" data-session-client style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere">
+  ${uiFlag('siteDesignV154')?`<a href="${esc(back)}">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<span><strong>${esc(traineeDisplayName(link))}</strong><small>Карточка клиента</small></span></a>`:`<strong>${esc(traineeDisplayName(link))}</strong>`}
   ${uiFlag('reviewQueue')?'<a class="btnlink ghost" href="#/review">К разборам</a>':''}</div>`:'';
- return context+message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
+ return context+message+trainerSessionStats(detail)+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
    '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
