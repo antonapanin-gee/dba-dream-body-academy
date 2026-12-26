@@ -89,3 +89,33 @@ html.sea #v2-shell nav [aria-current=page]{background:#073a3a;color:#fff}
   html.sea.ux154 #app .day154>p{color:#193839}
   html.sea.ux154 #app [data-club-jump-invite]{margin-bottom:16px;background:var(--deep);border-color:transparent;color:white;padding-inline:18px}
 }
+/* На телефоне шесть колонок отчёта читаются сверху вниз. */
+@media screen and (max-width:680px) {
+  html.sea.ux154 #app [data-report-sec="exercises"] .report-table,
+  html.sea.ux154 #app [data-report-sec="exercises"] tbody{
+    display:block;width:100%;min-width:0
+  }
+  html.sea.ux154 #app [data-report-sec="exercises"] tr:first-child{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+  }
+  html.sea.ux154 #app [data-report-exercise]{
+    display:grid;grid-template-columns:minmax(0,1fr);margin:10px 0;padding:12px 14px;
+    border-radius:18px;background:#e3f1ee;color:var(--ink)
+  }
+  html.sea.ux154 #app [data-report-exercise] td{
+    display:grid;grid-template-columns:38% minmax(0,1fr);gap:8px;padding:8px 0;
+    border:0;border-bottom:1px solid #c8dfd9;white-space:normal;text-align:right;
+    font-variant-numeric:tabular-nums;min-width:0
+  }
+  html.sea.ux154 #app [data-report-exercise] td:first-child{
+    display:block;text-align:left;font-size:16px;font-weight:750;padding-top:0
+  }
+  html.sea.ux154 #app [data-report-exercise] td:last-child{border:0;padding-bottom:0}
+  html.sea.ux154 #app [data-report-exercise] td .mut{grid-column:2}
+  html.sea.ux154 #app [data-report-exercise] td::before{text-align:left;color:var(--sub)}
+  html.sea.ux154 #app [data-report-exercise] td:nth-child(2)::before{content:"Раз"}
+  html.sea.ux154 #app [data-report-exercise] td:nth-child(3)::before{content:"В начале"}
+  html.sea.ux154 #app [data-report-exercise] td:nth-child(4)::before{content:"В конце"}
+  html.sea.ux154 #app [data-report-exercise] td:nth-child(5)::before{content:"План"}
+  html.sea.ux154 #app [data-report-exercise] td:nth-child(6)::before{content:"Лучший"}
+}
