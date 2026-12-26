@@ -1,0 +1,182 @@
+/* Fito M15 · Пакеты, расписание и отчёты. Печатную форму оставляем прежней. */
+@media screen {
+  html.ux154 :is(.pkgGrid,.pkg-card,.pkgHead,.pkgWorkout,.pkgFields,.cal-grid,.report-page,
+    .booking-dialog,[data-reminder-card],.session-time-form,.cal-reschedule) {
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  html.ux154 :is(.pkg-card,.pkgFields,.pkgActions,.pkgWorkout,.cal-reschedule,.session-time-form,
+    .report-period,.report-link-row,.report-link-actions,[data-reminder-form]) :is(label,button,input,select) {
+    min-width:0;
+    max-width:100%;
+  }
+  html.ux154 :is(.pkg-card,.pkgFields,.pkgWorkout,.report-page,[data-reminder-form],.session-time-form) :is(.row,.exTools),
+  html.ux154 :is(.session-time-form,.report-link-actions) {flex-wrap:wrap;gap:8px}
+  html.ux154 :is(.pkgActions,.pkg-actions,.pkgWorkout,.pkg-tclients,.cal-nav,.booking-dialog,.report-page,
+    [data-reminder-form],.session-time-form,.cal-reschedule) :is(button,.btnlink) {
+    min-height:44px;white-space:normal;overflow-wrap:anywhere;
+  }
+  html.ux154 :is(.pkgTile,.cal-item,.cal-add,.pkg-client input,.pkg-check input):focus-visible {
+    outline:3px solid #007548;outline-offset:2px;
+  }
+
+  /* Шаблоны и назначения */
+  html.ux154 .pkgGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,286px),1fr));gap:14px}
+  html.ux154 .pkgTile {
+    min-width:0;gap:6px;padding:18px;border:1px solid #e1e5ea;border-radius:20px;
+    background:#fff;color:#181a20;box-shadow:0 2px 5px #181a2006;
+  }
+  html.ux154 .pkgTile.is-off {background:#f3f4f7;border-color:#e1e5ea}
+  html.ux154 :is(.pkgTile.is-off .pkgName,.pkgTitles,.pkg-tc-main .mut) {color:#626771}
+  html.ux154 .pkgName {font-size:19px;letter-spacing:-.025em;color:#181a20}
+  html.ux154 .pkgName--big {font-size:clamp(22px,3vw,28px)}
+  html.ux154 .pkgSum {font-weight:650;color:#007548;font-variant-numeric:tabular-nums}
+  html.ux154 .pkgActions {padding-top:12px;border-top:1px solid #e6e9ed;gap:8px}
+  html.ux154 .pkgToggle {color:#626771;background:#f3f4f7;border-color:transparent}
+  html.ux154 .pkgKnob {background:#81868f}
+  html.ux154 .pkgToggle.is-on {color:#103b31;border-color:transparent;background:#e7f6ee}
+  html.ux154 .pkgToggle.is-on .pkgKnob {background:#007548}
+  html.ux154 .pkgWorkout {background:#f3f4f7;border:0;border-radius:14px;padding:14px;flex-wrap:wrap}
+  html.ux154 .pkgWorkoutMain {flex:1 1 150px}
+  html.ux154 :is(.pkgWorkout,.pkg-plan-row) .exNum {background:#103b31;color:#c7fa78}
+  html.ux154 .pkg-pick-item {background:#f3f4f7;color:#181a20;border-color:transparent;padding:14px;gap:5px}
+  html.ux154 .pkg-plan-row {flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e6e9ed}
+  html.ux154 .pkg-plan-title {flex:1 1 120px;white-space:normal;overflow:visible;font-weight:600}
+  html.ux154 .pkg-plan-date {margin-left:auto}
+  html.ux154 :is(.pkg-tc,.pkg-client) {padding:10px 0;border-color:#e6e9ed}
+  html.ux154 .pkg-client + .pkg-client {border-top:1px solid #e6e9ed}
+  html.ux154 :is(.pkg-client label,.pkg-check) {min-height:44px;gap:10px;cursor:pointer}
+  html.ux154 .pkg-client--off label {opacity:1;color:#626771;cursor:default}
+  html.ux154 :is(.pkg-client,.pkg-check) input[type=checkbox] {
+    flex:0 0 20px;width:20px;height:20px;min-height:20px;margin:0;accent-color:#007548;
+  }
+
+  /* Остаток и отметка оплаты */
+  html.ux154 .pkg-badge {font-size:13px;line-height:1.35;padding:4px 10px;color:#103b31;background:#e7f6ee}
+  html.ux154 :is(.pkg-badge-ending,.pkg-warn-ending,.pkg-tc-confirm) {color:#724600;background:#fff3d9}
+  html.ux154 :is(.pkg-badge-over,.pkg-warn-over) {color:#932d24;background:#ffebe8}
+  html.ux154 .pkg-badge-unpaid {color:#454b55;background:#eef0f4}
+  html.ux154 .pkg-title {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  html.ux154 .pkg-remaining {font-size:17px;font-variant-numeric:tabular-nums}
+  html.ux154 .pkg-remaining b {font-size:24px;color:#007548}
+  html.ux154 .pkg-plaque {background:#103b31;color:white;border-radius:16px;padding:14px 16px}
+  html.ux154 .pkg-plaque span {padding:0;background:transparent;color:inherit;overflow-wrap:anywhere}
+  html.ux154 .pkg-plaque b {color:#c7fa78}
+  html.ux154 .pkg-actions {padding-top:12px;border-top:1px solid #e6e9ed}
+  html.ux154 .pkg-actions [data-pkg-action=close] {color:#932d24;background:#fff;border-color:#efd2cd}
+
+  /* Недельный календарь */
+  html.ux154 .cal-week {font-size:20px;letter-spacing:-.025em}
+  html.ux154 .cal-nav {gap:6px;max-width:420px}
+  html.ux154 .cal-nav .btnlink {flex:1 1 auto;justify-content:center;padding-inline:10px}
+  html.ux154 .cal-nav .btnlink.ghost {background:#f3f4f7;color:#103b31;border-color:transparent}
+  /* В сокращённых наборах шрифтов стрелки недоступны. Сохраняем исходные имена ссылок. */
+  @supports (content:"" / "") {
+  html.ux154 .cal-nav .btnlink:is([data-cal-prev],[data-cal-next]) {font-size:0;gap:0}
+  html.ux154 .cal-nav [data-cal-prev]::before {content:"< Неделя" / "";font-size:14px}
+  html.ux154 .cal-nav [data-cal-next]::before {content:"Неделя >" / "";font-size:14px}
+  }
+  html.ux154 .cal-nav .btnlink[aria-current=true] {color:#103b31;background:#c7fa78;border-color:transparent}
+  html.ux154 .cal-filter {color:#626771;font-size:14px;gap:6px}
+  html.ux154 .cal-filter select {min-width:0;width:100%;color:#181a20}
+  html.ux154 .cal-summary {
+    padding:14px 16px;color:white;background:#103b31;border-radius:16px;
+    line-height:1.65;font-variant-numeric:tabular-nums;
+  }
+  html.ux154 .cal-summary b {color:#c7fa78}
+  html.ux154 .cal-grid {gap:10px}
+  html.ux154 .cal-day {padding:10px;background:#fff;border:1px solid #e1e5ea;border-radius:16px}
+  html.ux154 .cal-day.is-past {background:#f8f9fb}
+  html.ux154 .cal-day.is-today {border-color:#007548;box-shadow:inset 0 0 0 1px #007548}
+  html.ux154 .cal-day-head {flex-wrap:wrap;gap:4px;margin:0 0 8px;font-size:15px;line-height:1.35}
+  html.ux154 .is-today .cal-day-head {color:#007548}
+  /* Широкий символ плюса есть не во всех системных шрифтах. Имя ссылки задаёт aria-label. */
+  html.ux154 .cal-add {background:#e7f6ee;color:#007548;border-radius:14px;font-size:0}
+  html.ux154 .cal-add::before,html.ux154 .cal-add::after {
+    content:"";grid-area:1/1;width:16px;border-top:2px solid currentColor;
+  }
+  html.ux154 .cal-add::after {transform:rotate(90deg)}
+  html.ux154 .cal-list {grid-template-columns:minmax(0,1fr);gap:6px}
+  html.ux154 .cal-item {
+    padding:10px;gap:5px;border:1px solid transparent;border-radius:12px;
+    color:#181a20;background:#f3f4f7;overflow-wrap:anywhere;
+  }
+  html.ux154 .cal-time {color:#103b31;font-size:16px}
+  html.ux154 .cal-who b {min-width:0}
+  html.ux154 :is(.cal-title,.cal-empty) {font-size:14px;color:#626771}
+  html.ux154 .cal-item .cal-chip {
+    max-width:100%;white-space:normal;overflow:visible;font-size:12px;font-weight:600;
+    padding:3px 7px;line-height:1.35;background:#fff;color:#454b55;
+  }
+  html.ux154 .cal-item.is-done .cal-chip {background:#dff3e8;color:#075a39}
+  html.ux154 .cal-item.is-planned .cal-chip {background:#fff;color:#007548}
+  html.ux154 .cal-item.is-in_progress .cal-chip {background:#c7fa78;color:#103b31}
+  html.ux154 .cal-item:is(.is-overdue,.is-skipped) .cal-chip {background:#ffe5e1;color:#932d24}
+  html.ux154 :is(.cal-reschedule,.session-time-form) {padding-block:10px}
+  html.ux154 .cal-reschedule label {flex:1 1 170px}
+  html.ux154 .session-time-form input {flex:1 1 132px}
+  html.ux154 :is(.cal-reschedule,.session-time-form) input {width:100%}
+
+  /* Окна для самозаписи и напоминания */
+  html.ux154 dialog.booking-dialog {
+    margin:auto;max-width:94vw;width:480px;max-height:88dvh;overflow:auto;
+    border:0;border-radius:22px;padding:clamp(14px,4vw,24px);background:white;color:#181a20;
+    box-shadow:0 20px 70px #103b3133;overscroll-behavior:contain;
+  }
+  html.ux154 .booking-dialog::backdrop {background:#181a2073}
+  html.ux154 .booking-dialog [data-close] {margin:0 0 8px 8px;color:#007548;background:#e7f6ee}
+  html.ux154 .booking-dialog [data-content] {clear:both}
+  html.ux154 .booking-dialog [data-window] {background:#f3f4f7;padding:12px;border-radius:16px}
+  html.ux154 .booking-dialog input {min-width:0;max-width:100%;margin-top:6px}
+  html.ux154 .booking-dialog .booking-day h4 {background:#103b31;color:#c7fa78;font-size:16px}
+  html.ux154 .booking-slot {padding:14px 4px;border-color:#e6e9ed;font-variant-numeric:tabular-nums}
+  html.ux154 .booking-slot strong {font-size:18px}
+  html.ux154 .booking-dialog [data-refresh] {width:100%}
+  html.ux154 [data-reminder-card] [data-reminder-status] {background:#f3f4f7;color:#454b55;padding:12px;border-radius:12px}
+  html.ux154 [data-reminder-card] [data-reminder-status=on] {background:#e7f6ee;color:#103b31}
+  html.ux154 [data-reminder-form] .pkg-check {padding-block:10px;margin:0;border-bottom:1px solid #e6e9ed}
+  html.ux154 [data-reminder-form] .row {margin-top:14px}
+
+  /* Предпросмотр и управление доступом внутри приложения */
+  html.ux154 .report-page {width:100%;margin-inline:auto}
+  html.ux154 .report-period label {flex:0 0 auto}
+  html.ux154 .report-period :is(select,input[type=date]) {flex:1 1 144px;width:100%}
+  html.ux154 .report-sections {min-width:0;gap:0 16px}
+  html.ux154 .report-sheet {padding:clamp(14px,3vw,32px);color:#181a20;border:1px solid #e1e5ea;border-radius:20px}
+  html.ux154 .report-head {border-color:#007548}
+  html.ux154 .report-brand {color:#007548}
+  html.ux154 :is(.report-brand span,.report-foot,.report-kpis span) {color:#626771}
+  html.ux154 .report-kpis {grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:8px}
+  html.ux154 .report-kpis div {background:#f3f4f7;padding:12px;border-radius:14px}
+  html.ux154 .report-kpis b {font-variant-numeric:tabular-nums;color:#103b31}
+  html.ux154 .report-sec {min-width:0;overflow-x:auto}
+  html.ux154 .report-table :is(th,td) {padding:10px 6px;border-color:#e6e9ed}
+  html.ux154 .report-table th {color:#103b31;background:#e7f6ee}
+  html.ux154 .report-link-made {background:#e7f6ee;overflow-wrap:anywhere}
+  html.ux154 .report-links li {border:0;border-bottom:1px solid #e6e9ed;border-radius:0;padding:12px 0}
+}
+@media screen and (hover:hover) {
+  html.ux154 :is(.pkgTile,.pkg-pick-item,.cal-item,.cal-add):hover {border-color:#007548;background:#eef9f3;color:#103b31}
+}
+@media screen and (min-width:900px) {
+  html.ux154 .cal-grid {gap:6px}
+  html.ux154 .cal-day {padding:6px}
+  html.ux154 .cal-day-head {font-size:13px;flex-wrap:nowrap;min-height:44px}
+  html.ux154 .cal-day-head span {min-width:0}
+  html.ux154 .cal-item {padding:7px}
+}
+@media screen and (min-width:900px) and (max-width:1119px) {
+  html.ux154 .cal-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media screen and (max-width:560px) {
+  html.ux154 .pkg-plan-date {flex-basis:100%;padding-left:32px}
+  html.ux154 .pkg-plan-date input {width:100%}
+  html.ux154 .pkg-actions button {flex:1 1 125px}
+  html.ux154 .pkg-actions :is([data-pkg-action=paid],[data-pkg-action=unpaid]) {flex-basis:100%}
+  html.ux154 .pkgWorkout .exTools {flex-basis:100%}
+  html.ux154 .cal-nav .btnlink {font-size:14px;padding-inline:6px}
+  html.ux154 .booking-dialog [data-window] button {width:100%}
+  html.ux154 .booking-dialog .booking-slot button {flex:1 1 100%}
+  html.ux154 .report-period {display:grid;grid-template-columns:auto minmax(0,1fr)}
+  html.ux154 .report-period [data-report-range] {grid-column:1/-1}
+}
