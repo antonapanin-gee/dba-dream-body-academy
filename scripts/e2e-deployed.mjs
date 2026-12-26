@@ -389,7 +389,20 @@ try {
   await page.waitForSelector('#nav a[href="#/trainer"]', { timeout: 15000 });
   await page.click('#menu-close');
   await page.goto(`${home}#/trainer`, { waitUntil: 'domcontentloaded' });
-  if (flags?.homeV21) {
+  if (flags?.trainerToday) {
+    const today = page.locator('#app [data-trainer-today]');
+    const queue = today.locator('a[href="#/review"]');
+    await queue.waitFor({ state: 'visible', timeout: 15000 });
+    check('M15: today shows a loaded review queue and refresh action',
+      (await today.locator('h2').innerText()) === 'Сегодня' &&
+      (await today.getByRole('button', {name:'Обновить'}).isVisible()) &&
+      /Всё разобрано|Ждут разбора/.test(await today.innerText()));
+    await queue.click();
+    await page.waitForSelector('[data-review-empty], [data-review-item]', {timeout:15000});
+    check('M20: today opens the review screen', new URL(page.url()).hash === '#/review');
+    await page.goto(`${home}#/trainer`, {waitUntil:'domcontentloaded'});
+    await today.waitFor({state:'visible'});
+  } else if (flags?.homeV21) {
     const hero = page.locator('#app .home-v21');
     await hero.waitFor({ state: 'visible', timeout: 15000 });
     check('M15: trainer sees today and the review queue',
