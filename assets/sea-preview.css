@@ -1,18 +1,14 @@
-/* Fito · opt-in skin for the app. The regular view never fetches this file. */
 @font-face{font-family:FitoSea;src:url("../preview/Manrope.ttf") format("truetype");font-weight:200 800;font-display:swap}
 @media screen{
-html.ux154.sea{
+html.sea.ux154,html.sea{
  --ui-font:FitoSea,-apple-system,system-ui,sans-serif;
- --green:#096352;--ink:#0b3133;--sub:#405c5b;--deep:#063e3d;--soft:#dbefea;--paper:#e7f0ee;
+ --lime:#c7f3df;--line:#cbdedb;--green:#096352;--ink:#0b3133;--sub:#405c5b;--deep:#063e3d;--soft:#dbefea;--paper:#e7f0ee;
  --shadow:0 8px 24px -18px #062f3559;
  --glass:linear-gradient(130deg,#ffffffef,#edf7f4dc);
 }
 html.sea body{background:#d6e4e1}
 html.sea body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
  background:radial-gradient(ellipse at 100% 76%,#fbfffaee,transparent 52%),linear-gradient(155deg,#bad2cd,#83a7a5 44%,#d2e3de)}
-html.sea #sea-off{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:25;
- font:700 12px/1.2 var(--ui-font);min-height:44px;max-width:44vw;padding:6px 12px;
- background:#f7ffface;color:#123a38;border:1px solid #ffffff8c;border-radius:28px}
 html.sea #v2-shell .v2-brand,html.sea .v2-date{color:#092e30}
 html.sea.ux154 #app :is(.card,.v2-week,.day-panel,.review-card,.chat-inbox-item),
 html.sea.ux154 main>.card{background:var(--glass);border-radius:26px;box-shadow:var(--shadow)}
@@ -50,11 +46,46 @@ html.sea #v2-shell nav [aria-current=page]{background:#073a3a;color:#fff}
 @media screen and (max-width:359px){
  html.sea #v2-shell nav{gap:3px;width:calc(100% - 12px)}
  html.sea #v2-shell nav [aria-current=page]{flex:2.15;font-size:11px}
- html.sea #sea-off{left:53%;padding-inline:6px}
 }
-@media print{#sea-off{display:none}}
 @media screen{
  html.sea.ux154 #app .client-head-actions :is(button,a),html.sea.ux154 #app .client-head :is(button,.btnlink){background:#f1fcf8;color:#103b36;border:1px solid #ffffff90}
  html.sea.ux154 #app .day154 :is(.mut,.day-update,.day-update span){color:#253f40}
  html.sea.ux154 #app>.mut{color:#17363a}
+}
+@media screen {
+  html.sea body{font-family:var(--ui-font);color:var(--ink);overflow-wrap:anywhere}
+  html.sea :is(main,#app,#account-main) :is(fieldset,.row>*,.grid>*,.card,.report-sheet){min-width:0}
+  html.sea :is(main,#app,#account-main) :is(button,.btnlink,select,input,textarea){
+    max-width:100%;overflow-wrap:anywhere;
+  }
+  html.sea :is(main,#app,#account-main) :is(input:not([type]),input:is([type=text],[type=email],[type=password]),textarea,select){
+    background:#ffffffeb;border-color:#a2bcba;border-radius:15px;color:var(--ink)
+  }
+  html.sea :focus-visible{outline:3px solid #06756a;outline-offset:3px;box-shadow:0 0 0 3px white}
+  html.sea.ux154 #app .entry-hero{background:linear-gradient(120deg,#042e31,#256762);border-radius:29px}
+  html.sea.ux154 #app .entry-actions .v2-cta{background:#fff;color:#103c3c}
+  html.sea.ux154 :is(.drawer,#account-main .card,.report-controls,.report-sheet),
+  html.sea.ux154 [data-shared-report] .card{background:var(--glass);border:1px solid #ffffffb8;box-shadow:var(--shadow);border-radius:24px}
+  html.sea.ux154 #account-main .btn.pri,html.sea .shared-bar button.pri{background:var(--green);color:white;border-color:transparent;border-radius:28px}
+  html.sea .shared-bar button{font:600 15px var(--ui-font);min-height:44px;border-radius:24px}
+  html.sea.ux154 [data-shared-report] .report-sheet{border-radius:23px;box-shadow:var(--shadow);padding:clamp(16px,4vw,36px)}
+  html.sea.ux154 #app :is(.chat-inbox-item,.review-card,.day-panel){border:1px solid #ffffffa8}
+  html.sea.ux154 #app .chat-bubble.mine{background:#d6f1e6;color:#103b36}
+  html.sea #v2-shell nav :is(button,a):focus-visible{outline-color:#549d89}
+}
+@media screen and (min-width:960px){
+  html.sea.ux154 #v2-shell nav{background:#f4fcf9e8;border-color:#ffffffa8}
+  html.sea.ux154 #v2-shell nav :is(a,button){border-radius:22px;white-space:normal}
+}
+@media screen and (max-width:959px){
+  html.sea #v2-shell nav [aria-current=page]{white-space:normal;line-height:1.2}
+  html.sea #v2-shell nav :is(#v2-unread,#v2-waiting){left:auto;right:0;top:-4px}
+  html.sea :is(#account-main,main) :is(input,select,textarea){font-size:16px}
+}
+@media screen{
+  html.sea.ux154[data-screen=club] .v2-hero.v2-stripe{background:linear-gradient(115deg,#073637,#29615e);border-radius:26px}
+  html.sea.ux154[data-screen=club] .v2-stripe .v2-label{color:var(--lime)}
+  html.sea.ux154[data-screen=club] .v2-stripe button.v2-cta{background:white;color:var(--deep)}
+  html.sea.ux154 #app .day154>p{color:#193839}
+  html.sea.ux154 #app [data-club-jump-invite]{margin-bottom:16px;background:var(--deep);border-color:transparent;color:white;padding-inline:18px}
 }

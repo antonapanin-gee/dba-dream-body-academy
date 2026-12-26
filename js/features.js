@@ -105,7 +105,7 @@ window.DBA_FEATURES = Object.freeze({
   packageAssignMany: true,
   // DBA-M15. Общая навигация и оформление. false возвращает прежний интерфейс.
   designV2: true,
-  seaPreview: true, // M15 · только по ссылке ?ui=sea в этой вкладке
+  seaPreview: true, // M15 · морская тема всех кабинетов и отчётов
   siteDesignV154: true, // M15 · оформление Fito. false возвращает интерфейс v1.53.0.
   assignmentRecovery: true, // DBA-M06 · восстановление формы и проверка перед повтором
   replyRecovery: true, // DBA-M10 · черновики и повтор в текущей вкладке
