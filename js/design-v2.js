@@ -70,6 +70,27 @@
   }
   function landing(role) {
     const home=({client:'#/client',trainer:'#/trainer',club:'#/club'})[role];
+    if(flags.siteDesignV154){
+      const waves=Array.from({length:32},(_,i)=>
+        `<path d="M${10+i*4} 240 C${124+i*4} ${118+i*2} ${84+i*2} ${12+i*4} 251 ${-22+i*5}" stroke-opacity="${.23+i*.012}"/>`).join('');
+      const roles=[
+        ['team','Тренерам','Назначайте тренировки, ведите календарь и отвечайте клиентам текстом или голосом.'],
+        ['gym','Клиентам','Открывайте план, записывайте подходы и отслеживайте прогресс вместе с тренером.'],
+        ['club','Клубам','Собирайте команду, приглашайте тренеров и следите за работой клуба.']
+      ];
+      return `<section class="hero entry-hero">
+        <svg class="entry-waves" viewBox="0 0 220 220" preserveAspectRatio="none" fill="none" stroke="#c7fa78" stroke-width="1.2" aria-hidden="true">${waves}</svg>
+        <div class="entry-badge">Бесплатно</div>
+        <h1>Тренировки и прогресс<br> в одном месте</h1>
+        <p>План занятий, календарь и чат для тренеров, клиентов и клубов.</p>
+        <div class="entry-actions">
+          ${home?cta(home,'Мой кабинет','user'):'<button type="button" class="pri v2-cta" onclick="goLogin()">Войти в приложение</button>'}
+          <a class="v2-directory" href="#/clubs">Посмотреть клубы</a>
+        </div>
+      </section>
+      <div class="card entry-roles">${roles.map(([key,title,text])=>
+        `<section>${icon(key)}<div><h2>${title}</h2><p>${text}</p></div></section>`).join('')}</div>`;
+    }
     return `<section class="hero v2-hero v2-landing"><div class="v2-label">${icon('gym')} Персональные тренировки</div>
       <h1>Dream Body<br>Academy</h1><p>Тренировки, прогресс и общение с тренером в одном приложении.</p>
       ${home?cta(home,'Мой кабинет','user'):'<button type="button" class="pri v2-cta" onclick="goLogin()">Войти в приложение</button>'}

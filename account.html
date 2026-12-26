@@ -159,6 +159,11 @@ import { markRegistrationCompleted } from './js/supabase/auth-redirect.js';
 import { navLinksHtml } from './js/supabase/nav-items.js';
 import { featureOn } from './js/supabase/features.js';
 const $ = (id) => document.getElementById(id);
+const entryDesign = window.DBA_FEATURES?.siteDesignV154 === true;
+if (entryDesign) {
+  $('status').setAttribute('role', 'status');
+  $('status').textContent = 'Открываем аккаунт…';
+}
 const roles = { client: 'клиент', trainer: 'тренер', club: 'клуб' };
 const drawer = $('dba-drawer');
 function openMenu() {
@@ -229,7 +234,12 @@ async function render() {
   const session = await dba.auth.getSession();
   $('signed-out').hidden = !!session;
   $('signed-in').hidden = !session;
-  if (!session) { renderNav(''); setStatus(window.dbaV2 ? 'Войдите или зарегистрируйтесь' : 'Подключено. Войдите или зарегистрируйтесь.', 'signed-out'); return; }
+  if (!session) {
+    renderNav('');
+    const heading = window.dbaV2 ? 'Войдите или зарегистрируйтесь' : 'Подключено. Войдите или зарегистрируйтесь.';
+    setStatus(entryDesign && !$('reset-form').hidden ? 'Доступ к аккаунту' : heading, 'signed-out');
+    return;
+  }
   me = await dba.auth.getMyProfile();
   renderNav(me?.account_role);
   // getUser (not the cached session) carries new_email while a change waits for its link.
@@ -355,6 +365,7 @@ function showReset(on) {
   $('reset-form').hidden = !on;
   $('signin-form').hidden = on;
   $('signup-form').hidden = on;
+  if (entryDesign) setStatus(on ? 'Доступ к аккаунту' : 'Войдите или зарегистрируйтесь', 'signed-out');
   if (on) { $('reset-email').value = $('reset-email').value || $('signin-email').value.trim(); $('reset-email').focus(); }
   else $('forgot-btn').focus();
 }

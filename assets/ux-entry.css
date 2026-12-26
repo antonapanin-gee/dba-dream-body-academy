@@ -1,0 +1,213 @@
+/* Fito · M15 · Знакомство с приложением */
+html.ux154 #app .entry-hero {
+  isolation:isolate;
+  position:relative;
+  overflow:hidden;
+  margin:0 0 16px;
+  padding:clamp(22px,5vw,60px);
+  border-radius:25px;
+  background:linear-gradient(115deg,#103b31,#09583d);
+  color:white;
+}
+html.ux154 .entry-hero .entry-waves {
+  position:absolute;
+  z-index:-1;
+  inset:0 0 0 auto;
+  width:52%;
+  height:100%;
+  pointer-events:none;
+  mask-image:linear-gradient(to right,transparent,#000 60%);
+}
+html.ux154 .entry-badge {
+  display:inline-block;
+  padding:6px 12px;
+  border-radius:24px;
+  color:#c7fa78;
+  background:#ffffff14;
+  font-size:14px;
+  font-weight:600;
+}
+html.ux154 #app .entry-hero h1 {
+  font-size:clamp(28px,4.8vw,62px);
+  line-height:1.06;
+  letter-spacing:-.052em;
+  margin:clamp(24px,4vw,44px) 0 14px;
+  color:white;
+  text-wrap:balance;
+}
+html.ux154 .entry-hero p {
+  max-width:36ch;
+  margin:0;
+  color:#cff4df;
+  font-size:clamp(16px,1.7vw,20px);
+  line-height:1.42;
+}
+html.ux154 .entry-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 22px;
+  margin-top:24px;
+}
+html.ux154 #app .entry-actions :is(a,button) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:46px;
+  gap:8px;
+  margin:0;
+  font-size:15px;
+  font-weight:600;
+  text-decoration:none;
+  color:white;
+}
+html.ux154 #app .entry-actions .v2-cta {
+  background:#c7fa78;
+  border:0;
+  color:#103b31;
+  border-radius:30px;
+  padding:12px 20px;
+}
+html.ux154 #app .entry-actions .v2-cta:hover {background:#e3ffac}
+html.ux154 #app .entry-actions .v2-directory:hover {text-decoration:underline}
+html.ux154 #app .entry-actions :focus-visible {outline:3px solid white;outline-offset:3px}
+html.ux154 .entry-actions svg {width:20px;height:20px}
+html.ux154 #app .entry-roles {
+  background:white;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  padding:22px 0;
+  border-radius:22px;
+}
+html.ux154 .entry-roles section {padding:0 clamp(16px,2.4vw,30px)}
+html.ux154 .entry-roles section+section {border-left:1px solid #e4e5e8}
+html.ux154 .entry-roles svg {
+  display:block;
+  width:42px;
+  height:42px;
+  padding:10px;
+  border-radius:50%;
+  color:#007548;
+  background:#e4f6eb;
+}
+html.ux154 #app .entry-roles h2 {font-size:19px;margin:14px 0 4px;letter-spacing:-.03em}
+html.ux154 .entry-roles p {margin:0;color:#626771;line-height:1.46;font-size:15px}
+@media(max-width:760px){
+  html.ux154 #app .entry-roles {grid-template-columns:1fr;padding:0 16px}
+  html.ux154 .entry-roles section {display:flex;align-items:flex-start;gap:12px;padding:16px 0}
+  html.ux154 .entry-roles section+section {border-left:0;border-top:1px solid #e4e5e8}
+  html.ux154 .entry-roles svg {flex:none}
+  html.ux154 #app .entry-roles h2 {margin-top:0;font-size:17px}
+  html.ux154 .entry-roles p {font-size:14px}
+  html.ux154 .entry-hero .entry-waves {opacity:.48}
+}
+@media(max-width:490px){
+  html.ux154 .entry-actions {margin-top:18px;gap:4px}
+  html.ux154 #app .entry-actions :is(a,button) {width:100%}
+  html.ux154 #app .entry-hero h1 br {display:none}
+}
+
+/* Учётная запись и письма входа */
+html.ux154 #account-main {max-width:1000px;overflow-wrap:anywhere}
+html.ux154 #account-main #status {
+  margin:0 0 16px;
+  background:#e2f4ea;
+  color:#103b31;
+  border-radius:16px;
+}
+html.ux154 #account-main #status[data-state="signed-out"] {
+  background:none;
+  color:#181a20;
+  font-size:clamp(24px,3.6vw,34px);
+  font-weight:700;
+  line-height:1.12;
+  letter-spacing:-.04em;
+}
+html.ux154 #account-main #status.err,
+html.ux154 #app :is(#invite-error,#auth-error):not(:empty) {
+  background:#fff0ed;
+  color:#9c2c1f;
+  padding:12px 14px;
+  border-radius:14px;
+}
+html.ux154 #account-main #project {display:none}
+html.ux154 #account-main :is(#signed-out>.grid,#signed-in) {
+  display:grid;
+  align-items:start;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+html.ux154 #account-main :is(#signed-in,#signed-out) .card {min-width:0;margin:0}
+html.ux154 #account-main :is(#password-form,#signed-in>p,#reset-form) {grid-column:1/-1}
+html.ux154 #account-main :is(#password-form,#reset-form) {width:100%;max-width:500px;justify-self:center}
+html.ux154 #account-main #signed-in>p {margin:0;text-align:center}
+html.ux154 #account-main .avatar-row>div {flex:1 1 200px;min-width:0}
+html.ux154 #account-main .avatar-actions .btn {border-radius:14px}
+html.ux154 #account-main .avatar-actions .btn.pri {color:white;background:#007548;border-color:#007548}
+html.ux154 #account-main td {padding:12px 0;vertical-align:top;color:#626771}
+html.ux154 #account-main td+td {padding-left:16px;text-align:right;font-weight:550;color:#181a20}
+html.ux154 #account-main :is(h2,.mut:first-child) {margin-top:0}
+html.ux154 #account-main .linkbtn {
+  display:block;
+  width:100%;
+  margin:2px 0 0;
+  color:#007548;
+  font-size:15px;
+  font-weight:550;
+  text-decoration:none;
+}
+html.ux154 #account-main .linkbtn:hover {text-decoration:underline}
+html.ux154 #app :is(.auth-card, .card:has(>#invite-form)),
+html.ux154[data-screen="invite"] #app>.card {
+  max-width:520px;
+  margin-inline:auto;
+  overflow-wrap:anywhere;
+}
+html.ux154 #app :is(.auth-card,.card:has(>#invite-form)) h1,
+html.ux154[data-screen="invite"] #app>.card h1 {
+  color:#181a20;
+  font-size:clamp(24px,3vw,32px);
+  margin:0 0 12px;
+  line-height:1.12;
+}
+html.ux154 #app :is(.auth-note,#auth-password-hint,#invite-password-hint) {
+  padding:10px 12px;
+  border-radius:12px;
+  background:#f3f4f7;
+  color:#626771;
+  font-size:14px;
+}
+html.ux154 #app :is(#invite-error,#auth-error):empty {margin:0}
+html.ux154 #account-main form .pri,
+html.ux154 #app :is(#invite-form,.auth-card) button.pri,
+html.ux154 #app :is(#ci-submit,#ci-result button) {width:100%;min-height:48px;white-space:normal}
+html.ux154 #app .trainee-invite summary {color:#007548;cursor:pointer}
+html.ux154 #app :is(.trainee-invite,#ci-result,.verify-pending,.card:has([id^="repeat-invite-"])) {overflow-wrap:anywhere}
+html.ux154 #app .card:has([id^="repeat-invite-"]) button {min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* Поля профиля ограничены карточкой тренера, а не клиентским просмотром. */
+html.ux154[data-screen="trainer"] .grid:has(#prName) {
+  align-items:start;
+  grid-template-columns:minmax(0,4fr) minmax(0,6fr);
+  gap:16px;
+}
+html.ux154[data-screen="trainer"] .grid:has(#prName)>.card {min-width:0;overflow-wrap:anywhere}
+html.ux154[data-screen="trainer"] .card:has([data-avatar-edit]) .name-with-avatar {
+  flex-wrap:wrap;
+  background:#f3f4f7;
+  border-radius:16px;
+  padding:14px;
+}
+html.ux154[data-screen="trainer"] [data-avatar-edit] {flex:1 1 110px;color:#007548;font-weight:550}
+html.ux154[data-screen="trainer"] .card:has([data-avatar-edit])>div:not(.name-with-avatar) {
+  padding:10px 0;
+  border-bottom:1px solid #e4e5e8;
+  color:#626771;
+}
+html.ux154[data-screen="trainer"] .card:has(#prName) .row {flex-wrap:wrap}
+html.ux154[data-screen="trainer"] .card:has(#prName) .row label {flex:1 1 160px;min-width:0}
+html.ux154[data-screen="trainer"] .card:has(#prName) button.pri {width:100%;min-height:48px}
+@media(max-width:740px){
+  html.ux154 #account-main :is(#signed-out>.grid,#signed-in),
+  html.ux154[data-screen="trainer"] .grid:has(#prName) {grid-template-columns:minmax(0,1fr);gap:12px}
+}

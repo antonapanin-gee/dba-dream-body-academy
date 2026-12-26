@@ -2491,7 +2491,9 @@ function inviteAcceptance(token){
  if(!/^[0-9a-f]{64}$/.test(token))return '<div class="card"><h1>Ссылка недействительна</h1><p>Проверьте ссылку или попросите тренера отправить приглашение заново.</p></div>';
  if(user&&user.role!=='client')return '<div class="card"><h1>Приглашение клиенту</h1><p>Выйдите из аккаунта и откройте ссылку, войдя как клиент.</p></div>';
  return `<div class="card"><h1>Приглашение от тренера</h1>
-  <p>Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.</p>
+  <p>${window.DBA_FEATURES?.siteDesignV154&&window.DBA_FEATURES?.inviteHardening
+    ?(user?'Проверьте адрес аккаунта перед подтверждением.':'Введите адрес, на который тренер отправил приглашение.')
+    :'Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.'}</p>
   <form id="invite-form" onsubmit="acceptClientInvite(event)">
    ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>${user.needs&&user.needs.mode==='invite'?`
    <label for="invite-password">Придумайте пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
