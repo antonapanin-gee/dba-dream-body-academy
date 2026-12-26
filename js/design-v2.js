@@ -92,7 +92,48 @@
       'Ждут разбора · '+item.total_count,text)+(item.kind==='workout'?'<a class="today-all" href="#/review">Вся очередь →</a>':'');
   }
 
+  const waves154='<svg class="day-waves" viewBox="0 0 220 220" preserveAspectRatio="none" aria-hidden="true">'+
+    Array.from({length:32},(_,i)=>`<path d="M${10+i*4} 240 C ${124+i*4} ${118+i*2}, ${84+i*2} ${12+i*4}, 251 ${-22+i*5}" fill="none" stroke="#c7fd83" stroke-opacity="${.23+i*.012}" stroke-width="1.2"/>`).join('')+'</svg>';
+  const dayArrow = path => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+  const chevron154 = dayArrow('M9 6l6 6-6 6');
+  function elapsed154(item,now) {
+    const minutes=Math.max(0,Math.floor((now-Date.parse(item.submitted_at))/60000));
+    if(!Number.isFinite(minutes))return '';
+    if(minutes>=1440)return Math.floor(minutes/1440)+' дн.';
+    const h=Math.floor(minutes/60), m=minutes%60;
+    return [h?h+' ч':'',m?m+' мин':''].filter(Boolean).join(' ')||'только что';
+  }
+  function reviews154(rows,now,data) {
+    const first=rows[0], count=Number(first?.total_count)||rows.length;
+    const plural=new Intl.PluralRules('ru').select(count);
+    const title=first?count+' '+({one:'разбор',few:'разбора',many:'разборов'}[plural]||'разборов'):'Всё разобрано';
+    const labels=flags.traineeSearch&&window.fitoTraineeSearch?.labels(data.clients);
+    const nameOf=r=>r.client_name?.trim()||'Клиент';
+    const tag=r=>labels&&labels.get(r.client_id)?.replace(/^Тёзка · /,'Метка ');
+    const caption=first?['Дольше всех ждёт '+nameOf(first).split(/\s+/)[0],tag(first),elapsed154(first,now).replaceAll(' ','\u00a0')]
+      .filter(Boolean).join(' · '):'Новых ответов пока нет';
+    const hero=`<div class="day-hero">${waves154}<strong>${safe(title)}</strong>
+      <div class="day-caption">${safe(caption)}</div>
+      <a href="#/review">Открыть очередь ${dayArrow('M4 12h16m-6-6 6 6-6 6')}</a></div>`;
+    if(!first)return hero;
+    return hero+'<h3>Ждут разбора</h3><div class="day-panel">'+rows.slice(0,3).map(item=>{
+      const workout=item.kind==='workout',name=nameOf(item);
+      const initials=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+      const detail=[tag(item),item.title||(workout?'Тренировка':'Чек-ин')].filter(Boolean).join(' · ');
+      const body=`<span class="day-face" aria-hidden="true">${safe(initials)}</span>
+        <span class="day-main"><b>${safe(name)}</b><small>${safe(detail)}</small></span>
+        <span class="day-wait">${elapsed154(item,now)}</span>${chevron154}`;
+      return workout?`<a class="day-row" href="${safe(sessionUrl(item))}">${body}</a>`:
+        `<button class="day-row" type="button" data-day-checkin>${body}<span class="day-sr">Открыть очередь чек-инов и тренировок</span></button>`;
+    }).join('')+'</div>';
+  }
+  function schedule154(href,title,detail) {
+    return `<a class="day-row" href="${safe(href)}"><span class="day-glyph">${icon('cal')}</span>
+      <span class="day-main"><b>${safe(title)}</b><small>${safe(detail)}</small></span>${chevron154}</a>`;
+  }
+
   function todayCalendar(rows,now) {
+    const link=flags.siteDesignV154?schedule154:todayLink;
     const day=iso(now), W=window.dbaTrainerWeek;
     const localDay=r=>r.scheduled_at?iso(new Date(r.scheduled_at)):r.scheduled_on;
     const from=W.isoDay(now,-14),to=W.isoDay(now,6);
@@ -106,25 +147,33 @@
     const late=pending.filter(r=>r.status==='planned'&&localDay(r)<day)
       .sort((a,b)=>localDay(a).localeCompare(localDay(b)));
     const detail=r=>(r.client_name||'Клиент')+' · '+r.title;
-    const entry=r=>todayLink(sessionUrl(r),r.status==='in_progress'?'Сейчас идёт':
+    const entry=r=>link(sessionUrl(r),r.status==='in_progress'?'Сейчас идёт':
       'Ближайшее · '+(localDay(r)===day?'сегодня':label(new Date(r.scheduled_at)))+' в '+clock(new Date(r.scheduled_at)),detail(r));
     let html=running?entry(running):'';
     if(next)html+=entry(next);
-    if(untimed.length)html+=todayLink(sessionUrl(untimed[0]),'Сегодня без времени · '+untimed.length,detail(untimed[0]));
+    if(untimed.length)html+=link(sessionUrl(untimed[0]),'Сегодня без времени · '+untimed.length,detail(untimed[0]));
     if(!html){
       const future=pending.find(r=>r.status==='planned'&&!r.scheduled_at&&r.scheduled_on>day);
-      html=future?todayLink(sessionUrl(future),W.dayText(future.scheduled_on)+' · без времени',detail(future)):
-        todayLink('#/calendar','Календарь','Нет предстоящих занятий на 7 дней');
+      html=future?link(sessionUrl(future),W.dayText(future.scheduled_on)+' · без времени',detail(future)):
+        flags.siteDesignV154?'':link('#/calendar','Календарь','Нет предстоящих занятий на 7 дней');
     }
-    html+=todayLink('#/calendar','Сегодня в плане и в работе · '+today.length,
+    if(flags.siteDesignV154){
+      const summary=[today.length?'Сегодня в плане и в работе · '+today.length:'Календарь на неделю',
+        late.length?'Просрочено за 14 дней · '+late.length:''].filter(Boolean).join(' · ');
+      const calendar=link('#/calendar',today.length?'Открыть календарь':'Сегодня занятий нет',summary);
+      const overdue=late.length?link(sessionUrl(late[0]),'Срок прошёл · '+W.dayText(localDay(late[0])),detail(late[0])):'';
+      return '<h3>Расписание</h3><div class="day-panel">'+calendar+html+overdue+'</div>';
+    }
+    html+=link('#/calendar','Сегодня в плане и в работе · '+today.length,
       late.length?'Просрочено за 14 дней · '+late.length:'Нет просроченных за 14 дней');
-    if(late.length)html+=todayLink(sessionUrl(late[0]),'Срок прошёл · '+W.dayText(localDay(late[0])),detail(late[0]));
+    if(late.length)html+=link(sessionUrl(late[0]),'Срок прошёл · '+W.dayText(localDay(late[0])),detail(late[0]));
     return html;
   }
 
   function todayMisses(map,clients) {
     const missed=Object.entries(map).filter(([,r])=>r.missed>0)
       .sort((a,b)=>String(b[1].last_missed).localeCompare(String(a[1].last_missed)));
+    if(flags.siteDesignV154&&!missed.length)return '<a class="day-misses" href="#/trainees">Пропусков чек-инов за 14 дней нет</a>';
     if(!missed.length)return todayLink('#/trainees','Чек-ины','Нет пропусков за 14 дней');
     const [id,last]=missed[0], client=clients.find(link=>link.client?.id===id)?.client;
     const count=missed.reduce((sum,[,r])=>sum+r.missed,0);
@@ -141,7 +190,7 @@
         const result=Promise.resolve().then(load).catch(()=>null);
         sources.push({title,result,format});
       }
-      if(flags.reviewQueue)add('Разборы',()=>window.dbaListReviewQueue({limit:1}),oldestReview);
+      if(flags.reviewQueue)add('Разборы',()=>window.dbaListReviewQueue({limit:flags.siteDesignV154?3:1}),flags.siteDesignV154?reviews154:oldestReview);
       if(flags.trainerCalendar)add('Календарь',
         ()=>window.dbaTrainerWeekApi.listTrainerWeek(W.isoDay(now,-15),W.isoDay(now,7)),todayCalendar);
       if(flags.checkins)add('Чек-ины',()=>window.dbaCheckinsApi.listCheckinMisses(14),
@@ -150,7 +199,7 @@
     }
     const current=snapshot, {now,sources}=current;
     const stamp=root.querySelector('[data-today-time]');
-    const refreshButton=root.querySelector('button');
+    const refreshButton=root.querySelector(flags.siteDesignV154?'.day-update button':'button');
     refreshButton.onclick=()=>mountToday(root,trainer,true);
     const valid=()=>root.isConnected&&snapshot===current;
     function stampTime(){
@@ -165,7 +214,12 @@
       if(!valid())return;
       const box=list.children[i];
       if(rows==null)box.textContent=title+' · не удалось загрузить. Нажмите «Обновить».';
-      else box.innerHTML=format(rows,now,trainer.data);
+      else {
+        box.innerHTML=format(rows,now,trainer.data);
+        if(format===reviews154)box.querySelectorAll?.('[data-day-checkin]').forEach(button=>{
+          button.onclick=()=>{location.hash='/review'};
+        });
+      }
     }));
   }
 
@@ -176,6 +230,9 @@
       const start=flags.trainerVerification&&!trainer.verified?
         todayLink('#/trainees','Аккаунт на проверке','Пока можно подготовить тренировку. Условия проверки →'):
         data.status==='ready'&&!data.clients.length?todayLink('#/trainees',data.invitations.length?'Проверить приглашения':'Пригласить подопечного','Перейти к клиентам →'):'';
+      if(flags.siteDesignV154)return `<section class="trainer-today day154" data-trainer-today aria-label="Сегодня">
+        <h2 class="day-sr">Сегодня</h2>${start}<div data-today-list aria-live="polite"></div>
+        <div class="day-update"><span data-today-time></span><button type="button">Обновить</button></div></section>`+actions;
       return `<section class="card trainer-today" data-trainer-today aria-label="Сегодня">
         <header><h2>Сегодня</h2><span data-today-time></span><button type="button">Обновить</button></header>
         ${start}<div data-today-list aria-live="polite"></div></section>`+actions;

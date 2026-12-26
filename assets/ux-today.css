@@ -1,0 +1,36 @@
+/* M15 · Сегодня */
+html.ux154 .day154{min-width:0;color:#181a20;overflow-wrap:anywhere}
+html.ux154 .day154 [data-today-list]{display:block;margin:0}
+html.ux154 .day154 .day-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.ux154 .day154 .day-hero{border-radius:25px;position:relative;overflow:hidden;background:linear-gradient(115deg,#103b31,#09583d);color:white;padding:18px 19px;isolation:isolate}
+html.ux154 .day154 .day-waves{position:absolute;inset:0 0 0 auto;height:100%;width:70%;z-index:-1}
+html.ux154 .day154 .day-hero strong{font-size:36px;line-height:1.1;letter-spacing:-.05em;color:white}
+html.ux154 .day154 .day-caption{text-wrap:balance;font-size:15px;color:#cff4df;margin-top:4px}
+html.ux154 .day154 .day-hero a{background:#c7fa78;color:#113824;display:flex;align-items:center;justify-content:center;gap:5px;width:fit-content;max-width:100%;padding:0 18px;border-radius:30px;margin:15px 0 0;min-height:44px;font-size:15px;font-weight:600;text-decoration:none}
+html.ux154 .day154 .day-hero a:hover{background:#e3ffac}
+html.ux154 .day154 .day-hero a svg,html.ux154 .day154 .day-glyph svg{width:21px;height:21px;flex:none}
+html.ux154 .day154 h3{font-size:21px;line-height:1.25;margin:20px 0 10px;color:#181a20;letter-spacing:-.03em;text-transform:none}
+html.ux154 .day154 .day-panel{background:white;border-radius:20px;overflow:hidden;box-shadow:0 1px 3px #161f2a05}
+html.ux154 .day154 .day-row{display:flex;align-items:center;width:100%;padding:14px;text-align:left;position:relative;gap:12px;min-height:65px;color:#181a20;background:white;border:0;border-radius:0;text-decoration:none;font:inherit;cursor:pointer;margin:0;box-shadow:none;white-space:normal}
+html.ux154 .day154 .day-row+.day-row:before{position:absolute;content:"";left:66px;top:0;right:0;background:#e5e7ea;height:1px}
+html.ux154 .day154 .day-row:hover{background:#f8faf9}
+html.ux154 .day154 .day-row:focus-visible{outline:3px solid #007548;outline-offset:-4px}
+html.ux154 .day154 .day-hero a:focus-visible{outline:3px solid white;outline-offset:3px}
+html.ux154 .day154 .day-main{flex:1;min-width:0}
+html.ux154 .day154 .day-main b{display:block;line-height:1.25}
+html.ux154 .day154 .day-main small{display:block;font-size:14px;margin-top:3px;line-height:1.32;color:#626771}
+html.ux154 .day154 .day-row>svg{color:#8b9097;width:17px;height:17px;flex:none}
+html.ux154 .day154 .day-face,html.ux154 .day154 .day-glyph{background:#dbefe4;color:#0d6749;font-weight:650;width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:15px}
+html.ux154 .day154 .day-row:nth-child(2) .day-face{background:#e1eafa;color:#335da1}
+html.ux154 .day154 .day-row:nth-child(3) .day-face{background:#f5e3ee;color:#894568}
+html.ux154 .day154 .day-glyph{border-radius:13px;background:#e7f4ed}
+html.ux154 .day154 .day-wait{font-size:13px;color:#626771;white-space:nowrap}
+html.ux154 .day154 .day-misses{display:flex;align-items:center;color:#626771;min-height:44px;font-size:15px;text-decoration:none}
+html.ux154 .day154 .day-misses:hover{text-decoration:underline}
+html.ux154 .day154 .today-link{margin:10px 0}
+html.ux154 .day154 .day-update{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+html.ux154 .day154 .day-update button{min-height:44px}
+@media(max-width:360px){
+  html.ux154 .day154 .day-row{gap:7px;padding:12px 10px}
+  html.ux154 .day154 .day-face{width:36px;height:36px;font-size:14px}
+}
