@@ -1,0 +1,240 @@
+/* Fito M15 · Club home and team. Keep the existing jump targets and controls. */
+html.ux154[data-screen="club"] .v2-hero.v2-stripe {
+  background: #103b31;
+  min-height: 0;
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 22px;
+  gap: 10px;
+}
+html.ux154[data-screen="club"] .v2-stripe .v2-label {
+  color: #c7fa78;
+  font-size: 15px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+html.ux154[data-screen="club"] .v2-stripe h2 {
+  color: #fff;
+  font-size: clamp(26px, 3.4vw, 38px);
+  max-width: none;
+}
+html.ux154[data-screen="club"] .v2-stripe button.v2-cta {
+  margin: 6px 0 0;
+  background: #c7fa78;
+  color: #103b31;
+  border: 0;
+}
+html.ux154 :is([data-club-trainers], [data-club-invite], #club-trainer-q, [data-club-clients], [data-club-packages]) {
+  scroll-margin-top: 1rem;
+}
+html.ux154 :is(.club-list, .verify-list) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html.ux154 :is(.club-list li, .verify-row, .rollout-pair) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 14px 0;
+  border: 0;
+}
+html.ux154 :is(.club-list li + li, .verify-row + .verify-row, .rollout-pair + .rollout-pair) {
+  border-top: 1px solid #e4e7eb;
+}
+html.ux154 .club-list li > :is(b, .mut, .row) { min-width: 0; }
+html.ux154 .club-list li > :is(button, details):last-child { margin-inline-start: auto; }
+html.ux154 :is(.club-member-actions, [data-rollout]) summary {
+  color: #007548;
+  font-weight: 650;
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+html.ux154 .club-audit li { line-height: 1.5; }
+html.ux154 .club-consent { border-color: #e4e7eb; padding-top: 16px; }
+html.ux154 [data-club-reminders] label.row {
+  justify-content: flex-start;
+  min-height: 44px;
+}
+html.ux154 :is([data-club-reminders], [data-rollout]) input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: #007548;
+}
+html.ux154 :is([data-club-verified], [data-client-consent-state], [data-club-card] .tag) {
+  color: #103b31;
+  background: #e5f6ea;
+  border-radius: 10px;
+  padding: 4px 9px;
+}
+html.ux154 :is([data-club-pending], [data-club-unpaid], [data-club-unpaid-count]) {
+  background: #fff2d7;
+  color: #794606;
+}
+html.ux154 [data-club-card] { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html.ux154 [data-club-card] :is(h3, p) { margin: 0; }
+html.ux154 [data-club-card] > :is(button, .tag) { margin-top: auto; }
+html.ux154 [data-club-register] label { display: block; margin-top: 12px; }
+
+/* Club metrics and operational tables. */
+html.ux154 .club-dash-head { flex-wrap: wrap; }
+html.ux154 .club-dash-head select { width: auto; flex: 0 1 auto; }
+html.ux154 .club-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 18px;
+}
+html.ux154 .club-tile {
+  background: #f3f4f7;
+  border: 0;
+  border-radius: 16px;
+  padding: clamp(12px, 1.5vw, 20px);
+  gap: 5px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+html.ux154 .club-tile b { color: #103b31; font-size: clamp(21px, 2.4vw, 30px); letter-spacing: -.035em; }
+html.ux154 .club-tile small { color: #626771; font-size: 13px; }
+html.ux154 .club-table :is(th, td) {
+  padding: 12px 6px;
+  border-color: #e4e7eb;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+html.ux154 .club-table th { color: #626771; font-weight: 600; }
+html.ux154 .club-table td:first-child { font-weight: 650; }
+html.ux154 .club-table td .mut { font-weight: 400; }
+html.ux154 .club-table :is(button, a) { margin: 4px 0; max-width: 100%; white-space: normal; }
+html.ux154 .club-table tr:last-child td { border-bottom: 0; }
+
+/* Verification and access controls. */
+html.ux154 nav.admin-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  background: #e5e8ed;
+  border-radius: 16px;
+  gap: 4px;
+  padding: 4px;
+  flex-wrap: wrap;
+}
+html.ux154 nav.admin-tabs a.btnlink {
+  margin: 0;
+  border: 0;
+  color: #181a20;
+  background: transparent;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html.ux154 nav.admin-tabs a.btnlink[aria-current="page"] {
+  color: #007548;
+  background: #fff;
+  box-shadow: 0 1px 4px #103b3114;
+}
+html.ux154 .verify-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px 16px; }
+html.ux154 .verify-row button { justify-self: start; margin: 4px 0; }
+html.ux154 .rollout-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+html.ux154 .rollout-pair label { display: flex; flex: 1 1 260px; align-items: center; gap: 10px; min-width: 0; }
+html.ux154 [data-rollout] [data-action="stop"] { color: #982e25; border: 2px solid #b2342b; }
+html.ux154 [data-rollout] [data-preview]:not(:empty) { padding: 16px; background: #f3f4f7; border-radius: 16px; }
+@media (min-width: 681px) {
+  html.ux154 .verify-row { grid-template-columns: minmax(0, 1fr) auto; }
+  html.ux154 .verify-row button { grid-area: 1 / 2 / 4 / 3; align-self: center; }
+}
+@media (max-width: 680px) {
+  html.ux154 .club-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ux154 .club-table, html.ux154 .club-table tbody { display: block; }
+  html.ux154 .club-table thead { display: none; }
+  html.ux154 .club-table tr { display: grid; gap: 6px; border-bottom: 1px solid #e4e7eb; padding: 14px 0; }
+  html.ux154 .club-table td { display: block; border: 0; min-width: 0; padding: 0; }
+  html.ux154 .club-table tr:last-child { border: 0; }
+  html.ux154 .club-table td::before { color: #626771; }
+  html.ux154 [data-club-client] td:nth-child(2)::before { content: "Тренер · "; }
+  html.ux154 [data-club-client] td:nth-child(3)::before { content: "С "; }
+  html.ux154 [data-club-dash-trainer] td:nth-child(2)::before { content: "Клиенты · "; }
+  html.ux154 [data-club-dash-trainer] td:nth-child(3)::before { content: "Тренировки · "; }
+  html.ux154 [data-club-dash-trainer] td:nth-child(4)::before { content: "Выполнение · "; }
+}
+
+/* Public snapshot. The shell, its fixed navigation and in-app report controls are absent. */
+html.ux154 body:has(> [data-shared-report]) {
+  padding: 0;
+  color: #181a20;
+  background: #f3f4f7;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+html.ux154 [data-shared-report] {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+html.ux154 [data-shared-report] :is(.mut, .report-foot, .report-kpis span) { color: #626771; }
+html.ux154 [data-shared-report] .report-chart path { stroke: #007548; }
+html.ux154 [data-shared-report] .report-chart :is(circle, rect[fill="#9fc92e"]) { fill: #007548; }
+html.ux154 [data-shared-report] .report-table :is(th, td) { border-color: #e4e7eb; }
+html.ux154 [data-shared-report] .report-head { border-color: #007548; }
+html.ux154 [data-shared-report] .report-kpis div { background: #f3f4f7; color: #103b31; }
+html.ux154 [data-shared-report] .report-foot { border-color: #e4e7eb; }
+@media screen {
+  html.ux154 main#app[data-shared-report] {
+    width: 100%;
+    max-width: 860px;
+    margin: auto;
+    padding: clamp(20px, 5vw, 54px) clamp(12px, 3vw, 28px);
+  }
+  html.ux154 [data-shared-report] .report-title {
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.1;
+    letter-spacing: -.04em;
+    margin: 0 0 12px;
+  }
+  html.ux154 [data-shared-report] .shared-bar { gap: 10px; margin: 20px 0; }
+  html.ux154 [data-shared-report] .shared-bar button {
+    min-height: 46px;
+    padding: 10px 18px;
+    border: 1px solid #d6dadf;
+    border-radius: 14px;
+    color: #103b31;
+    background: #fff;
+    font-weight: 650;
+  }
+  html.ux154 [data-shared-report] .shared-bar button.pri {
+    background: #103b31;
+    color: #fff;
+    border-color: #103b31;
+  }
+  html.ux154 [data-shared-report] button:focus-visible { outline: 3px solid #007548; outline-offset: 3px; }
+  html.ux154 [data-shared-report] button:disabled { opacity: .65; cursor: wait; }
+  html.ux154 [data-shared-report] .report-sheet {
+    color: #181a20;
+    border: 0;
+    border-radius: 22px;
+    padding: clamp(16px, 4vw, 36px);
+  }
+  html.ux154 [data-shared-report] .report-head { padding: 0 0 14px; }
+  html.ux154 [data-shared-report] .report-head .report-brand { display: none; }
+  html.ux154 [data-shared-report] .report-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html.ux154 [data-shared-report] .report-who { margin: 0; font-size: 20px; }
+  html.ux154 [data-shared-report] .report-head .mut { margin: 6px 0 0; }
+  html.ux154 [data-shared-report] .report-sec { margin: 24px 0; }
+  html.ux154 [data-shared-report] .report-kpis div { border-radius: 14px; }
+  html.ux154 [data-shared-report] .report-kpis div:first-child { background: #103b31; color: #c7fa78; }
+  html.ux154 [data-shared-report] .report-kpis div:first-child span { color: #fff; }
+  html.ux154 [data-shared-report] .report-table th { color: #626771; }
+}
+@media screen and (max-width: 680px) {
+  html.ux154 [data-shared-report] .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ux154 [data-shared-report] .report-table { font-size: 14px; }
+  html.ux154 [data-shared-report] [data-report-sec="exercises"] { overflow-x: auto; }
+  html.ux154 [data-shared-report] [data-report-sec="exercises"] table { min-width: 570px; }
+}
+@media print {
+  html.ux154 main#app[data-shared-report] { max-width: none; margin: 0; padding: 0; }
+  html.ux154 [data-shared-report] .report-table tr { break-inside: avoid; }
+}
