@@ -1600,6 +1600,7 @@ function goLogin(){location.href=LOGIN_URL}
 // Вход в приложение по сессии Supabase (вызывает js/home-supabase.js): роль берётся
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
+ if(uiFlag('assignmentRecovery')&&(!p||user?.id!==p.id||user?.role!==p.role))resetAssignmentRecovery();
  if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(uiFlag('workoutVersions')&&user?.id!==p?.id)document.querySelector('dialog.program-versions')?.close();
@@ -1639,7 +1640,7 @@ async function refreshTrainerData(){
  }
  render()}
 window.dbaRefreshTrainerData=refreshTrainerData;
-function logout(){trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
+function logout(){if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:var(--space-3)">Тренеры клуба</h3>
@@ -3081,12 +3082,29 @@ function progressCardsHtml(p,{viewer,active=false,assignHref='',exerciseId='',on
  }
  html+='</div>';
  return html}
+// DBA-M06. Только память текущей сессии. Дата входа из календаря отличает разные задания.
+const assignmentDrafts=new Map(), uncertainAssignments=new Set();
+function resetAssignmentRecovery(){
+ assignmentDrafts.clear();uncertainAssignments.clear();
+ assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''}}
+function assignmentDraft(id,day){
+ if(!uiFlag('assignmentRecovery'))return null;
+ let draft=assignmentDrafts.get(id);
+ if(!draft||(!draft.busy&&draft.day!==day)){
+  draft={day,busy:false,message:'',templateId:'',scheduledOn:null};
+  assignmentDrafts.set(id,draft)}
+ return draft}
+function rememberAssignment(){
+ const draft=assignmentDrafts.get(assignUi.id);
+ if(!draft||draft.busy)return;
+ draft.templateId=$('assignTpl').value;draft.scheduledOn=$('assignDate').value}
 function ensureAssignTemplates(id){
  if(assignUi.id===id&&assignUi.status!=='idle')return;
  if(typeof window.dbaListAssignableTemplates!=='function'){assignUi={id,status:'error',templates:[],error:'Сервис тренировок пока недоступен',busy:false,message:''};return}
  assignUi={id,status:'loading',templates:[],error:'',busy:false,message:''};
- window.dbaListAssignableTemplates().then(list=>{if(assignUi.id===id)assignUi={id,status:'ready',templates:list,error:'',busy:false,message:''}})
-  .catch(err=>{if(assignUi.id===id)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
+ const loading=assignUi;
+ window.dbaListAssignableTemplates().then(list=>{if(assignUi===loading)assignUi={id,status:'ready',templates:list,error:'',busy:false,message:''}})
+  .catch(err=>{if(assignUi===loading)assignUi={id,status:'error',templates:[],error:err?.message||String(err),busy:false,message:''}})
   .finally(()=>{const r=routeFromHash();if(r.type==='trainee-assign'&&r.id===id)render()})}
 function reloadAssignTemplates(){assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};render()}
 function traineeAssignView(id,day=''){
@@ -3096,6 +3114,9 @@ function traineeAssignView(id,day=''){
  if(!link)return `<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>`;
  if(link.status!=='active')return `<div class="card"><button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button><h1>Назначить тренировку</h1><p class="mut">${link.status==='ended'?'Связь с клиентом завершена — назначение тренировок недоступно.':'Клиент ещё не принял приглашение — назначение станет доступно после принятия.'}</p></div>`;
  ensureAssignTemplates(id);
+ const draft=assignmentDraft(id,day),busy=draft?draft.busy:assignUi.busy;
+ const message=draft?draft.message:assignUi.message;
+ const fields=draft?' oninput="rememberAssignment()" onchange="rememberAssignment()"'+(busy?' disabled':''):'';
  const today=day||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
  // Раунд 4, п. 7: «＋» из календаря — дата дня и возврат в календарь.
  const fromCal=!!day&&uiFlag('trainerCalendar')&&window.dbaTrainerWeek,calBack=fromCal?window.dbaTrainerWeek.calendarHref(window.dbaTrainerWeek.isoWeek(new Date(day+'T12:00:00')),id):'';
@@ -3103,27 +3124,69 @@ function traineeAssignView(id,day=''){
  if(assignUi.id!==id||['idle','loading'].includes(assignUi.status))body='<p class="mut">Загрузка тренировок…</p>';
  else if(assignUi.status==='error')body=`<p>Не удалось загрузить тренировки: ${esc(assignUi.error)}</p><button type="button" onclick="reloadAssignTemplates()">Повторить</button>`;
  else if(!assignUi.templates.length)body='<p class="mut">У вас пока нет сохранённых тренировок. Создайте первую — кнопка ниже.</p>';
- else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl">${assignUi.templates.map(t=>`<option value="${esc(t.id)}">${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
- <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${today}">
- <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${assignUi.busy?' disabled':''}>Назначить тренировку</button>`;
+ else body=`<label for="assignTpl">Тренировка</label><select id="assignTpl"${fields}>${draft?.templateId&&!assignUi.templates.some(t=>t.id===draft.templateId)?'<option value="" selected disabled>Выберите доступную тренировку</option>':''}${assignUi.templates.map(t=>`<option value="${esc(t.id)}"${draft?.templateId===t.id?' selected':''}>${esc(t.title)} · ${esc(t.exercises)} упр.</option>`).join('')}</select>
+ <label for="assignDate">Дата</label><input id="assignDate" type="date" value="${esc(draft?.scheduledOn??today)}"${fields}>
+ <button class="pri" onclick="submitAssignWorkout('${esc(id)}')"${busy?' disabled':''}>${draft&&busy?'Проверяем назначение…':'Назначить тренировку'}</button>`;
  return `${fromCal?`<a class="btnlink ghost" href="${esc(calBack)}" data-assign-back-calendar>← Календарь</a>`:`<button type="button" onclick="navigate('/trainees/${encodeURIComponent(id)}')">← Карточка клиента</button>`}
  <h1>Назначить тренировку</h1>
+ ${draft?`<p data-assign-recipient>Подопечный · <strong>${esc(link.client?.full_name||'Клиент')}</strong></p>`:''}
  <div class="card">${body}
+ ${message&&draft?`<p role="alert">${esc(message)}</p>`:''}
  ${uiFlag('multiWeekPrograms')&&assignUi.status==='ready'&&assignUi.templates.length?'<button type="button" onclick="buildProgram()">Программа по неделям</button>':''}
  <p><a class="btnlink" href="#/workouts/new?for=${encodeURIComponent(id)}">＋ Создать новую</a></p>
- ${assignUi.message?`<p>${esc(assignUi.message)}</p>`:''}</div>`}
+ ${!draft&&message?`<p>${esc(message)}</p>`:''}</div>`}
 function buildProgram(){
  const client=assignUi.id;
  if(!uiFlag('multiWeekPrograms')||!client||!assignUi.templates.length)return;
  window.dbaOpenProgram(client,assignUi.templates,$('assignDate').value,()=>{
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
   calUi.status='idle';navigate('/trainees/'+encodeURIComponent(client));toast('Программа назначена')})}
+async function recoverableAssignment(id,templateId,scheduledOn){
+ const draft=assignmentDrafts.get(id),trainerId=user?.id,screen=assignUi;
+ if(!draft||draft.busy||!trainerId||screen.id!==id||screen.status!=='ready')return false;
+ const route=routeFromHash();
+ if(route.type!=='trainee-assign'||route.id!==id)return false;
+ const current=()=>user?.id===trainerId&&assignmentDrafts.get(id)===draft;
+ const visible=()=>current()&&assignUi.id===id&&routeFromHash().type==='trainee-assign'&&routeFromHash().id===id;
+ const key=JSON.stringify([id,templateId,scheduledOn]);
+ const args={clientId:id,templateId,scheduledOn};
+ Object.assign(draft,{templateId,scheduledOn,busy:true,message:''});
+ render();
+ try{
+  if(!screen.templates.some(t=>t.id===templateId)||!scheduledOn){draft.message='Выберите тренировку и дату.';return false}
+  if(uncertainAssignments.has(key)){
+   let exists;
+   try{exists=await window.dbaHasAssignment({...args,trainerId})}
+   catch{draft.message='Не удалось проверить назначение. Повторите проверку при устойчивой связи. Повторно ничего не отправлено.';return false}
+   if(!visible()||assignUi!==screen)return false;
+   if(exists!==false){draft.message='Такая тренировка уже есть на выбранную дату. Повторно не назначали. Проверьте карточку клиента.';return false}}
+  uncertainAssignments.add(key);
+  await window.dbaAssignTemplate(args);
+  if(!current())return false;
+  uncertainAssignments.delete(key);
+  const stay=visible()&&assignUi===screen;
+  assignmentDrafts.delete(id);
+  if(!stay){
+   calUi.status='idle';
+   if(traineeProgress.id===id)traineeProgress.status='idle';
+   if(assignUi.id===id)render()}
+  return stay
+ }catch{
+  draft.message='Не удалось подтвердить назначение. Выбор сохранён. При повторе сначала проверим, есть ли уже такая тренировка.';
+  return false
+ }finally{
+  draft.busy=false;
+  if(visible())render()}}
 async function submitAssignWorkout(id){
  const templateId=$('assignTpl')?.value||'',scheduledOn=$('assignDate')?.value||'';
  if(typeof window.dbaAssignTemplate!=='function')return toast('Сервис назначения пока недоступен');
- assignUi.busy=true;assignUi.message='';render();
- try{
-  await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn});
+ if(uiFlag('assignmentRecovery')){
+  if(!(await recoverableAssignment(id,templateId,scheduledOn)))return
+ }else{
+  assignUi.busy=true;assignUi.message='';render();
+  try{await window.dbaAssignTemplate({templateId,clientId:id,scheduledOn})}
+  catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render();return}}
+
   assignUi={id:'',status:'idle',templates:[],error:'',busy:false,message:''};
   traineeProgress={id:'',status:'idle',data:null,error:'',exerciseId:''};
   calUi={...calUi,status:'idle'};
@@ -3132,7 +3195,7 @@ async function submitAssignWorkout(id){
   const W=window.dbaTrainerWeek,r=routeFromHash();
   if(r.date&&uiFlag('trainerCalendar')&&W&&/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn))location.hash=W.calendarHref(W.isoWeek(new Date(scheduledOn+'T12:00:00')),id);
   else navigate('/trainees/'+id);
- }catch(err){assignUi.busy=false;assignUi.message=err?.message||String(err);render()}
+
 }
 function backToAssignFlow(){navigate('/trainees/'+workoutForClient+'/assign/workout')}
 // ---------------------------------------------------------------------------

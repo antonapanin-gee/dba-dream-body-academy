@@ -684,6 +684,14 @@ win().dbaGetTraineeProgress = (clientId) => dba.traineeProgress.getTraineeProgre
 win().dbaListAssignableTemplates = () => dba.traineeAssign.listAssignableTemplates();
 win().dbaProgramCalendar=programCalendar;
 win().dbaOpenProgram=(client,templates,start,changed)=>openProgram(dba.supabase,client,templates,start,changed,featureOn('workoutVersions'));
+// Проверяем только повтор после сбоя. Совпадение не доказывает, какой запрос создал запись.
+win().dbaHasAssignment = async ({ trainerId, clientId, templateId, scheduledOn }) => {
+  const { data, error } = await dba.supabase.from('workout_sessions').select('id')
+    .eq('trainer_id', trainerId).eq('client_id', clientId).eq('template_id', templateId)
+    .eq('scheduled_on', scheduledOn).is('plan_id', null).neq('status', 'cancelled').limit(1);
+  if (error || !Array.isArray(data)) throw new Error('Не удалось проверить назначение');
+  return data.length > 0;
+};
 win().dbaAssignTemplate = (args) => dba.traineeAssign.assignTemplate(args);
 win().dbaCreateTemplateFromDraft = ({ title, exercises }) => dba.workouts.createWorkoutTemplate({
   title,
