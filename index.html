@@ -145,6 +145,14 @@ code{background:#eef6d8;padding:1px 6px;border-radius:6px}
 .drawer-account{padding:var(--space-4) 0;border-bottom:1px solid #e2e6dc}
 .drawer-account a{color:#172012}
 .trainee-link{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);margin:var(--space-3) 0;border:1px solid #e2e6dc;border-radius:12px;background:#fbfcfa;color:#172012;text-decoration:none}
+#trainee-results [hidden],#trainee-clear[hidden]{display:none}
+#trainee-results .trainee-link-name{flex-wrap:wrap;overflow-wrap:anywhere}
+#trainee-results .trainee-link-name b{min-width:0;flex:1}
+.trainee-search-bar{display:flex;align-items:center;gap:8px}
+.trainee-search-bar input{flex:1;min-width:0;font-size:16px;margin:0}
+.trainee-search-bar button,.trainee-search-bar input{min-height:44px}
+.trainee-invite summary{cursor:pointer;font-weight:700;min-height:44px;padding:10px 0}
+.trainee-invite[open] summary{margin-bottom:10px}
 .trainee-link:hover{border-color:#9fc92e;background:#f4fae4}
 .dba-avatar{display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;font-weight:700;color:#2f3d1d;background:#e3f0c8;line-height:1;user-select:none;vertical-align:middle}
 .dba-avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -666,6 +674,7 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
 <script src="js/design-v2.js"></script>
+<script src="js/trainee-search.js"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -1601,6 +1610,7 @@ function goLogin(){location.href=LOGIN_URL}
 // из профиля аккаунта; null — сессии нет (выход).
 function dbaSetSessionUser(p){
  if(uiFlag('assignmentRecovery')&&(!p||user?.id!==p.id||user?.role!==p.role))resetAssignmentRecovery();
+ if(user?.id!==p?.id||user?.role!==p?.role)window.fitoTraineeSearch?.reset();
  if(user?.id!==p?.id||user?.role!==p?.role)stopBookingOffers();
  if(uiFlag('selfBooking')&&user?.id!==p?.id)document.querySelector('dialog.booking-dialog')?.close();
  if(uiFlag('workoutVersions')&&user?.id!==p?.id)document.querySelector('dialog.program-versions')?.close();
@@ -1640,7 +1650,7 @@ async function refreshTrainerData(){
  }
  render()}
 window.dbaRefreshTrainerData=refreshTrainerData;
-function logout(){if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
+function logout(){window.fitoTraineeSearch?.reset();if(uiFlag('assignmentRecovery'))resetAssignmentRecovery();trainerDataSeq++;trainerData={status:'idle',clients:[],invitations:[],error:''};user=null;navigate('/home');window.dbaSignOut?.()}
 function clubCard(c){const tr=S.trainers.filter(t=>t.clubId===c.id&&t.status==='active');
  return `<div class="card"><h3>${esc(c.name)}</h3><div class="mut">${esc(c.city)} · ${esc(c.district)} · ${esc(c.region)} · ${esc(c.country)}</div>
  <p>${esc(c.about)}</p><div class="mut">Контакт: ${esc(c.contact)}</div><h3 style="margin-top:var(--space-3)">Тренеры клуба</h3>
@@ -1896,24 +1906,38 @@ function checkinMissTag(clientId){
  return window.dbaCheckins.missesTagHtml(checkinMisses.map[clientId])}
 // «Мои подопечные»: строка клиента. Раунд 4 (пункт 5, флаг traineeActivity): сначала самые активные,
 // «Активность: …» под именем и пометка «Неактивен N дн.» после 7 дней без активности.
+function traineeSearchOn(){return uiFlag('traineeSearch')&&user?.role==='trainer'&&!!window.fitoTraineeSearch}
 function traineeRowsHtml(){
+ const search=traineeSearchOn(),labels=search?window.fitoTraineeSearch.labels(trainerData.clients):null;
  const A=uiFlag('traineeActivity')&&trainerData.activity&&window.dbaTraineeActivity?window.dbaTraineeActivity:null;
  const list=A?A.sortByActivity(trainerData.clients,trainerData.activity):trainerData.clients,states=[];
  const rows=list.map(link=>{
   const id=link.client?.id||link.client_id||link.id;
   const st=A?A.activityState(trainerData.activity[id],link.started_at):null;if(st)states.push(st);
-  return `<a class="trainee-link" href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
+  const label=labels?.get(id)||'';
+  const lookup=search?` data-trainee-name="${esc((link.client?.full_name||'Клиент')+' '+label)}"`:'';
+  return `<a class="trainee-link"${lookup} href="#/trainees/${encodeURIComponent(id)}" data-trainee-row="${esc(id)}"${st?.inactive?' data-inactive="true"':''}>
    <span class="trainee-link-name">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<b>${esc(link.client?.full_name||'Клиент')}</b></span>
+   ${label?`<strong class="mut">${esc(label)}</strong>`:''}
    ${st?`<span class="trainee-link-activity">${A.activityLineHtml(st)}</span>`:''}
    ${checkinMissTag(id)?`<span class="trainee-link-activity">${checkinMissTag(id)}</span>`:''}
    ${link.started_at?`<span class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</span>`:''}
    ${packageBadge(id)?`<span class="pkg-badges">${packageBadge(id)}</span>`:''}
   </a>`}).join('');
- return (A?A.inactiveSummaryHtml(states):'')+rows}
+ const all=(A?A.inactiveSummaryHtml(states):'')+rows;
+ if(!search)return all;
+ return `<label for="trainee-query">Найти подопечного</label>
+ <div class="trainee-search-bar"><input type="search" id="trainee-query" placeholder="Имя, фамилия или метка" autocomplete="off" aria-controls="trainee-results">
+ <button type="button" id="trainee-clear" hidden>Очистить</button></div>
+ <p id="trainee-count" class="mut" role="status"></p><div id="trainee-results">${all}</div>` }
+function traineeInvitation(top){return window.DBA_FEATURES?.trainerVerification&&user?.trainerVerified===false&&window.dbaTrainerVerification?window.dbaTrainerVerification.pendingTrainerNoticeHtml():`${top?'<details class="card trainee-invite"><summary>＋ Пригласить клиента</summary>':'<div class="card"><h2>Пригласить клиента</h2>'}
+ <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
+ <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
+ <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
+ <div id="ci-result" aria-live="polite"></div>${top?'</details>':'</div>'}`}
 function trainerClients(pend){scheduleCooldownRefresh();return `
  ${pend.length?`<div class="card"><h2>Приглашения от клубов</h2>${pend.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> приглашён в GEE GYM</span><button class="pri" onclick="accept('${t.id}')">Подтвердить</button></div>`).join('')}</div>`:''}
- <div class="grid"><div class="card"><h2>Мои подопечные</h2>
- <h3>Активные</h3>
+ <div class="grid"><div class="card">${traineeSearchOn()?'<h2>Активные</h2>':'<h2>Мои подопечные</h2><h3>Активные</h3>'}
  ${trainerData.status==='loading'||trainerData.status==='idle'?'<div class="mut">Загрузка подопечных…</div>':''}
  ${trainerData.status==='error'?`<div class="mut">Не удалось загрузить подопечных: ${esc(trainerData.error)}</div>`:''}
  ${trainerData.status==='ready'&&trainerData.clients.length?traineeRowsHtml()
@@ -1936,11 +1960,7 @@ function trainerClients(pend){scheduleCooldownRefresh();return `
    ${expired?'<div class="mut">Срок действия ссылки истёк.</div>':''}
   </div>`}).join(''):trainerData.status==='ready'?'<div class="mut">Приглашений, ожидающих ответа, нет</div>':''}
  </div>
- ${window.DBA_FEATURES?.trainerVerification&&user?.trainerVerified===false&&window.dbaTrainerVerification?window.dbaTrainerVerification.pendingTrainerNoticeHtml():`<div class="card"><h2>Пригласить клиента</h2>
- <label for="ciContact">Email клиента</label><input id="ciContact" type="email" autocomplete="email" required placeholder="maria@mail.com">
- <button class="pri" id="ci-submit" onclick="inviteClient()">Отправить приглашение</button>
- <p class="mut">Ссылка действует 7 дней. Если письмо не дойдёт, ссылку можно скопировать и отправить клиенту отдельно.</p>
- <div id="ci-result" aria-live="polite"></div></div>`}</div>
+ ${traineeSearchOn()?'':traineeInvitation(false)}</div>
  `}
 function clientCardLinks(id){
  const parts=[['progress','Тренировки и прогресс'],['intake','Анкета']];
@@ -1957,9 +1977,11 @@ function trainerClientDetail(id){
  if(!link)return '<div class="card"><h1>Подопечный не найден</h1><a class="btnlink" href="#/trainees">Вернуться к подопечным</a></div>';
  const client=S.clients.find(item=>item.id===id);
  const active=link.status==='active', compact=active&&uiFlag('clientCardV21');
+ const sameName=active&&traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients).get(id):'';
  const part=(name,html)=>compact&&html?`<div id="client-${name}" tabindex="-1">${html}</div>`:html;
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
  <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
+ ${sameName?`<p><b>${esc(sameName)}</b></p>`:''}
  ${!compact&&active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
  ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
@@ -3814,7 +3836,7 @@ function routeContent(route){
   case'clubs':return clubOn()?clubDirectoryView():catalog();
   case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
   case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
-  case'trainees':return `<h1>Мои подопечные</h1>${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
+  case'trainees':return `<h1>Мои подопечные</h1>${traineeSearchOn()?traineeInvitation(true):''}${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'review':return reviewView();
   case'calendar':return calendarView(route);
@@ -3862,6 +3884,8 @@ function render(){
  const route=routeFromHash();
  prepareRoute(route);
  nav();
+ const search=route.type==='trainees'&&traineeSearchOn()?window.fitoTraineeSearch:null;
+ const previous=search?.capture(user.id);
  const catalogVisible=route.type==='catalogue'||route.type==='favorites';
  $('app').hidden=catalogVisible;$('dba-catalogue').hidden=!catalogVisible;
  $('app').innerHTML=routeContent(route);
@@ -3869,6 +3893,7 @@ function render(){
   trainer:route.type==='trainer'&&user?.role==='trainer'?{id:user.id,verified:user.trainerVerified,data:trainerData}:null,
   progress:route.type==='client'&&user?.role==='client'&&myCard.userId===user.id&&myCard.status==='ready'?myCard.progress:null,
   club:route.type==='club'&&user?.role==='club'&&clubOn()&&clubUi.uid===user.id&&clubUi.status==='ready'?clubUi.overview:null});
+ search?.mount(previous);
  renderBookingOffers(route);
  centerWeekStrips();
  window.dispatchEvent(new CustomEvent('dba:route',{detail:route}));
