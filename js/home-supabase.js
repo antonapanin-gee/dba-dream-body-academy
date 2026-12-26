@@ -67,7 +67,7 @@ const LOGIN_URL = 'account.html?next=./';
 
 function signedOutView() {
   return `<div class="card" id="dba-signin-card">
-    <p>${featureOn('foodCatalogue') ? 'Каталоги упражнений и продуктов открываются' : 'Каталог упражнений открывается'} после входа в аккаунт DBA — тот же вход открывает и приложение.</p>
+    <p>${featureOn('foodCatalogue') ? 'Каталоги упражнений и продуктов открываются' : 'Каталог упражнений открывается'} после входа в аккаунт Fito — тот же вход открывает и приложение.</p>
     <p><a class="btnlink" id="dba-signin-link" href="${LOGIN_URL}">Войти</a></p>
     <p class="mut">Нет аккаунта? <a href="${LOGIN_URL}">Регистрация</a></p>
   </div>`;

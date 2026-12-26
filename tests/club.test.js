@@ -159,7 +159,7 @@ test('clubCabinetHtml: registration when the account has no club', () => {
   const html = clubCabinetHtml({ status: 'ready', memberships: [] });
   assert.match(html, /Регистрация клуба/);
   assert.match(html, /data-club-field="name"/);
-  assert.match(html, /проверит администратор DBA/);
+  assert.match(html, /проверит администратор Fito/);
 });
 
 test('clubCabinetHtml: owner of a verified club — trainers, requests, invite search, clients, admins', () => {

@@ -84,7 +84,7 @@ test('emailState shows a pending change only when it differs', () => {
 });
 
 test('profileErrorMessage: built-in mailer refusing a non-team address', () => {
-  assert.match(profileErrorMessage({ code: 'email_address_not_authorized', message: 'Email address "x@y.io" cannot be used as it is not authorized' }), /почта DBA ещё не настроена/);
+  assert.match(profileErrorMessage({ code: 'email_address_not_authorized', message: 'Email address "x@y.io" cannot be used as it is not authorized' }), /почта Fito ещё не настроена/);
   assert.match(profileErrorMessage({ code: 'email_address_invalid', message: 'Email address "x@example.com" is invalid' }), /в адресе ошибка/);
 });
 

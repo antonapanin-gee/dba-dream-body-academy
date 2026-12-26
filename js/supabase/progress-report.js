@@ -206,7 +206,7 @@ export function reportSheetHtml(r, { sections, photoUrls = {}, generatedOn = '' 
   if (!r) return '';
   const s = r.summary || /** @type {any} */ ({});
   const parts = [];
-  parts.push(`<header class="report-head"><div class="report-brand">DBA <span>· Dream Body Academy</span></div>
+  parts.push(`<header class="report-head"><div class="report-brand">Fito <span>Platform</span></div>
   <h2 data-report-title>Отчёт о прогрессе</h2>
   <p class="report-who"><b data-report-client>${esc(r.client?.full_name || 'Клиент')}</b>${r.trainer?.full_name ? ` · тренер ${esc(r.trainer.full_name)}` : ''}</p>
   <p class="mut">Период: ${esc(reportDate(r.period?.from))} — ${esc(reportDate(r.period?.to))}</p></header>`);
@@ -249,7 +249,7 @@ export function reportSheetHtml(r, { sections, photoUrls = {}, generatedOn = '' 
       ? `<p><b>${esc(p.title)}</b>: использовано ${esc(p.sessions_used)} из ${esc(p.sessions_total)}${p.ends_on ? `, до ${esc(reportDate(p.ends_on))}` : ''}; ${p.paid_at ? 'оплачен' : 'не оплачен'}</p>`
       : '<p class="mut">Активного пакета нет.</p>'}</section>`);
   }
-  parts.push(`<footer class="report-foot">Сформировано в DBA ${esc(generatedOn || reportDate(String(r.generated_at || '').slice(0, 10)))} · Конфиденциально</footer>`);
+  parts.push(`<footer class="report-foot">Сформировано в Fito ${esc(generatedOn || reportDate(String(r.generated_at || '').slice(0, 10)))} · Конфиденциально</footer>`);
   return `<article class="report-sheet" data-report-sheet>${parts.join('\n')}</article>`;
 }
 

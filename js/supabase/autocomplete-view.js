@@ -59,7 +59,7 @@ export function dropdownHtml(p) {
   switch (p.state) {
     case 'signin':
       return note('dba-ac-signin', 'Поиск по каталогу упражнений доступен после входа. '
-        + '<a href="account.html?next=./" data-ac-signin>Войти в аккаунт DBA</a> · можно ввести своё название.');
+        + '<a href="account.html?next=./" data-ac-signin>Войти в аккаунт Fito</a> · можно ввести своё название.');
     case 'loading':
       return note('dba-ac-loading', 'Поиск…');
     case 'error':
