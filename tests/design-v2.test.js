@@ -67,7 +67,7 @@ test('M15: новая вкладка разборов относится тол�
 test('M15: все публичные страницы подключают базовое оформление после флага',()=>{
   for(const file of ['index.html','account.html','report.html']){
     const page=read(file);
-    const flag=page.indexOf('js/features.js?v=1.54.0');
+    const flag=page.indexOf('js/features.js?v=1.54.1');
     assert.ok(flag>=0&&page.indexOf('assets/ux-core.css?v=1.54.0')>flag);
     for(const m of page.matchAll(/href="(assets\/ux-[a-z]+\.css)\?v=1.54.0"/g))assert.match(read(m[1]),/\.ux154/);
   }
