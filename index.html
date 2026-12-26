@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DBA — Dream Body Academy</title>
+<title>Fito Platform</title>
 <style>
 *{box-sizing:border-box}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f4;color:#172012;font-size:15px}
@@ -663,25 +663,33 @@ dialog.booking-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,480px);m
 .program-versions .pri{width:100%;margin-bottom:8px}
 @media(max-width:380px){dialog.program-versions{padding:14px}}
 .booking-dialog input{min-width:0;max-width:100%;box-sizing:border-box}
-</style><script src="js/features.js?v=1.53.0"></script>
-<link rel="stylesheet" href="assets/design-v2.css?v=1.53.0">
+</style><script src="js/features.js?v=1.54.0"></script>
+<link rel="stylesheet" href="assets/design-v2.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-core.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-entry.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-today.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-trainer.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-client.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-business.css?v=1.54.0">
+<link rel="stylesheet" href="assets/ux-club.css?v=1.54.0">
 <script type="importmap">
 {"imports":{
-  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.53.0",
-  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.53.0",
-  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.53.0"
+  "./js/supabase/browser.js":"./js/supabase/browser.js?v=1.54.0",
+  "./js/supabase/review-queue.js":"./js/supabase/review-queue.js?v=1.54.0",
+  "./js/supabase/session-view.js":"./js/supabase/session-view.js?v=1.54.0",
+  "./js/supabase/voice-chat.js":"./js/supabase/voice-chat.js?v=1.54.0"
 }}
 </script>
 </head><body>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Открыть меню" aria-controls="dba-drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <button id="menu-backdrop" class="drawer-backdrop" type="button" aria-label="Закрыть меню"></button>
 <aside id="dba-drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Главное меню" aria-hidden="true" inert>
- <div class="drawer-head"><div class="drawer-logo">DBA <span>· Dream Body Academy</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
+ <div class="drawer-head"><div class="drawer-logo">Fito <span>Platform</span></div><button id="menu-close" class="drawer-close" type="button" aria-label="Закрыть меню">×</button></div>
  <div class="drawer-account mut" id="dba-auth" data-state="loading">Аккаунт…</div>
  <nav id="nav" aria-label="Основные разделы"></nav>
 </aside>
-<script src="js/design-v2.js?v=1.53.0"></script>
-<script src="js/trainee-search.js?v=1.53.0"></script>
+<script src="js/design-v2.js?v=1.54.0"></script>
+<script src="js/trainee-search.js?v=1.54.0"></script>
 <main id="app"></main>
 <section id="dba-catalogue" data-state="loading" hidden><h1 id="dba-catalogue-title">Каталог упражнений</h1><div id="dba-catalogue-body"><p class="mut">Загрузка…</p></div></section><div class="toast" id="toast"></div>
 <script>
@@ -1239,7 +1247,7 @@ async function copyReportLink(){
  catch{const i=document.querySelector('[data-report-link-url]');i?.focus();i?.select?.();toast('Скопируйте ссылку из поля')}}
 async function shareReportLink(){
  const url=reportLinkUi.created?.url;if(!url||typeof navigator.share!=='function')return;
- try{await navigator.share({title:'Мой отчёт о прогрессе — DBA',url})}catch{/* отменено */}}
+ try{await navigator.share({title:'Мой отчёт о прогрессе — Fito',url})}catch{/* отменено */}}
 document.addEventListener('click',event=>{const t=event.target;
  if(t.closest?.('[data-report-link-create]')){event.preventDefault();createReportLinkNow()}
  else if(t.closest?.('[data-report-link-copy]')){event.preventDefault();copyReportLink()}
@@ -1605,7 +1613,7 @@ document.addEventListener('keydown',event=>{
  }
 });
 function home(){return `<div class="hero"><h1>Dream Body Academy</h1>
- <p>DBA — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
+ <p>Fito — рабочее место тренера, клиента и клуба в одном приложении. Тренер ведёт подопечных без таблиц и переписок в мессенджерах, клиент всегда видит свой план и прогресс, клуб показывает своих тренеров и их предложения.</p>
  <div class="row"><button class="pri" onclick="goLogin()">Войти в приложение</button><button onclick="go('catalog')">Посмотреть клубы</button></div></div>
  <div class="grid">
  <div class="card"><h2>🏋️ Тренерам</h2><p>Заполните свой профиль, создавайте свои тренировки и пакеты из них, приглашайте клиентов, смотрите их анкету и статистику и присоединяйте им готовый пакет или кастомную тренировку. Результат каждой тренировки и самочувствие клиента — сразу у вас.</p></div>
@@ -1683,7 +1691,7 @@ function invite(){const n=$('invName').value.trim();if(!n)return toast('Введ
  S.trainers.push({id:'t'+Date.now(),name:n,spec:$('invSpec').value||'Персональный тренинг',price:$('invPrice').value||'цена по запросу',clubId:'c1',status:'invited'});
  S.invites.push({name:n,status:'ожидает подтверждения тренера'});save();render();toast('Приглашение отправлено')}
 function regClub(){const n=$('ncName').value.trim(),city=$('ncCity').value.trim();if(!n||!city)return toast('Нужны название и город');
- S.clubs.push({id:'c'+Date.now(),name:n,city,district:$('ncDist').value,region:$('ncReg').value,country:$('ncCountry').value,contact:$('ncContact').value,about:'Новый клуб в DBA.'});
+ S.clubs.push({id:'c'+Date.now(),name:n,city,district:$('ncDist').value,region:$('ncReg').value,country:$('ncCountry').value,contact:$('ncContact').value,about:'Новый клуб в Fito.'});
  save();navigate('/clubs');toast('Клуб зарегистрирован и появился в каталоге')}
 function clientStats(u){const done=S.workouts.filter(w=>w.clientId===u.id&&w.status==='done');
  const assigned=S.workouts.filter(w=>w.clientId===u.id&&w.status!=='done');
@@ -1773,11 +1781,17 @@ function removeReviewedItem(id,kind){
  }
  setReviewCount(Math.max(0,reviewCount-(rows.length-items.length)))}
 function reloadReviewQueue(){reviewUi={...reviewUi,status:'idle',busyId:''};render()}
-function setReviewFilter(which,value){if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;render()}
+function setReviewFilter(which,value){
+ const source=document.activeElement;
+ const control=source?.matches('[data-review-segment]')?'[data-review-segment][aria-pressed="true"]':
+  which==='kind'?'[data-review-filter-kind]':'[data-review-filter-client]';
+ if(which==='kind')reviewUi.kind=value;else reviewUi.clientId=value;
+ render();
+ if(uiFlag('siteDesignV154'))document.querySelector(control)?.focus({preventScroll:true})}
 let lastReview=null,reviewReply=null;
 function undoReviewHtml(id){
  if(!uiFlag('reviewUndo')||!lastReview||lastReview.actor!==user?.id||(id&&lastReview.id!==id))return '';
- return `<div class="card" role="status">Последняя отметка · ${lastReview.kind==='checkin'?'чек-ин':'тренировка'}
+ return `<div class="card" data-review-undo role="status">Последняя отметка · ${lastReview.kind==='checkin'?'чек-ин':'тренировка'}
   <button type="button" onclick="undoLastReview(this)">Вернуть в очередь</button></div>`}
 async function undoLastReview(btn){
  const target=lastReview;
@@ -1832,8 +1846,8 @@ function reviewView(){
  const labels=traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients):null;
  const view=labels?.size?{...reviewUi,items:reviewUi.items.map(item=>labels.has(item.client_id)
   ?{...item,client_name:(item.client_name||'Клиент')+' · '+labels.get(item.client_id)}:item)}:reviewUi;
- return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.</p>
-  ${R?R.reviewQueueHtml(view,{avatarHtml,replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
+ return `<h1>Ждут разбора</h1>${undoReviewHtml()}<div class="card review-card${uiFlag('reviewWorkspace')?' review-compact':''}" data-review-screen><p class="mut">${uiFlag('siteDesignV154')?'Ответ уходит в чат. Чтобы закрыть событие, нажмите «Разобрано».':'Тренировки и чек-ины. Отметка «Разобрано» убирает событие из очереди.'}</p>
+  ${R?R.reviewQueueHtml(view,{avatarHtml,design:uiFlag('siteDesignV154'),replies:uiFlag('reviewReplies'),workspace:uiFlag('reviewWorkspace')}):'<p class="mut">Загрузка очереди…</p>'}</div>`}
 async function markReviewItem(id,kind='workout'){
  if(reviewUi.busyId||typeof window.dbaMarkReviewed!=='function')return;
  reviewUi={...reviewUi,busyId:id};render();
@@ -1993,11 +2007,11 @@ function trainerClientDetail(id){
  const sameName=active&&traineeSearchOn()?window.fitoTraineeSearch.labels(trainerData.clients).get(id):'';
  const part=(name,html)=>compact&&html?`<div id="client-${name}" tabindex="-1">${html}</div>`:html;
   return `<button type="button" onclick="navigate('/trainees')">← Мои подопечные</button>
- <h1 class="name-with-avatar">${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span>Карточка клиента · ${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
+ <h1 class="name-with-avatar" data-trainee-title>${avatarHtml(link.client?.full_name||client?.name,link.client?.avatar_url,56)}<span><span class="trainee-prefix">Карточка клиента · </span>${esc(client?.name||link.client?.full_name||'Клиент')}</span></h1>
  ${sameName?`<p><b>${esc(sameName)}</b></p>`:''}
  ${!compact&&active&&pkgCard.clientId===id&&pkgCard.status==='ready'?pkgPlaque(pkgCard.items):''}
  ${link.started_at?`<p class="mut">Принял приглашение: ${esc(inviteDate(link.started_at))}</p>`:''}
- ${active?`<p><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
+ ${active?`<p data-trainee-actions><a class="btnlink" href="#/trainees/${encodeURIComponent(id)}/assign/workout">＋ Добавить тренировку</a> <button type="button" onclick="openChatWith('${esc(id)}')">Сообщение</button></p>`
   :`<p class="mut">${link.status==='ended'?'Связь с клиентом завершена: назначение тренировок и данные прошлых тренировок недоступны.':'Назначение тренировок станет доступно, когда клиент примет приглашение.'}</p>`}
  ${compact?clientCardLinks(id):''}${active?traineeRedFlags(id):''}${active&&uiFlag('progressReports')?`<p><a class="btnlink btnlink--ghost" data-report-link href="#/trainees/${encodeURIComponent(id)}/report">Отчёт о прогрессе</a></p>`:''}${part('package',traineePackageBlock(id,active))}${traineeCheckinBlock(id,active)}${traineeClubBlock(id,active)}${active?traineePhotoTile(id):''}${part('intake',traineeIntakeBlock(id))}${part('progress',traineeProgressBlock(id))}${client?`${clientStats(client)}${results(client)}`:''}`;
 }
@@ -2172,11 +2186,11 @@ function exerciseBlock(e,i,total){return `<div class="exBlock">
 let constructorForClient=false;
 function workoutConstructor(heading,saveLabel,saveFn,backFn='backToWorkouts',backLabel='← Мои тренировки',hint='',extra='',{forClient=false}={}){const d=workoutDraft;
  constructorForClient=forClient;
- return `<div class="card"><button onclick="${backFn}()">${esc(backLabel)}</button>
+ return `<div class="card"${forClient?'':' data-trainer-builder'}><button onclick="${backFn}()">${esc(backLabel)}</button>
  <h2 style="margin-top:var(--space-3)">${heading}</h2>${hint?`<div class="mut" style="color:#7a5a00">${esc(hint)}</div>`:''}
- <div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка${forClient?'':' и рекомендация клиенту'}.</div>
+ ${!forClient&&uiFlag('siteDesignV154')?'':`<div class="mut">Конструктор тренировки: соберите тренировку из блоков-упражнений. У каждого упражнения свои подходы, повторения, вес, отдых/заметка${forClient?'':' и рекомендация клиенту'}.</div>`}
  ${forClient?'':'<section class="dba-favpick" id="dba-favpick" data-fav-picker aria-labelledby="dba-favpick-h"></section>'}
- <label>Название тренировки</label><input value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">${extra}
+ <label for="workout-title">Название тренировки</label><input id="workout-title" value="${esc(d.title)}" placeholder="Например, Тренировка ног" oninput="updDraftTitle(this.value)">${extra}
  ${d.exercises.map((e,i)=>exerciseBlock(e,i,d.exercises.length)).join('')}
  <button class="addEx" onclick="addExerciseBlock()">＋ Добавить упражнение</button>
  <button class="pri" onclick="${saveFn}()" style="padding:var(--space-4) var(--space-5);font-size:16px">${saveLabel}</button></div>`}
@@ -2193,7 +2207,7 @@ function trainerWorkouts(){
   return workoutConstructor('Редактировать тренировку','Сохранить изменения','saveEditedWorkout','backToWorkouts','← Мои тренировки',tplDbActive()?TPL_DB_HINT:'');
  workoutMode='list';
  return `${tplImportBanner()}<button class="createPlaque" onclick="openCreateWorkout()">＋ Создать тренировку</button>
- <div class="card"><h2>Мои тренировки</h2>
+ <div class="card" data-trainer-library><h2>${uiFlag('siteDesignV154')?'Шаблоны тренировок':'Мои тренировки'}</h2>
  <div class="mut">Нажмите на тренировку, чтобы открыть её в конструкторе и отредактировать.</div>
  ${TW().length?TW().map(w=>`<button class="workoutItem" onclick="openWorkout('${w.id}')" aria-label="Открыть тренировку ${esc(w.title)}"><b>${esc(w.title)}</b>
  <div class="mut">${w.exercises.map(e=>{e=parseExercise(e);return esc(e.name)+(exPlan(e)?' · '+esc(exPlan(e)):'')}).join(' · ')}</div></button>`).join(''):'<div class="mut">Тренировок пока нет</div>'}</div>`}
@@ -2484,13 +2498,15 @@ function inviteAcceptance(token){
  if(!/^[0-9a-f]{64}$/.test(token))return '<div class="card"><h1>Ссылка недействительна</h1><p>Проверьте ссылку или попросите тренера отправить приглашение заново.</p></div>';
  if(user&&user.role!=='client')return '<div class="card"><h1>Приглашение клиенту</h1><p>Выйдите из аккаунта и откройте ссылку, войдя как клиент.</p></div>';
  return `<div class="card"><h1>Приглашение от тренера</h1>
-  <p>Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.</p>
+  <p>${window.DBA_FEATURES?.siteDesignV154&&window.DBA_FEATURES?.inviteHardening
+    ?(user?'Проверьте адрес аккаунта перед подтверждением.':'Введите адрес, на который тренер отправил приглашение.')
+    :'Примите приглашение по ссылке. Если у вас ещё нет аккаунта, укажите email из приглашения и создайте пароль.'}</p>
   <form id="invite-form" onsubmit="acceptClientInvite(event)">
    ${user?`<p>Email аккаунта: <b>${esc(user.email||'')}</b></p>${user.needs&&user.needs.mode==='invite'?`
    <label for="invite-password">Придумайте пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" value="${esc(user.fullName||'')}" required>`:''}`:window.DBA_FEATURES?.inviteHardening?`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name" maxlength="120">
-   <label for="invite-password">Пароль — только если у вас уже есть аккаунт DBA</label><input id="invite-password" type="password" autocomplete="current-password" aria-describedby="invite-password-hint">
+   <label for="invite-password">Пароль — только если у вас уже есть аккаунт Fito</label><input id="invite-password" type="password" autocomplete="current-password" aria-describedby="invite-password-hint">
    <p class="mut" id="invite-password-hint">Нет аккаунта — оставьте пустым: мы пришлём письмо, ссылка из него подтвердит e-mail, и вы зададите пароль.</p>`:`<label for="invite-email">Email из приглашения</label><input id="invite-email" type="email" autocomplete="email" required>
    <label for="invite-password">Пароль</label><input id="invite-password" type="password" minlength="8" autocomplete="new-password" required>
    <label for="invite-name">Имя</label><input id="invite-name" autocomplete="name">`}
@@ -2551,7 +2567,7 @@ function passwordFields(label){return `<label for="auth-password">${label}</labe
  <label for="auth-password2">Повторите пароль</label><input id="auth-password2" type="password" minlength="8" autocomplete="new-password" required>`}
 function registrationView(){ensurePendingInvites();
  return `<div class="card auth-card"><h1>Завершите регистрацию</h1>
- <p>Придумайте пароль, чтобы входить в DBA. Ссылка из письма одноразовая.</p>${invitedByLine()}
+ <p>Придумайте пароль, чтобы входить в Fito. Ссылка из письма одноразовая.</p>${invitedByLine()}
  <form id="auth-register" onsubmit="submitAuthPassword(event)">
   <label for="auth-email">Email</label><input id="auth-email" type="email" value="${esc(user.email||'')}" readonly autocomplete="username">
   <label for="auth-name">Имя</label><input id="auth-name" autocomplete="name" maxlength="120" required value="${esc(authUi.name??user.fullName??'')}">
@@ -2574,7 +2590,7 @@ function authErrorView(flow){
  const token=inviteToken();
  const stale=['otp_expired','access_denied','otp_disabled'].includes(flow.code)||/expired|invalid/i.test(flow.description||'');
  return `<div class="card auth-card"><h1>${stale?'Ссылка устарела или уже использована':'Не удалось войти по ссылке'}</h1>
- <p>Ссылки из писем DBA одноразовые и действуют ограниченное время.</p>
+ <p>Ссылки из писем Fito одноразовые и действуют ограниченное время.</p>
  <ul><li>Уже задали пароль — войдите с ним.</li><li>Забыли пароль — запросите новую ссылку для восстановления.</li>
  <li>Это приглашение от тренера — попросите тренера отправить его повторно.</li></ul>
  <div class="row"><a class="btnlink" href="account.html?next=./">Войти с паролем</a><a class="btnlink btnlink--ghost" href="account.html?reset=1&amp;next=./">Восстановить пароль</a></div></div>
@@ -3263,13 +3279,26 @@ function workoutReplyState(detail){
 function workoutReplyHtml(detail,link){
  if(!uiFlag('reviewWorkspace')||!uiFlag('reviewQueue')||!uiFlag('reviewReplies')||link.status!=='active'
   ||detail.source==='client'||detail.status!=='completed')return '';
- const state=workoutReplyState(detail);
+ const state=workoutReplyState(detail),design=uiFlag('siteDesignV154');
  return `<div class="card" data-workout-reply>
+  ${design?'<h2>Ответ в чат</h2>':''}
   <label for="workout-reply">Ответ по тренировке «${esc(detail.title)}» · ${esc(traineeDisplayName(link))}</label>
-  <textarea rows="2" id="workout-reply" oninput="workoutReplyState(sessionUi.detail).text=this.value" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
-  <button type="button" class="pri" onclick="sendWorkoutReply()" ${state.busy?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
-  <p role="status" class="mut">${esc(state.message||'Отправка ответа и отметка разбора выполняются отдельно.')}</p>
+  <textarea rows="2" id="workout-reply" ${design?'placeholder="Комментарий к результату"':''} oninput="workoutReplyState(sessionUi.detail).text=this.value;if(uiFlag('siteDesignV154'))document.getElementById('workout-reply-send').disabled=!this.value.trim()" ${state.busy?'disabled':''}>${esc(state.text)}</textarea>
+  <button type="button" class="pri" id="workout-reply-send" onclick="sendWorkoutReply()" ${state.busy||(design&&!state.text.trim())?'disabled':''}>${state.busy?'Отправка…':'Отправить ответ'}</button>
+  ${design?`<button type="button" data-voice-chat onclick="openWorkoutVoiceChat(this)" ${state.busy?'disabled':''}>Голосовой ответ в чате</button>`:''}
+  <p role="status" class="mut">${esc(state.message||(design?'Ответ не закрывает разбор.':'Отправка ответа и отметка разбора выполняются отдельно.'))}</p>
  </div>`}
+async function openWorkoutVoiceChat(btn){
+ const detail=sessionUi.detail,actor=user?.id;
+ if(!uiFlag('siteDesignV154')||!uiFlag('reviewReplies')||!actor||user.role!=='trainer'||!detail||btn.disabled)return;
+ btn.disabled=true;
+ try{
+  const conversationId=await window.dbaStartChatWith(detail.client_id);
+  if(!btn.isConnected||user?.id!==actor||sessionUi.detail!==detail)return;
+  reviewReply={actor,conversationId,id:detail.id,kind:'workout',title:detail.title};
+  navigate('/chat/'+conversationId);
+ }catch{if(btn.isConnected)toast('Не удалось открыть чат. Проверьте связь с клиентом.')}
+ finally{btn.disabled=false}}
 async function sendWorkoutReply(){
  const detail=sessionUi.detail,actor=user?.id;
  if(!detail||!actor||!$('workout-reply')||user.role!=='trainer')return;
@@ -3294,6 +3323,18 @@ async function sendWorkoutReply(){
   state.busy=false;
   if(user?.id===actor&&routeFromHash().type==='trainee-session'&&sessionUi.detail===detail)render();
  }}
+function trainerSessionStats(detail){
+ if(!uiFlag('siteDesignV154')||detail.status!=='completed')return '';
+ const sets=detail.exercises.flatMap(e=>e.sets);
+ if(!sets.length)return '';
+ const completed=sets.filter(s=>s.is_completed);
+ const weights=completed.map(s=>s.weight_kg).filter(w=>w!=null&&Number(w)>0);
+ const effort=detail.feedback?.effort;
+ return `<dl class="trainer-session-stats">
+  <div><dt>Подходы</dt><dd>${completed.length} из ${sets.length}</dd></div>
+  ${weights.length?`<div><dt>Макс. вес</dt><dd>${Math.max(...weights).toLocaleString('ru-RU')} кг</dd></div>`:''}
+  ${effort!=null?`<div><dt>Тяжесть</dt><dd>${esc(effort)} из 10</dd></div>`:''}
+ </dl>`}
 function traineeSessionView(cid,sid){
  if(trainerData.status==='loading'||trainerData.status==='idle')return '<div class="card"><p class="mut">Загрузка…</p></div>';
  if(trainerData.status==='error')return `<div class="card"><p class="mut">Не удалось загрузить данные тренера: ${esc(trainerData.error)}</p></div>`;
@@ -3315,9 +3356,10 @@ function traineeSessionView(cid,sid){
   :link.status!=='active'?'Связь с клиентом завершена — редактирование недоступно.'
   :detail.status==='planned'?'Клиент уже отметил подходы — редактирование недоступно.'
   :['in_progress','completed'].includes(detail.status)?'Клиент уже начал или выполнил тренировку — редактирование недоступно.':'Эту тренировку редактировать нельзя.';
- const context=uiFlag('reviewWorkspace')?`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere"><strong>${esc(traineeDisplayName(link))}</strong>
+ const context=uiFlag('reviewWorkspace')?`<div class="card" data-session-client style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere">
+  ${uiFlag('siteDesignV154')?`<a href="${esc(back)}">${avatarHtml(link.client?.full_name,link.client?.avatar_url,40)}<span><strong>${esc(traineeDisplayName(link))}</strong><small>Карточка клиента</small></span></a>`:`<strong>${esc(traineeDisplayName(link))}</strong>`}
   ${uiFlag('reviewQueue')?'<a class="btnlink ghost" href="#/review">К разборам</a>':''}</div>`:'';
- return context+message+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compare:uiFlag('setCompare')}),detail,
+ return context+message+trainerSessionStats(detail)+withSessionTime(window.dbaSessionView.sessionDetailHtml(detail,{canEdit:editable,lockedNote:editable?'':locked,backHref:back,backLabel,viewer:'trainer',compactReview:uiFlag('siteDesignV154'),compare:uiFlag('setCompare')}),detail,
   link.status==='active'&&detail.source!=='client'&&detail.status==='planned')
   +(uiFlag('selfBooking')&&editable&&detail.scheduled_at&&detail.trainer_id===user?.id?
    '<form class="card" hidden data-booking-access="'+esc(detail.id)+'" onsubmit="saveBookingDuration(event)"><label>Длительность занятия с ручным временем, мин<input name="minutes" type="number" min="1" max="1440" required></label><button>Сохранить длительность</button></form>':'')
@@ -3847,8 +3889,8 @@ function chatThreadView(id){
      <button type="button" class="pri" onclick="stopAndSendChatVoice()">Отправить голосовое</button>
     </div>`
   :`<div class="chat-composer">
-     <textarea id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
-     <button type="button" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
+     <textarea aria-label="Сообщение" id="chat-text" rows="1" oninput="const d=currentChatDraft();if(d)d.text=this.value"  placeholder="Сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatText()}">${esc(draft?.text||'')}</textarea>
+     <button type="button" aria-label="Отправить" onclick="sendChatText()" ${chatThread.sending?'disabled':disabled}>Отправить</button>
      <button type="button" onclick="startChatRecording()" ${disabled} aria-label="Записать голосовое сообщение">🎙</button>
     </div>`}
  </div>`;
@@ -4000,8 +4042,8 @@ function routeContent(route){
  switch(route.type){
   case'home':return home();
   case'clubs':return clubOn()?clubDirectoryView():catalog();
-  case'account':return `<div class="card"><h1>Аккаунт DBA</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта DBA.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
-  case'trainer':return `<h1>Тренер · ${esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
+  case'account':return `<div class="card"><h1>Аккаунт Fito</h1><p>Войдите, зарегистрируйтесь или откройте профиль аккаунта Fito.</p><a class="btnlink" href="account.html?next=./">Открыть аккаунт</a></div>`;
+  case'trainer':return `<h1>${uiFlag('siteDesignV154')&&uiFlag('designV2')?'Сегодня':'Тренер · '+esc(user?.name||S.trainerProfile.name)}</h1>${trainerProfile()}${reminderSettingsCard()}`;
   case'trainees':return `<h1>Мои подопечные</h1>${traineeSearchOn()?traineeInvitation(true):''}${trainerClubsCard()}${trainerClients(S.trainers.filter(t=>t.status==='invited'))}`;
   case'trainee':return trainerClientDetail(route.id);
   case'review':return reviewView();
@@ -4104,7 +4146,7 @@ if(!location.hash&&!new URLSearchParams(location.search).has('invite'))
 render();
 </script>
 <script src="supabase-config.js"></script>
-<script type="module" src="js/home-supabase.js?v=1.53.0"></script>
+<script type="module" src="js/home-supabase.js?v=1.54.0"></script>
 <script type="module" src="js/exercise-autocomplete.js"></script>
 <script type="module" src="js/favourites-picker.js"></script>
 </body></html>

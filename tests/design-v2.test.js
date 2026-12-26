@@ -54,3 +54,21 @@ test('M15: daily card shows local time and retains session link',()=>{
   assert.match(html,/#\/client\/sessions\/abc/);
   assert.doesNotMatch(shell({designV2:true}).clientDashboard(progress),/home-v21|15:45/);
 });
+
+test('M15: новая вкладка разборов относится только к тренеру, старое меню возвращается без флага',()=>{
+  const flags={designV2:true,siteDesignV154:true,reviewQueue:true,trainerCalendar:true};
+  const current=shell(flags);
+  assert.deepEqual(Array.from(current.links('trainer'),x=>x[2]),['#/trainer','#/trainees','#/review','#/calendar','#/chat']);
+  for(const role of ['client','club',''])assert.doesNotMatch(JSON.stringify(current.links(role)),/#\/review/);
+  for(const off of [{siteDesignV154:false},{reviewQueue:false}]){
+    assert.match(JSON.stringify(shell({...flags,...off}).links('trainer')),/Ещё/);
+  }
+});
+test('M15: все публичные страницы подключают базовое оформление после флага',()=>{
+  for(const file of ['index.html','account.html','report.html']){
+    const page=read(file);
+    const flag=page.indexOf('js/features.js?v=1.54.0');
+    assert.ok(flag>=0&&page.indexOf('assets/ux-core.css?v=1.54.0')>flag);
+    for(const m of page.matchAll(/href="(assets\/ux-[a-z]+\.css)\?v=1.54.0"/g))assert.match(read(m[1]),/\.ux154/);
+  }
+});

@@ -43,10 +43,10 @@ export async function buildReportPdf(lib, { report: r, sections, fonts, photos =
   doc.registerFontkit(fontkit);
   const title = `Отчёт о прогрессе — ${r.client?.full_name || 'клиент'}`;
   doc.setTitle(title);
-  doc.setAuthor('DBA — Dream Body Academy');
+  doc.setAuthor('Fito Platform');
   doc.setSubject(`Период ${reportDate(r.period?.from)} — ${reportDate(r.period?.to)}`);
-  doc.setCreator('DBA');
-  doc.setProducer('DBA (pdf-lib)');
+  doc.setCreator('Fito');
+  doc.setProducer('Fito (pdf-lib)');
   doc.setCreationDate(now);
   const regular = await doc.embedFont(fonts.regular, { subset: false });
   const bold = await doc.embedFont(fonts.bold, { subset: false });
@@ -125,7 +125,7 @@ export async function buildReportPdf(lib, { report: r, sections, fonts, photos =
 
   newPage();
   // ---- header
-  text('DBA · Dream Body Academy', { size: 9, font: bold, ink: MUTED, gap: 8 });
+  text('Fito Platform', { size: 9, font: bold, ink: MUTED, gap: 8 });
   text('Отчёт о прогрессе', { size: 22, font: bold, gap: 8 });
   text(`${r.client?.full_name || 'Клиент'}${r.trainer?.full_name ? ` · тренер ${r.trainer.full_name}` : ''}`, { size: 12, font: bold, gap: 5 });
   text(`Период: ${reportDate(r.period?.from)} — ${reportDate(r.period?.to)}`, { size: 10, ink: MUTED, gap: 10 });
@@ -248,7 +248,7 @@ export async function buildReportPdf(lib, { report: r, sections, fonts, photos =
   // ---- footer on every page
   const on = generatedOn || reportDate(String(r.generated_at || '').slice(0, 10));
   pages.forEach((pg, i) => {
-    const line = safe(`Сформировано в DBA ${on} · Конфиденциально · стр. ${i + 1} из ${pages.length}`);
+    const line = safe(`Сформировано в Fito ${on} · Конфиденциально · стр. ${i + 1} из ${pages.length}`);
     pg.drawLine({ start: { x: M, y: M + 14 }, end: { x: M + W, y: M + 14 }, thickness: 0.6, color: color(LINE) });
     pg.drawText(line, { x: M, y: M, size: 8, font: regular, color: color(MUTED) });
   });

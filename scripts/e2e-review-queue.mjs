@@ -168,8 +168,14 @@ try {
     check('1280px: «Разобрано» on A\'s card — the card leaves, the badge shows 1', true);
     await page.click(`[data-review-item="${sid.b}"] a.btnlink`);
     await page.waitForSelector('[data-session-review-done]', { timeout: 30000 });
+    const facts = page.locator('.session-facts summary');
+    if (await facts.count()) {
+      await facts.click();
+      check('Trainer can expand completed sets', await page.locator('.session-facts .session-ex').first().isVisible());
+      await facts.click();
+    }
     await page.fill('#workout-reply', 'E2E ответ по тренировке');
-    await page.click('[data-workout-reply] button');
+    await page.click('[data-workout-reply] button.pri');
     await page.waitForFunction(() => document.querySelector('[data-workout-reply] [role=status]')?.textContent.includes('Ответ отправлен'));
     const replies = await clientApi.b.from('messages').select('id').eq('review_workout_id',sid.b);
     check('Client B sees one linked reply, workout still waiting', !replies.error && replies.data?.length === 1 &&

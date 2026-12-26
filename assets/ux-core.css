@@ -1,0 +1,120 @@
+/* Fito UX 1.0 · shared visual language. Route styles follow this stylesheet. */
+html.ux154 {
+  --ink:#181a20; --paper:#f3f4f7; --line:#e2e5ea; --sub:#606671;
+  --lime:#c7fa78; --green:#007548; --deep:#103b31; --soft:#e4f4e9;
+  --ui-font:-apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --shadow:0 1px 3px #15273908;
+  accent-color:var(--green); color-scheme:light;
+  scroll-padding-block:22px calc(90px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+.ux154 body{font:16px/1.42 var(--ui-font);letter-spacing:-.012em;background:var(--paper);color:var(--ink)}
+.ux154 :is(main,#dba-catalogue){padding:67px clamp(16px,3.4vw,44px) 28px;max-width:1152px;margin:auto}
+.ux154 :is(h1,h2,h3){text-wrap:pretty;line-height:1.14;overflow-wrap:anywhere}
+.ux154 h1{font-size:clamp(32px,3.2vw,42px);letter-spacing:-.044em;margin:6px 0 20px}
+.ux154 h2{font-size:clamp(21px,2vw,25px);letter-spacing:-.032em}
+.ux154 h3{font-size:18px;letter-spacing:-.02em}
+.ux154 :is(.card,.v2-week){border:0;box-shadow:var(--shadow);border-radius:21px;padding:clamp(16px,2.1vw,28px)}
+.ux154 .card .card{border:1px solid var(--line);box-shadow:none;border-radius:16px}
+.ux154 .v2-date{font-size:15px;line-height:1.3;margin-bottom:6px;color:var(--sub)}
+.ux154 .mut,.ux154 label{font-size:14px;color:var(--sub)}
+.ux154 :is(button,input,textarea,select){font-family:inherit;letter-spacing:inherit;max-width:100%}
+.ux154 :is(input:not([type="radio"],[type="checkbox"],[type="range"],[type="color"]),textarea,select){
+  min-height:44px;color:var(--ink);border:1px solid #d7dbe1;border-radius:13px;background-color:white;
+}
+.ux154 :is(input,textarea)::placeholder{color:#676d77}
+.ux154 :is(button,.btnlink):not(.menu-toggle){border-radius:14px;touch-action:manipulation}
+.ux154 :where(button:not(.pri,.on),.btnlink.ghost){border-color:var(--line);color:var(--green)}
+.ux154 :is(button.pri,.btnlink:not(.btnlink--ghost,.ghost),.createPlaque){
+  color:white;background:var(--green);border-color:transparent;font-weight:600;
+}
+.ux154 .btnlink.ghost,.ux154 .btnlink.btnlink--ghost{background:#edf5f0;border-color:transparent;color:#006941}
+.ux154 a:where(:not([class])){color:#006a44;text-underline-offset:3px}
+.ux154 :is(button.on,.set-row[data-done=true] .set-num){background:var(--soft);color:#035835;border-color:#badcc7}
+.ux154 :is(.v2-hero .v2-cta,.v2-hero button.pri){background:var(--lime);color:var(--deep);border-radius:28px}
+.ux154 :is(.tag,.chat-day span){background:#edf5f0;color:#215843;font-weight:550}
+.ux154 .v2-actions .v2-cta{border:none;border-radius:16px;box-shadow:var(--shadow);color:var(--ink)}
+.ux154 .v2-actions svg{color:var(--green)}
+.ux154 :focus-visible{outline:3px solid #0c8464;outline-offset:2px}
+.ux154 :is(.v2-hero, .ux-dark) :focus-visible{outline-color:white}
+.ux154 :is(button,input,select,textarea):disabled{opacity:.62;cursor:default}
+.ux154 :is(a,button,summary){-webkit-tap-highlight-color:#18754d22}
+.ux154 :is(button,a.btnlink):active:not(:disabled){filter:brightness(.92)}
+.ux154 :is(.row,.grid)>*{min-width:0}
+.ux154 th{color:var(--sub);font-weight:550;font-size:14px}
+.ux154 :is(td,th){border-bottom-color:var(--line)}
+.ux154 .toast{background:#142f28;color:white;border-radius:18px;box-shadow:0 6px 25px #102b2333;overflow-wrap:anywhere}
+.ux154 dialog{color:var(--ink);border:0;border-radius:22px;max-width:calc(100vw - 24px);max-height:90dvh;box-shadow:0 16px 60px #10291d26}
+.ux154 dialog::backdrop,.ux154 .drawer-backdrop{background:#16262b5c;backdrop-filter:blur(5px)}
+.ux154 .drawer-backdrop{border:0}
+.ux154 .drawer{background:var(--paper);border-radius:24px 0 0 24px;padding:20px 16px calc(22px + env(safe-area-inset-bottom))}
+.ux154 .drawer-head{margin-bottom:8px}
+.ux154 .drawer-logo{font-size:26px;letter-spacing:-.055em}
+.ux154 .drawer-logo span{color:#007548;font-weight:550}
+.ux154 .drawer-account{border:none;padding:12px 6px 16px;overflow-wrap:anywhere}
+.ux154 .drawer nav{background:white;gap:0;padding:6px;border-radius:20px;margin:0}
+.ux154 .drawer nav a{font-size:16px;line-height:1.35;color:var(--ink);padding:13px 15px;border:0;border-radius:12px}
+.ux154 .drawer nav a[aria-current=page]{background:var(--soft);color:#006842;font-weight:650}
+.ux154 .drawer nav button{margin:6px 0 0}
+.ux154 .drawer button.drawer-close,.ux154 #menu-toggle{border:none;background:white;box-shadow:var(--shadow);color:var(--ink);border-radius:50%}
+.ux154 #menu-toggle{top:9px;right:16px;gap:4px}
+.ux154 #menu-toggle span{width:19px;height:2px;background:var(--ink)}
+.ux154 #v2-shell .v2-brand{height:44px;top:9px;left:18px;font:800 26px/1 var(--ui-font);letter-spacing:-.06em;-webkit-text-stroke:0;color:var(--ink)}
+.ux154 .v2-brand i{width:19px;height:18px;background:repeating-linear-gradient(90deg,var(--green) 0 4px,transparent 4px 7.5px);transform:skew(-22deg)}
+.ux154 #v2-shell nav{padding:7px 6px calc(9px + env(safe-area-inset-bottom));background:#ffffffef;border-color:#dfe3e7;backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%)}
+.ux154 #v2-shell nav :is(a,button){font-family:var(--ui-font);font-weight:500;font-size:11px;letter-spacing:-.01em;min-height:52px;gap:4px;border-radius:16px;color:#5f6570}
+.ux154 #v2-shell nav [aria-current=page]{background:var(--soft);color:#006842;font-weight:700}
+.ux154 #v2-shell nav svg{width:23px;height:23px;stroke-width:1.8}
+.ux154 :is(#v2-unread,#v2-waiting){position:absolute;top:0;left:56%;right:auto;color:white;background:var(--green);font:650 11px/17px var(--ui-font);border:1px solid white;min-width:19px;padding:0 4px;border-radius:99px;text-align:center}
+.ux154 .chat-badge{background:var(--green)}
+.ux154 .chat-inbox-item{margin:0;border-radius:0;box-shadow:none;padding:16px}
+.ux154 .chat-inbox-item:first-of-type{border-radius:20px 20px 0 0}
+.ux154 .chat-inbox-item:last-of-type{border-radius:0 0 20px 20px}
+.ux154 .chat-inbox-item:only-of-type{border-radius:20px}
+.ux154 .chat-inbox-item+.chat-inbox-item{border-top:1px solid var(--line)}
+.ux154[data-screen^=chat] main{max-width:860px}
+.ux154[data-screen=chat-thread] main>p:first-child{margin:0}
+.ux154[data-screen=chat-thread] main>p>a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:550}
+.ux154 .chat-messages{min-height:22vh;max-height:clamp(170px,calc(100dvh - 410px),64vh);overscroll-behavior:contain}
+.ux154 .chat-row{margin-block:8px}
+.ux154 .chat-bubble{max-width:min(86%,540px);min-width:0;border-radius:18px 18px 18px 5px;background:var(--paper);color:var(--ink);padding:11px 13px;overflow-wrap:anywhere}
+.ux154 .chat-bubble.mine{border-radius:18px 18px 5px;background:#daf2e4;color:#103b31}
+.ux154 .chat-bubble.deleted{color:var(--sub);background:#f2f2f4}
+.ux154 .chat-time{color:#576360;font-variant-numeric:tabular-nums}
+.ux154 .chat-bubble:has(.chat-voice){width:min(340px,100%);max-width:100%}
+.ux154 .chat-voice,.ux154 .chat-voice-main,.ux154 .chat-wave,.ux154 .chat-workout-card{min-width:0}
+.ux154 .chat-wave{overflow:hidden;flex:1}
+.ux154 .chat-wave i{background:var(--green);flex:1}
+.ux154 button.chat-play{border-radius:50%;width:44px;height:44px;background:var(--green);color:white;padding:0}
+.ux154 .chat-composer{border-top:1px solid var(--line);padding-top:13px;gap:7px}
+.ux154 .chat-composer textarea{min-width:0;margin:0;background:var(--paper);border:0;line-height:1.35;border-radius:18px;resize:none;min-height:50px}
+.ux154 .chat-composer button{width:44px;min-width:44px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-content:center;font-size:0;background:var(--green);color:white}
+.ux154 .chat-composer button:last-child{background:var(--soft);color:#006343}
+.ux154 .chat-composer button::before{content:"";display:block;width:24px;height:24px;background:currentColor;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+.ux154 .chat-composer button:first-of-type{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21V4M4 12l8-8 8 8' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5'/%3E%3C/svg%3E")}
+.ux154 .chat-composer button:last-child{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-width='2'%3E%3Crect x='9' y='2' width='6' height='13' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4'/%3E%3C/svg%3E")}
+.ux154 [data-reply-banner]{border-left:3px solid var(--green);padding:8px 12px;background:#f1f8f4;border-radius:0 12px 12px 0}
+@media(hover:hover){
+  .ux154 .drawer nav a:hover,.ux154 #v2-shell nav :is(button,a):hover,.ux154 .chat-inbox-item:hover,.ux154 .v2-actions .v2-cta:hover{background:#edf6f1;color:#075939}
+  .ux154 :where(button.pri,.btnlink):hover{filter:brightness(.95)}
+}
+@media(min-width:960px){
+  .ux154 body{padding-left:232px}
+  .ux154 #v2-shell{width:232px;background:white;padding:22px 16px;border-color:var(--line)}
+  .ux154 #v2-shell .v2-brand{margin:0 14px 28px;font-size:30px}
+  .ux154 #v2-shell nav{padding:0;gap:6px;background:none;backdrop-filter:none}
+  .ux154 #v2-shell nav :is(a,button){font-size:16px;gap:13px;padding:14px 15px;min-height:52px}
+  .ux154 :is(#v2-unread,#v2-waiting){position:static;margin-left:auto;font-size:13px;line-height:21px;min-width:23px}
+  .ux154 #menu-toggle{top:15px;right:24px}
+  .ux154 :is(main,#dba-catalogue){padding-top:68px}
+  .ux154 .chat-messages{max-height:clamp(220px,calc(100dvh - 350px),70vh)}
+  .ux154 .chat-bubble{max-width:70%}
+}
+@media(max-width:369px){
+  .ux154 :is(main,#dba-catalogue){padding-inline:12px}
+  .ux154 .card{padding:13px}
+  .ux154 h1{font-size:28px}
+  .ux154 #v2-shell nav :is(a,button){font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.ux154 *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media print{.ux154 body{background:white;padding:0}.ux154 :is(main,#dba-catalogue){max-width:none;padding:0}}

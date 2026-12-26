@@ -175,10 +175,10 @@ export function clubDay(iso) {
 export function clubErrorMessage(err) {
   const m = String(err?.message || err || '');
   const code = String(err?.code || '');
-  if (/no club account with this e-mail/.test(m)) return 'Нет аккаунта клуба с таким e-mail. Администратор сначала регистрируется в DBA как «Клуб».';
+  if (/no club account with this e-mail/.test(m)) return 'Нет аккаунта клуба с таким e-mail. Администратор сначала регистрируется в Fito как «Клуб».';
   if (/only a verified trainer can be invited/.test(m)) return 'Пригласить можно только подтверждённого тренера.';
   if (/already a member, invited or asking to join/.test(m) || code === '23505') return 'Этот человек уже в клубе, приглашён или ждёт ответа на заявку.';
-  if (/not verified/.test(m)) return 'Клуб ещё на проверке у администратора DBA — приглашения откроются после подтверждения.';
+  if (/not verified/.test(m)) return 'Клуб ещё на проверке у администратора Fito — приглашения откроются после подтверждения.';
   if (/only the club owner invites admins/.test(m)) return 'Администратора приглашает только владелец клуба.';
   if (/only a verified trainer can ask/.test(m)) return 'Попроситься в клуб может только подтверждённый тренер.';
   if (/already trains in a club/.test(m)) return 'Клиент уже тренируется в клубе.';
@@ -428,7 +428,7 @@ export function clubCabinetHtml(s) {
   const invites = myClubsHtml((s.memberships || []).filter((m) => m.status === 'invited'), { busyId: s.busyId });
   if (!staff.length) {
     return `<h1>Мой клуб</h1>${invites}<div class="card" data-club-register><h2>Регистрация клуба</h2>
- <p class="mut">После регистрации клуб проверит администратор DBA. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>
+ <p class="mut">После регистрации клуб проверит администратор Fito. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>
  <label for="club-name">Название</label><input id="club-name" data-club-field="name" maxlength="120">
  <label for="club-city">Город</label><input id="club-city" data-club-field="city" maxlength="80">
  <label for="club-district">Район</label><input id="club-district" data-club-field="district" maxlength="80">
@@ -465,13 +465,13 @@ export function clubCabinetHtml(s) {
   const inviteCard = `<div class="card" data-club-invite><h2>Пригласить тренера</h2>
  ${verified ? `<label for="club-trainer-q">Имя тренера</label><input id="club-trainer-q" data-club-trainer-q value="${esc(search.q)}" placeholder="Минимум 2 буквы">
  ${search.status === 'loading' ? '<p class="mut">Ищем…</p>' : search.q.trim().length >= 2 ? ul(results.map((r) => `<li data-club-found="${esc(r.id)}"><b>${esc(r.full_name || 'Без имени')}</b> <button type="button" class="pri" data-club-invite-trainer="${esc(r.id)}"${busy(r.id)}>Пригласить</button></li>`), 'Подтверждённых тренеров с таким именем нет.') : ''}
- <p class="mut">В списке — только тренеры, подтверждённые администратором DBA. Тренер увидит приглашение у себя и примет его.</p>`
+ <p class="mut">В списке — только тренеры, подтверждённые администратором Fito. Тренер увидит приглашение у себя и примет его.</p>`
     : '<p class="mut">Приглашения откроются после подтверждения клуба.</p>'}</div>`;
   const adminsCard = `<div class="card" data-club-admins><h2>Администраторы</h2>
  ${ul(admins.map((m) => li(m, m.status === 'invited' ? `<span class="mut">приглашён</span>${owner ? ` <button type="button" data-club-remove="${esc(m.membership_id)}"${busy(m.membership_id)}>Отозвать</button>` : ''}` : (owner ? `<button type="button" data-club-remove="${esc(m.membership_id)}"${busy(m.membership_id)}>Исключить</button>` : ''))), 'Администраторов нет.')}
  ${owner && verified ? `<label for="club-admin-email">E-mail аккаунта клуба</label><input id="club-admin-email" data-club-admin-email type="email" value="${esc(s.adminEmail || '')}">
  <button type="button" data-club-invite-admin${busy('admin')}>Пригласить администратора</button>
- <p class="mut">Администратор (менеджер, ресепшн) регистрируется в DBA как «Клуб». Он приглашает тренеров и отмечает оплаты; данные о здоровье и прогрессе клиентов не видит.</p>` : ''}</div>`;
+ <p class="mut">Администратор (менеджер, ресепшн) регистрируется в Fito как «Клуб». Он приглашает тренеров и отмечает оплаты; данные о здоровье и прогрессе клиентов не видит.</p>` : ''}</div>`;
   const clients = /** @type {any[]} */ (ov.clients || []);
   const open = new Set(Array.isArray(s.consents) ? s.consents : []);
   const clientsCard = `<div class="card" data-club-clients><h2>Клиенты клуба <span class="tag">${clients.length}</span></h2>
@@ -481,7 +481,7 @@ export function clubCabinetHtml(s) {
   return `<h1>Клуб · ${esc(club.name || '')}</h1>${picker}
 <div class="card"><p>${esc([club.city, club.district].filter(Boolean).join(', '))} · вы ${esc(ROLE[ov.my_role] || ov.my_role)}
  ${verified ? `<span class="tag" data-club-verified>подтверждён</span>` : '<span class="tag" data-club-pending>на проверке</span>'}</p>
- ${verified ? '' : '<p class="mut">Клуб проверяет администратор DBA. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>'}</div>
+ ${verified ? '' : '<p class="mut">Клуб проверяет администратор Fito. До подтверждения клуб не виден в каталоге и не приглашает тренеров.</p>'}</div>
 ${invites}${s.teamV21&&verified?'<button type="button" class="pri" data-club-jump-invite>＋ Пригласить тренера</button>':''}${s.dashboard !== undefined ? clubDashboardHtml(s.dashboard, { days: s.days, error: s.dashboardError }) : ''}<div class="grid">${trainersCard}${inviteCard}</div>${clientsCard}${Array.isArray(ov.packages) ? clubPackagesHtml(ov.packages, { busyId: s.busyId }) : ''}
 ${'reminder_defaults' in ov ? clubRemindersHtml(ov.reminder_defaults, { busy: s.busyId === 'reminders' }) : ''}${adminsCard}${Array.isArray(s.audit) ? clubAuditHtml(s.audit) : ''}`;
 }

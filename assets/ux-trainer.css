@@ -1,0 +1,233 @@
+/* Fito · M15. На узких экранах — переключатель типа, на широких — два фильтра рядом. */
+html.ux154 #app .review-card {
+  padding:0; background:transparent; border:0; box-shadow:none;
+}
+html.ux154 #app .review-card > p:first-child {
+  display:block; margin:0 0 16px; font-size:14px; color:#626771;
+}
+html.ux154 .review-filter {
+  display:grid; grid-template-columns:1fr 2fr; gap:12px; align-items:end;
+}
+html.ux154 #app .review-filter label {
+  min-width:0; margin:0; gap:6px; font-weight:600; color:#626771;
+}
+html.ux154 #app .review-filter select {
+  margin:0; min-width:0; width:100%; font-size:16px; min-height:46px;
+  background-color:white; border-color:#dce1e5; color:#181a20;
+}
+html.ux154 .review-segments {display:none}
+html.ux154 .review-overview,
+html.ux154 #app [data-review-undo] {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  flex-wrap:wrap; margin:20px 0 10px;
+}
+html.ux154 .review-overview span {font-size:14px; color:#626771; font-variant-numeric:tabular-nums}
+html.ux154 #app [data-review-undo] {
+  margin-top:0; padding:10px 14px; color:#103b31; background:#dcf3e6; font-weight:600;
+}
+html.ux154 #app [data-review-undo] button {background:transparent; border:none; margin:0; color:#00643e}
+html.ux154 #app .review-list,
+html.ux154 .review-empty {
+  background:white; border-radius:20px; padding:0 18px; gap:0; grid-template-columns:minmax(0,1fr);
+}
+html.ux154 .review-empty {padding:18px}
+html.ux154 #app .review-item {
+  padding:18px 0; border:0; border-radius:0; gap:10px; grid-template-columns:minmax(0,1fr);
+  overflow-wrap:anywhere;
+}
+html.ux154 #app .review-item + .review-item {border-top:1px solid #e5e7ea}
+html.ux154 .review-item-who b {font-size:17px; line-height:1.3}
+html.ux154 #app .review-item-who .mut {margin:3px 0 0; font-size:14px; color:#626771}
+html.ux154 [data-review-wait] {color:#007548; font-weight:650; white-space:nowrap}
+html.ux154 .review-item-body {font-size:15px; line-height:1.48}
+html.ux154 #app .review-item-body p {margin:0; font-size:inherit; color:#37433f}
+html.ux154 #app .review-item-body .review-facts {color:#181a20; font-weight:600}
+html.ux154 #app .review-item-actions {gap:8px}
+html.ux154 #app .review-item-actions > :is(button,a),
+html.ux154 #app [data-workout-reply] button,
+html.ux154 #app [data-session-review-done],
+html.ux154 #app [data-trainee-actions] > *,
+html.ux154 #app [data-client-links] > *,
+html.ux154 #app [data-trainer-builder] button {
+  min-height:44px; margin:0; display:inline-flex; justify-content:center; align-items:center;
+  white-space:normal; text-align:center; padding:10px 14px; line-height:1.25; overflow-wrap:anywhere;
+}
+html.ux154 #app .review-item-actions > .btnlink,
+html.ux154 #app [data-trainee-actions] a,
+html.ux154 #app [data-workout-reply] button.pri,
+html.ux154 #app [data-trainer-builder] > button.pri,
+html.ux154 #app .createPlaque[onclick="openCreateWorkout()"] {
+  background:#007548; color:white; border:1px solid #007548; border-radius:14px; font-weight:650;
+}
+html.ux154 #app .review-item-actions [data-reply],
+html.ux154 #app [data-trainee-actions] button,
+html.ux154 #app [data-workout-reply] [data-voice-chat],
+html.ux154 #app [data-trainer-builder] .addEx {
+  background:#e4f4ec; border:1px solid transparent; color:#00643e; border-radius:14px;
+}
+html.ux154 #app .review-item-actions [data-review-done],
+html.ux154 #app [data-session-review-done] {
+  color:#103b31; border:1px solid #c7d4cf; background:white; border-radius:14px;
+}
+html.ux154 #app .review-item-actions [data-review-done] {margin-left:auto}
+html.ux154 #app [data-session-review-done] {width:100%}
+html.ux154 #app .review-item-actions [data-review-done]:hover,
+html.ux154 #app [data-session-review-done]:hover {background:#ecf5f0}
+html.ux154 #app .review-item-actions [data-review-done]::before,
+html.ux154 #app [data-session-review-done]::before {content:"✓"; margin-right:6px}
+html.ux154 #app :is(.review-item-actions,[data-workout-reply],[data-trainee-actions]) > :is(a,button):not(:disabled):hover {filter:brightness(.94)}
+
+/* Список подопечных */
+html.ux154[data-screen="trainees"] #app > .grid {grid-template-columns:minmax(0,1fr)}
+html.ux154 #app .trainee-invite summary {
+  display:flex; align-items:center; min-height:44px; cursor:pointer; font-weight:650; color:#007548;
+}
+html.ux154 #app .trainee-invite:not([open]) {padding:0 14px; width:fit-content; background:#e1f1e9}
+html.ux154 #app .trainee-invite[open] summary {margin-bottom:10px}
+html.ux154 #app .trainee-search-bar input {
+  min-height:46px; background:#f3f4f7; border:1px solid transparent; border-radius:14px;
+  padding:10px 12px; margin:0; width:0; min-width:0; flex:1; font-size:16px;
+}
+html.ux154 #app .trainee-search-bar #trainee-clear {margin:0; padding:8px; color:#007548}
+html.ux154 #trainee-count {margin:10px 0 4px; font-size:14px}
+html.ux154 #app .trainee-link {
+  position:relative; margin:0; padding:14px 22px 14px 0; border:0; border-radius:0;
+  line-height:1.35; gap:4px; min-width:0; overflow-wrap:anywhere; color:#181a20;
+}
+html.ux154 #app .trainee-link + .trainee-link {border-top:1px solid #e5e7ea}
+html.ux154 #app .trainee-link:hover,
+html.ux154 #app [data-trainer-library] .workoutItem:hover {background:#f6faf8}
+html.ux154 #app .trainee-link::after,
+html.ux154 #app [data-trainer-library] .workoutItem::after {
+  content:""; position:absolute; right:6px; top:calc(50% - 4px); width:8px; height:8px;
+  border:solid #858c93; border-width:2px 2px 0 0; transform:rotate(45deg);
+}
+html.ux154 #app .trainee-link-name {gap:12px; min-height:40px}
+html.ux154 #app .trainee-link-name b {font-size:16px}
+html.ux154 #app .trainee-link > :not(.trainee-link-name) {
+  margin:0 0 0 52px; color:#626771; font-size:14px; min-width:0; white-space:normal;
+}
+html.ux154 #app .trainee-link > strong.mut {color:#007548}
+html.ux154 #app .trainee-link :is(.tag,.pkg-badges) {white-space:normal; max-width:100%; flex-wrap:wrap}
+html.ux154 #app [data-trainee-title] {
+  display:flex; flex-direction:column; gap:12px; align-items:center;
+  text-align:center; overflow-wrap:anywhere; margin:16px 0 6px;
+}
+html.ux154 #app .trainee-prefix {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+html.ux154 #app [data-trainee-title] + p:not([data-trainee-actions]),
+html.ux154 #app [data-trainee-title] + p + p.mut {text-align:center; margin:6px 0}
+html.ux154 #app [data-trainee-actions],
+html.ux154 #app [data-client-links] {display:flex; gap:8px; flex-wrap:wrap; margin:16px 0}
+html.ux154 #app [data-trainee-actions] > * {flex:1 1 auto}
+html.ux154 #app [data-client-links] > * {flex:auto; background:white; color:#007548; border:0}
+html.ux154 #app :is(#client-progress,#client-intake,#client-package) {scroll-margin-block:90px}
+
+/* Детали занятия и ответ */
+html.ux154 #app [data-session-client] a:first-child {
+  display:flex; align-items:center; gap:10px; min-height:44px; text-decoration:none;
+  min-width:0; color:#181a20;
+}
+html.ux154[data-screen="trainee-session"] #app .session-back,
+html.ux154 #app [data-trainer-builder] > button:first-child {
+  display:inline-flex; align-items:center; padding:0; min-height:44px;
+  background:transparent; border:0; color:#007548; text-align:left;
+}
+html.ux154 #app [data-session-client] small {display:block; color:#007548; font-size:14px}
+html.ux154 #app [data-session-client] .btnlink.ghost {background:#e4f4ec; color:#00643e; border:none}
+html.ux154[data-screen="trainee-session"] #app [data-session-client] ~ .session-back {display:none}
+html.ux154 #app .trainer-session-stats {
+  display:flex; flex-wrap:wrap; gap:12px; background:#103b31; border-radius:20px;
+  padding:16px 12px; margin:12px 0;
+}
+html.ux154 .trainer-session-stats > div {
+  flex:1; display:flex; flex-direction:column-reverse; align-items:center; text-align:center;
+}
+html.ux154 .trainer-session-stats dt {font-size:13px; color:white}
+html.ux154 .trainer-session-stats dd {
+  margin:0 0 3px; color:#c7fa78; font-size:clamp(16px,3vw,20px); line-height:1.25;
+  font-weight:700; font-variant-numeric:tabular-nums;
+}
+html.ux154[data-screen="trainee-session"] .session-detail {overflow-wrap:anywhere}
+html.ux154[data-screen="trainee-session"] .session-ex-list {padding:0; list-style:none}
+html.ux154[data-screen="trainee-session"] .session-ex {padding:16px 0; border-color:#e5e7ea}
+html.ux154[data-screen="trainee-session"] .session-ex-plan {color:#007548}
+html.ux154[data-screen="trainee-session"] .session-ex-rec {background:#edf7f2; padding:12px}
+html.ux154[data-screen="trainee-session"] .set-compare-list li {padding:6px 0}
+html.ux154[data-screen="trainee-session"] .set-compare-list .set-num {background:#e4f4ec; color:#103b31}
+html.ux154[data-screen="trainee-session"] .set-compare {font-size:15px; line-height:1.5}
+html.ux154[data-screen="trainee-session"] .session-feedback {background:#f3f4f7; padding:14px; border-radius:16px}
+html.ux154[data-screen="trainee-session"] .session-feedback-grid {grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));gap:12px}
+html.ux154[data-screen="trainee-session"] .session-feedback-grid > div {display:flex; flex-direction:column-reverse}
+html.ux154[data-screen="trainee-session"] .session-feedback-grid dt {font-size:14px; color:#626771}
+html.ux154[data-screen="trainee-session"] .session-feedback-grid dd {font-size:18px; color:#103b31}
+html.ux154 #app [data-workout-reply] {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+html.ux154 #app [data-workout-reply] > :not(button) {grid-column:1/-1; margin:0}
+html.ux154 #app [data-workout-reply] label {font-size:14px; color:#626771}
+html.ux154 #app #workout-reply {width:100%; min-height:90px; font-size:16px; resize:vertical}
+html.ux154 #app [data-workout-reply] button:disabled {opacity:.52; cursor:not-allowed}
+html.ux154 #app .session-review {margin:0}
+html.ux154 #app .session-reviewed {margin:0; color:#007548}
+
+/* Шаблоны и конструктор тренера */
+html.ux154 #app [data-trainer-library] .workoutItem {
+  position:relative; padding:16px 28px 16px 0; width:100%; margin:0; background:white;
+  border:0; border-radius:0; border-top:1px solid #e5e7ea;
+  text-align:left; color:#181a20; overflow-wrap:anywhere; white-space:normal;
+}
+html.ux154 #app [data-trainer-library] .workoutItem b {display:block; margin-bottom:5px}
+html.ux154 #app [data-trainer-library] .workoutItem .mut {font-size:14px; font-weight:400; color:#626771}
+html.ux154 #app [data-trainer-builder] {min-width:0; overflow-wrap:anywhere}
+html.ux154 #app [data-trainer-builder] .exBlock {
+  margin:18px 0; border:0; border-radius:18px; background:#f3f4f7; padding:16px;
+}
+html.ux154 #app [data-trainer-builder] .dba-favpick {
+  background:#f3f4f7; border:0; border-radius:16px; padding:14px;
+}
+html.ux154 #app [data-trainer-builder] .exNum {background:#103b31; color:#c7fa78}
+html.ux154 #app [data-trainer-builder] .exGrid {grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+html.ux154 #app [data-trainer-builder] .exName {grid-column:1/-1}
+html.ux154 #app [data-trainer-builder] :is(input,textarea) {min-width:0; font-size:16px; max-width:100%}
+html.ux154 #app [data-trainer-builder] .exTools {display:flex; gap:8px}
+html.ux154 #app [data-trainer-builder] .exTools button {flex:auto; font-size:14px; background:white}
+html.ux154 #app [data-trainer-builder] .exTools button:last-child {color:#993715}
+html.ux154 #app [data-trainer-builder] > :is(.addEx,.pri) {width:100%; margin-top:10px}
+
+@media(max-width:650px){
+  html.ux154 .review-filter {grid-template-columns:minmax(0,1fr)}
+  html.ux154 .review-filter:has(.review-segments) label:has([data-review-filter-kind]) {display:none}
+  html.ux154 .review-segments {
+    display:grid; grid-template-columns:1fr 1.55fr 1.2fr; gap:2px; border-radius:15px;
+    background:#e4e7ec; padding:3px;
+  }
+  html.ux154 #app .review-segments button {
+    min-width:0; min-height:44px; border:none; margin:0; border-radius:12px;
+    background:transparent; color:#444b54; padding:4px 2px; font-size:14px; font-weight:600;
+  }
+  html.ux154 #app .review-segments button[aria-pressed="true"] {
+    color:#103b31; background:white; box-shadow:0 1px 4px #13192015;
+  }
+  html.ux154 #app .review-list {padding-inline:12px}
+  html.ux154 #app .review-item-actions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.ux154 #app .review-item-actions > :is(a,button) {font-size:14px; padding:9px 5px}
+  html.ux154 #app .review-item-actions [data-review-done]:nth-child(3) {grid-column:1/-1}
+  html.ux154 #app .review-item-actions [data-review-done] {margin:0}
+  html.ux154 #app [data-workout-reply] {grid-template-columns:minmax(0,1fr)}
+  html.ux154 #app [data-trainer-builder] .exBlock {padding:12px}
+  html.ux154 #app [data-trainer-builder] .exGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.ux154 #app [data-trainer-builder] .exGrid label:last-child {grid-column:1/-1}
+}
+html.ux154 .session-facts summary{min-height:44px;padding:11px 0;font-weight:600;color:#006944;cursor:pointer}
+html.ux154 .session-detail:has(.session-facts) .session-title{font-size:25px;margin:0 0 6px}
+html.ux154 .session-detail:has(.session-facts) > p.mut{margin:4px 0}
+html.ux154 .session-facts + .session-feedback{margin-top:5px;padding:11px 12px}
+html.ux154 .session-facts + .session-feedback h2{font-size:16px;letter-spacing:-.015em}
+html.ux154 .session-facts + .session-feedback .session-feedback-grid{gap:6px}
+html.ux154 .session-facts + .session-feedback dd{font-size:16px}
+html.ux154 #app [data-workout-reply] h2{margin:0 0 6px;font-size:20px}
+@media(max-width:480px){
+ html.ux154 #app [data-session-client]{margin:0 0 10px}
+ html.ux154 #app .trainer-session-stats{margin:10px 0}
+ html.ux154 #app :is([data-workout-reply],.session-detail){margin:10px 0;padding:14px}
+}

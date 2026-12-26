@@ -17,10 +17,10 @@ function mount(flags={},api={}) {
   const list={children:/** @type {any[]} */ ([]),set innerHTML(value){
     this.children=Array.from(value.matchAll(/<div>(.*?)<\/div>/g),m=>({innerHTML:m[1]}));
   }};
-  const root={isConnected:true,querySelector:s=>s==='button'?button:s==='[data-today-list]'?list:time};
+  const root={isConnected:true,querySelector:s=>(s==='button'||s==='.day-update button')?button:s==='[data-today-list]'?list:time};
   const app={insertAdjacentHTML(){},querySelector:s=>s==='h1'?{insertAdjacentHTML:(_,text)=>{html=text}}:
     s==='[data-trainer-today]'&&html.includes('data-trainer-today')?root:null};
-  const document={documentElement:{classList:{add(){}}},body:{prepend(){}},getElementById:id=>id==='app'?app:id==='v2-shell'?{}:null,
+  const document={documentElement:{dataset:{},classList:{add(){}}},body:{prepend(){}},getElementById:id=>id==='app'?app:id==='v2-shell'?{}:null,
     querySelector:()=>null,createElement:()=>({}),addEventListener(){}};
   let instant=new Date(2026,11,26,12).getTime();
   class Clock extends Date {
@@ -90,4 +90,39 @@ test('M15 · запоздалый ответ другого тренера от�
   page.render('b');await tick();release();await tick();
   assert.match(page.text(),/href="#\/review".*Новый/);
   assert.doesNotMatch(page.text(),/Предыдущий|Календарь|Пропуски/);
+});
+
+test('M15 · 1.54 показывает первые три разбора, общий итог, метки и время',async()=>{
+  let limit=0;
+  const page=mount({siteDesignV154:true,traineeSearch:true},{
+    fitoTraineeSearch:{labels:()=>new Map([['c0','Тёзка · 001234']])},
+    dbaListReviewQueue:async options=>{
+      limit=options.limit;
+      return Array.from({length:4},(_,i)=>({client_id:'c'+i,client_name:'Тест <имя>',total_count:201,
+        kind:i===1?'checkin':'workout',id:'s/'+i,title:'Задание '+i,submitted_at:'2026-12-26T10:28:00'}));
+    }
+  });
+  page.render();await tick();
+  assert.equal(limit,3);
+  const text=page.text();
+  for(const item of ['201 разбор','Дольше всех ждёт Тест · Метка 001234 · 1\u00a0ч\u00a032\u00a0мин',
+    'Ждут разбора','Тест &lt;имя&gt;','Метка 001234 · Задание 0','sessions/s%2F0','data-day-checkin',
+    'sessions/s%2F2','Сегодня занятий нет','Пропусков чек-инов за 14 дней нет'])assert.ok(text.includes(item),item);
+  assert.doesNotMatch(text,/Задание 3|<имя>|sessions\/s%2F1/);
+  assert.equal(text.match(/href="#\/review"/g)?.length,1);
+  page.window.dbaListReviewQueue=async()=>[];
+  page.button.onclick();await tick();
+  assert.match(page.text(),/Всё разобрано/);
+  assert.doesNotMatch(page.text(),/Ждут разбора|Метка 001234/);
+});
+test('M15 · 1.54 сохраняет ссылки расписания и пропусков при ошибке очереди',async()=>{
+  const page=mount({siteDesignV154:true},{
+    dbaListReviewQueue:async()=>{throw Error()},
+    dbaTrainerWeekApi:{listTrainerWeek:async()=>[{id:'plan',client_id:'abc',scheduled_on:'2026-12-26',status:'planned'}]},
+    dbaCheckinsApi:{listCheckinMisses:async()=>({abc:{missed:2,last_missed:'2026-12-25'}})}
+  });
+  page.render();await tick();
+  const text=page.text();
+  for(const item of ['Разборы · не удалось загрузить','Открыть календарь','sessions/plan','Пропуски чек-инов за 14 дней · 2','href="#/trainees/abc"'])assert.ok(text.includes(item),item);
+  assert.doesNotMatch(text,/Всё разобрано/);
 });

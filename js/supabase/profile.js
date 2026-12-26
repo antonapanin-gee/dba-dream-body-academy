@@ -53,7 +53,7 @@ export function profileErrorMessage(err) {
   }
   // Supabase's built-in mailer (no custom SMTP yet) only sends to the project team's addresses.
   if (code === 'email_address_not_authorized' || /not authorized/i.test(message)) {
-    return 'Письмо на этот адрес сейчас отправить нельзя: почта DBA ещё не настроена. Попробуйте позже.';
+    return 'Письмо на этот адрес сейчас отправить нельзя: почта Fito ещё не настроена. Попробуйте позже.';
   }
   if (code === 'email_address_invalid' || /invalid.*email|email.*invalid/i.test(message)) return 'Проверьте e-mail: похоже, в адресе ошибка';
   return authErrorMessage(err);

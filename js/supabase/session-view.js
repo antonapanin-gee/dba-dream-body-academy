@@ -97,10 +97,10 @@ export function feedbackHtml(fb, { title = 'Отзыв клиента после
  * The opened workout: title, date, status and every exercise with its plan
  * (sets × reps · weight), notes and — for completed sets — the logged fact.
  * @param {import('./session-editor.js').SessionDetail} detail
- * @param {{ canEdit?: boolean, lockedNote?: string, backHref: string, backLabel: string, viewer?: 'trainer' | 'client', compare?: boolean }} opts
+ * @param {{ canEdit?: boolean, lockedNote?: string, backHref: string, backLabel: string, viewer?: 'trainer' | 'client', compactReview?: boolean, compare?: boolean }} opts
  *   compare — раунд 4 (флаг setCompare): done sets one per line, plan → fact with ↑ / ↓ / = and RPE.
  */
-export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', backHref, backLabel, viewer = 'trainer', compare = false }) {
+export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', backHref, backLabel, viewer = 'trainer', compactReview = false, compare = false }) {
   const list = detail.exercises.length
     ? `<ol class="session-ex-list">${detail.exercises.map((e) => {
       const plan = exercisePlanText(e);
@@ -116,12 +116,14 @@ export function sessionDetailHtml(detail, { canEdit = false, lockedNote = '', ba
   const action = canEdit
     ? '<button type="button" class="pri" data-session-edit onclick="editSession()">Редактировать тренировку</button>'
     : (lockedNote ? `<p class="mut">${esc(lockedNote)}</p>` : '');
+  const compact = compactReview && viewer === 'trainer' && detail.status === 'completed' && !canEdit;
+  const facts = compact ? `<details class="session-facts"><summary>Сравнить план и результат</summary>${list}${action}</details>` : list;
   return `<a class="session-back" href="${esc(backHref)}">${esc(backLabel)}</a>
   <div class="card session-detail" data-session-id="${esc(detail.id)}">
     <h1 class="session-title">${esc(detail.title)}${sourceTagHtml(detail.source, viewer)}</h1>
     <p class="mut">${esc(sessionDateText(detail.scheduled_on))} · ${esc(sessionStatusText(detail.status))} · ${detail.exercises.length} упр.</p>
-    ${list}
+    ${facts}
     ${detail.status === 'completed' ? feedbackHtml(detail.feedback) : ''}
-    ${action}
+    ${compact ? '' : action}
   </div>`;
 }
